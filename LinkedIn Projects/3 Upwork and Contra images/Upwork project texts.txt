@@ -1,0 +1,142 @@
+UPWORK PORTFOLIO TEXTS (description limit 600 characters, 5 skills each)
+
+=== FUSION TRAIL WEBSITE
+TITLE: Company Website with 40+ Free Online Tools
+ROLE: Full-stack developer (built with our team)
+DESCRIPTION:
+I co-built the Fusion Trail Solutions website with our team. It presents our services and projects, and includes a free section with more than 40 online tools.
+
+My work included:
+- Pages and components in Next.js and TypeScript
+- SEO metadata, sitemap and performance work
+- Contact and booking emails
+- Analytics and marketing tags
+
+The site reads its content from a .NET API.
+
+=== CAMPUS CONNECT
+TITLE: Campus Connect: Community Platform for a University Department
+ROLE: Full-stack developer (database, API and web app)
+DESCRIPTION:
+Campus Connect gives a computer science department one place for clubs, discussions, announcements and events. I built it from the database to the interface.
+
+- Clubs with posts, comments, votes, mentions and tags
+- Event calendar and official announcements
+- Admin, moderator and student roles with an editable permission matrix
+- A "For you" feed based on interests and activity
+- Live notifications, light and dark themes, installable on phones
+
+Built with .NET 10, React, TypeScript and SQL Server. All accounts and posts shown are demo data.
+
+MORE DETAIL:
+How it works
+- Students register in three steps, pick their interests and get club suggestions.
+- Clubs can be browsed, joined or requested. Admins approve new clubs and assign moderators, who can only moderate their own clubs.
+- Posts use a rich text editor and accept images, video, audio and documents, with preview and download in the app.
+- Comments sort by recent, popular or oldest and load page by page from the server.
+
+Under the hood
+- ASP.NET Core Web API with EF Core, input validation and JWT sign-in
+- SignalR for live updates and notifications
+- File storage that runs on a local disk or on Cloudflare R2
+- Posts and comments are encrypted in the database
+- React 19, Tailwind CSS and TanStack Query on the front end
+
+=== NAFAFLOW
+TITLE: NafaFlow: Salon Booking That Refills Cancelled Slots
+ROLE: Full-stack developer (built with a teammate)
+DESCRIPTION:
+NafaFlow is an appointment system for salons. When a customer cancels, it ranks the people on the waitlist who can take the slot, explains the ranking and creates a one-time offer link.
+
+- Calendar, appointments, waitlist, services and staff
+- Dashboard of confirmed, at-risk and recovered revenue
+- Owner, manager and staff roles, plus a customer portal
+- Live updates across open screens with SignalR
+
+Built with a teammate for the Air Webathon '26 competition, using .NET 10, React and SQL Server. All data shown is made up.
+
+MORE DETAIL:
+How a cancelled slot is refilled
+1. A cancellation opens a recovery case.
+2. Waitlisted customers are ranked by service match, preferred staff, priority, waiting time and consent, and the reasons are shown.
+3. Staff create a one-time offer link that expires after 15 minutes.
+4. When the customer accepts, the same slot is booked at the same price and counted as recovered revenue.
+
+Under the hood
+- Double-booking is prevented in the database itself, not only on the screen
+- Each business is kept separate, and the server checks roles on every request
+- Customers can see and cancel their own appointments in the portal
+- An API contract with 59 operations, tested end to end against a real SQL Server
+- Installable web app with an offline page
+
+=== INKRUSH
+TITLE: InkRush: Real-Time Multiplayer Drawing Game
+ROLE: Full-stack developer
+DESCRIPTION:
+InkRush is a live drawing and guessing game for 2 to 20 players. Players can join a public room as a guest or create a private room with a password.
+
+I built it from the database to the interface:
+- Live drawing, guessing and scoring with SignalR
+- Guest play and registered accounts on one sign-in system
+- Private rooms, rematches, custom word lists and a practice canvas
+- Layouts for desktop, tablet and phone
+- More than 700 automated tests
+
+Built with .NET 10, React, TypeScript and SQL Server.
+
+=== KAAMLO ANDROID APP
+TITLE: Kaamlo: Android App for Home and City Services (Prototype)
+ROLE: Mobile developer
+DESCRIPTION:
+Kaamlo is a working Android prototype for booking home and city services, from plumbers and electricians to rides and deliveries. One app serves three sides:
+
+- Customers book, follow the job, chat, pay and rate
+- Professionals accept requests, run jobs and track earnings
+- An operations desk assigns jobs and manages prices and areas
+
+It covers 25 services in eight categories and keeps its data in SQLite on the phone. Payments, SMS and maps are simulated, and all people and prices are sample data.
+
+Built with React Native, Expo and TypeScript.
+
+=== KAAMLO WEB
+TITLE: Kaamlo Web: Service Marketplace and Operations Console (Prototype)
+ROLE: Full-stack developer
+DESCRIPTION:
+The web version of Kaamlo, a prototype marketplace for home and city services, with layouts made for desktop screens.
+
+- Customers browse 25 services with rate cards, book in three steps and use a wallet
+- Professionals see requests, jobs, earnings and commission
+- An operations console covers dispatch, a city map, service areas, approvals, finance and reports
+
+It shares its TypeScript code with the Android app. Payments, SMS and maps are simulated, and all people, prices and figures are sample data.
+
+
+=== LORALAIOPS
+TITLE: LoralaiOps: Order, Stock and Delivery Portal for an Olive Oil Brand
+ROLE: Full-stack .NET developer (database, API and web app)
+DESCRIPTION:
+LoralaiOps is a staff portal I built for an olive oil brand to handle orders, stock and deliveries in one place.
+
+- Phone-first order entry that remembers returning customers
+- Stock ledger with batches, reservations and first-expiry-first-out dispatch
+- Bottling runs that track materials, waste and cost
+- Shipments, returns, refunds and cash on delivery
+- Twelve reports with Excel and PDF export
+- Roles, audit log and order entry that works offline
+
+Built with .NET 10, Blazor WebAssembly and SQL Server. All orders and customers shown are sample data.
+
+MORE DETAIL:
+How an order moves
+1. Staff type a phone number and a returning customer's details fill in by themselves.
+2. Confirming the order reserves stock. Cancelling releases it.
+3. Dispatch takes bottles from the batch that expires first and records which batch each one left in.
+4. Cash collected by the courier is matched against the courier's statement.
+
+Under the hood
+- Clean architecture in .NET 10, with shared validation rules on the server and in the browser
+- An append-only stock ledger, so balances can always be traced back to a document
+- A hash-chained audit log that shows if a record was changed
+- Two-step codes, passkeys and a PIN for shared phones
+- An installable web app that keeps a copy on the device and syncs when the connection returns
+- 300 automated tests, including API tests on a real SQL Server and browser tests

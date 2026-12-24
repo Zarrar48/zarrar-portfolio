@@ -1,0 +1,10 @@
+PROJECT NAME
+CampusOne: university portal with an AI study assistant
+
+DESCRIPTION
+CampusOne is a university portal for students, teachers and administrators. It covers courses, timetables, attendance, assignments, results, requests and announcements, with an assistant that answers questions from a student's own records.
+
+Built as a team project in PHP 8 and JavaScript. All records shown are demo data.
+
+SKILLS
+PHP, JavaScript, SQLite, MySQL

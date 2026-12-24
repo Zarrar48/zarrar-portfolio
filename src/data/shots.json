@@ -1,0 +1,586 @@
+{
+ "loralaiops": [
+  {
+   "f": "dashboard",
+   "t": "Dashboard",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "dashboard-light",
+   "t": "Dashboard, light theme",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "orders",
+   "t": "Orders",
+   "w": 1600,
+   "h": 1469
+  },
+  {
+   "f": "order-detail",
+   "t": "Order detail",
+   "w": 1600,
+   "h": 1415
+  },
+  {
+   "f": "new-order",
+   "t": "New order",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "stock",
+   "t": "Stock",
+   "w": 1600,
+   "h": 2160
+  },
+  {
+   "f": "production",
+   "t": "Production",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "stock-movements",
+   "t": "Stock movements",
+   "w": 1600,
+   "h": 1319
+  },
+  {
+   "f": "shipments",
+   "t": "Shipments",
+   "w": 1600,
+   "h": 1468
+  },
+  {
+   "f": "returns",
+   "t": "Returns",
+   "w": 1600,
+   "h": 2220
+  },
+  {
+   "f": "cash-on-delivery",
+   "t": "Cash on delivery",
+   "w": 1600,
+   "h": 1744
+  },
+  {
+   "f": "sales-report",
+   "t": "Sales report",
+   "w": 1600,
+   "h": 1981
+  },
+  {
+   "f": "reports",
+   "t": "Reports",
+   "w": 1600,
+   "h": 1104
+  },
+  {
+   "f": "audit-log",
+   "t": "Audit log",
+   "w": 1600,
+   "h": 1104
+  },
+  {
+   "f": "roles-and-permissions",
+   "t": "Roles and permissions",
+   "w": 1600,
+   "h": 2698
+  },
+  {
+   "f": "stock-types",
+   "t": "Stock types",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "sign-in-security",
+   "t": "Sign-in security",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "mobile-app",
+   "t": "On a phone",
+   "w": 1600,
+   "h": 1000
+  }
+ ],
+ "kaamlo-web": [
+  {
+   "f": "customer-home",
+   "t": "Customer home",
+   "w": 1600,
+   "h": 3035
+  },
+  {
+   "f": "services",
+   "t": "Services",
+   "w": 1600,
+   "h": 1600
+  },
+  {
+   "f": "service-and-rate-card",
+   "t": "Service and rate card",
+   "w": 1600,
+   "h": 1676
+  },
+  {
+   "f": "booking",
+   "t": "Booking",
+   "w": 1600,
+   "h": 1397
+  },
+  {
+   "f": "my-bookings",
+   "t": "My bookings",
+   "w": 1600,
+   "h": 1580
+  },
+  {
+   "f": "wallet",
+   "t": "Wallet",
+   "w": 1600,
+   "h": 2078
+  },
+  {
+   "f": "top-professionals",
+   "t": "Top professionals",
+   "w": 1600,
+   "h": 2578
+  },
+  {
+   "f": "professional-requests",
+   "t": "Professional requests",
+   "w": 1600,
+   "h": 2691
+  },
+  {
+   "f": "professional-jobs",
+   "t": "Professional jobs",
+   "w": 1600,
+   "h": 1575
+  },
+  {
+   "f": "professional-earnings",
+   "t": "Professional earnings",
+   "w": 1600,
+   "h": 3018
+  },
+  {
+   "f": "operations-overview",
+   "t": "Operations overview",
+   "w": 1600,
+   "h": 1169
+  },
+  {
+   "f": "dispatch",
+   "t": "Dispatch",
+   "w": 1600,
+   "h": 1416
+  },
+  {
+   "f": "cities-and-areas",
+   "t": "Cities and areas",
+   "w": 1600,
+   "h": 1675
+  },
+  {
+   "f": "coverage-and-routes",
+   "t": "Coverage and routes",
+   "w": 1600,
+   "h": 1818
+  },
+  {
+   "f": "service-catalogue",
+   "t": "Service catalogue",
+   "w": 1600,
+   "h": 1964
+  },
+  {
+   "f": "professional-approvals",
+   "t": "Professional approvals",
+   "w": 1600,
+   "h": 2876
+  },
+  {
+   "f": "finance",
+   "t": "Finance",
+   "w": 1600,
+   "h": 1390
+  },
+  {
+   "f": "reports",
+   "t": "Reports",
+   "w": 1600,
+   "h": 2461
+  }
+ ],
+ "kaamlo-android": [
+  {
+   "f": "c-home",
+   "t": "Customer home",
+   "w": 640,
+   "h": 1386
+  },
+  {
+   "f": "c-services",
+   "t": "Services",
+   "w": 640,
+   "h": 1386
+  },
+  {
+   "f": "c-service",
+   "t": "Service detail",
+   "w": 640,
+   "h": 1386
+  },
+  {
+   "f": "c-book",
+   "t": "Booking",
+   "w": 640,
+   "h": 1386
+  },
+  {
+   "f": "c-bookings",
+   "t": "My bookings",
+   "w": 640,
+   "h": 1386
+  },
+  {
+   "f": "c-messages",
+   "t": "Messages",
+   "w": 640,
+   "h": 1386
+  },
+  {
+   "f": "c-wallet",
+   "t": "Wallet",
+   "w": 640,
+   "h": 1386
+  },
+  {
+   "f": "c-rank",
+   "t": "Top professionals",
+   "w": 640,
+   "h": 1386
+  },
+  {
+   "f": "p-home",
+   "t": "Professional home",
+   "w": 640,
+   "h": 1386
+  },
+  {
+   "f": "p-myjobs",
+   "t": "Professional jobs",
+   "w": 640,
+   "h": 1386
+  },
+  {
+   "f": "p-earn",
+   "t": "Professional earnings",
+   "w": 640,
+   "h": 1386
+  },
+  {
+   "f": "p-profile",
+   "t": "Professional profile",
+   "w": 640,
+   "h": 1386
+  },
+  {
+   "f": "a-home",
+   "t": "Operations home",
+   "w": 640,
+   "h": 1386
+  },
+  {
+   "f": "a-dispatch",
+   "t": "Dispatch",
+   "w": 640,
+   "h": 1386
+  },
+  {
+   "f": "a-coverage",
+   "t": "Coverage",
+   "w": 640,
+   "h": 1386
+  },
+  {
+   "f": "a-finance",
+   "t": "Finance",
+   "w": 640,
+   "h": 1386
+  },
+  {
+   "f": "a-people",
+   "t": "People",
+   "w": 640,
+   "h": 1386
+  },
+  {
+   "f": "a-reports",
+   "t": "Reports",
+   "w": 640,
+   "h": 1386
+  }
+ ],
+ "inkrush": [
+  {
+   "f": "home",
+   "t": "Home",
+   "w": 1600,
+   "h": 1318
+  },
+  {
+   "f": "practice",
+   "t": "Practice canvas",
+   "w": 1600,
+   "h": 1099
+  },
+  {
+   "f": "themes",
+   "t": "Themes",
+   "w": 1600,
+   "h": 2547
+  },
+  {
+   "f": "scoring",
+   "t": "How scoring works",
+   "w": 1600,
+   "h": 2528
+  },
+  {
+   "f": "account",
+   "t": "Account",
+   "w": 1600,
+   "h": 1107
+  },
+  {
+   "f": "inkrush-phone",
+   "t": "On a phone",
+   "w": 640,
+   "h": 1385
+  }
+ ],
+ "nafaflow": [
+  {
+   "f": "dashboard",
+   "t": "Dashboard",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "calendar",
+   "t": "Calendar",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "appointments",
+   "t": "Appointments",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "recovery",
+   "t": "Recovery",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "waitlist",
+   "t": "Waitlist",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "services",
+   "t": "Services",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "staff",
+   "t": "Staff",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "users",
+   "t": "Users",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "settings",
+   "t": "Settings",
+   "w": 1600,
+   "h": 1000
+  }
+ ],
+ "campus-connect": [
+  {
+   "f": "landing",
+   "t": "Landing page",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "feed",
+   "t": "Feed",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "clubs",
+   "t": "Clubs",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "club",
+   "t": "Club page",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "post",
+   "t": "Post and comments",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "events",
+   "t": "Events",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "event",
+   "t": "Event page",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "announcements",
+   "t": "Announcements",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "new-post",
+   "t": "New post",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "profile",
+   "t": "Profile",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "admin",
+   "t": "Admin",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "moderation",
+   "t": "Moderation",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "phone-feed",
+   "t": "On a phone",
+   "w": 640,
+   "h": 1385
+  }
+ ],
+ "fusion-trail": [
+  {
+   "f": "home",
+   "t": "Home",
+   "w": 1600,
+   "h": 927
+  },
+  {
+   "f": "automation",
+   "t": "Automation",
+   "w": 1600,
+   "h": 1053
+  },
+  {
+   "f": "services",
+   "t": "Services",
+   "w": 1600,
+   "h": 898
+  },
+  {
+   "f": "how-we-work",
+   "t": "How we work",
+   "w": 1600,
+   "h": 600
+  },
+  {
+   "f": "automation-demo",
+   "t": "Automation demo",
+   "w": 1600,
+   "h": 1313
+  },
+  {
+   "f": "savings-estimator",
+   "t": "Savings estimator",
+   "w": 1600,
+   "h": 859
+  },
+  {
+   "f": "services-page",
+   "t": "Services page",
+   "w": 1600,
+   "h": 1911
+  },
+  {
+   "f": "free-tools",
+   "t": "Free tools",
+   "w": 1600,
+   "h": 1456
+  },
+  {
+   "f": "pdf-editor",
+   "t": "PDF editor",
+   "w": 1600,
+   "h": 1495
+  },
+  {
+   "f": "invoice-generator",
+   "t": "Invoice generator",
+   "w": 1600,
+   "h": 2522
+  },
+  {
+   "f": "json-beautifier",
+   "t": "JSON beautifier",
+   "w": 1600,
+   "h": 1222
+  },
+  {
+   "f": "dark-theme",
+   "t": "Dark theme",
+   "w": 1600,
+   "h": 927
+  },
+  {
+   "f": "phone-1",
+   "t": "On a phone",
+   "w": 640,
+   "h": 1385
+  }
+ ]
+}

@@ -1,0 +1,63 @@
+Matches the live LinkedIn profile (24 December 2026).
+
+HEADLINE
+Full-Stack .NET and React Developer | Team Lead at Fusion Trail Solutions | SaaS, APIs and real-time apps
+
+ABOUT
+I'm a full-stack .NET and React developer and team lead at Fusion Trail Solutions. I design, build and run business software from end to end: the database, the API, the interface and the servers it runs on.
+
+As team lead, I review and merge pull requests across API, web and mobile projects, and build features alongside the team.
+
+SELECTED WORK
+- LoralaiOps: a stock and order portal that keeps working offline and syncs when the connection returns
+- Kaamlo: a web and Android prototype for booking home and city services
+- InkRush: a live multiplayer drawing game with more than 700 automated tests
+- Audio, video and screen-sharing calls for a software product, plus improvements to its live chat and Stripe subscription billing
+- Bank transaction data through Plaid for a dental billing platform
+
+WHAT I WORK WITH
+- Back end: C#, ASP.NET Core, Entity Framework Core, SignalR, REST APIs
+- Front end: React, Next.js, TypeScript, Blazor, Tailwind CSS
+- Mobile: React Native, Flutter
+- Data: SQL Server, PostgreSQL, MySQL
+- Hosting and delivery: Windows and Linux servers, AWS with S3 storage, Cloudflare, Bitbucket, Jira
+
+I can help with new web applications and SaaS products, API and payment integrations, real-time features, and existing codebases that need fixing or extending. Send me a message with what you're building.
+
+Portfolio: https://zarrar-portfolio.vercel.app
+GitHub: https://github.com/Zarrar48
+Contra: https://contra.com/muhammad_zarrar_shabbir_b5vw9cj2
+
+CONTACT INFO LINKS
+Portfolio, GitHub and Contra
+
+EXPERIENCE: FUSION TRAIL SOLUTIONS
+Team Lead and Full-Stack Developer, December 2024 to Present
+Lead the development team, and review and merge pull requests across API, web and mobile projects.
+
+- Software product (.NET 8, React, MySQL, AWS): built one-to-one and group calls with audio, video and screen sharing, using WebRTC and SignalR. Also fixed and extended Stripe subscription billing with webhook and manual sync, resolved chat lag, and added Amazon S3 file storage.
+- Dental billing platform (.NET 10, React, SQL Server): integrated Plaid bank transactions, including webhook handling, sync history, sorting and filtering.
+- Driving-theory learning platform (.NET 10, Next.js, Flutter): worked on the mobile and desktop app, including its iOS and macOS builds. Built and tested a migration tool covering 29 tables and 9 million rows.
+- Company website (Next.js, .NET API): co-built the site and its free online tools, with SEO, analytics and email.
+- Hosting and delivery: Windows and Linux servers, AWS, Cloudflare, Bitbucket and Jira.
+Skills on this role: Amazon Web Services, Amazon S3, Cloudflare, Bitbucket, Jira, Web Hosting, C#, WebRTC, Stripe, Windows Server, Linux
+
+EXPERIENCE: XINFO TECH
+Full Stack Developer, January 2023 to December 2025
+- Developed and maintained web applications with C#, ASP.NET and the .NET Framework.
+- Took expense and income management systems through design, development, testing and deployment.
+- Designed SQL Server and Oracle schemas, and optimized queries and stored procedures.
+- Built responsive React front ends with the UI/UX team and connected them to REST APIs.
+
+PROJECTS (published, each with a PDF from "4 LinkedIn documents")
+1. LoralaiOps
+2. Kaamlo Web
+3. Kaamlo Android
+4. NafaFlow
+5. Campus Connect
+6. InkRush
+7. Fusion Trail Solutions website
+
+PICTURES
+Profile photo: 0 Profile photo\square-for-linkedin.jpg
+Cover: 0 Profile photo\linkedin-cover.png

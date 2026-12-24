@@ -1,0 +1,11 @@
+PROJECT NAME
+Cafe 84: online food ordering
+
+DESCRIPTION
+Cafe 84 is an online ordering site for a cafe. Customers can browse the menu and offers, fill a cart and check out, with an account or as a new customer.
+
+SKILLS
+React, Responsive Web Design
+
+LINK
+https://cafe-84.vercel.app

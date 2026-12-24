@@ -1,0 +1,25 @@
+Your Upwork text before the update on 24 December 2026. Copy it back if you want the old version.
+
+TITLE
+Full Stack Development | .NET Core, Next JS, Dart, Swift, React Native
+
+OVERVIEW
+I am a full-stack developer and team lead with over 3 years of experience creating business software using C#, ASP.NET Core, and React. I specialize in building robust web applications and SaaS solutions, taking projects from database design through testing to deployment. My recent projects include integrating video calling and Stripe billing for a SaaS platform, as well as developing an offline-ready stock and order portal. I provide real-time features like chat and notifications, and I am skilled in integrating third-party services such as Plaid and Amazon S3. Whether you need new features, bug fixes, or performance improvements, I can enhance your existing projects with precision and efficiency. Let's collaborate to bring your vision to life and drive your project's success.
+
+SKILLS
+.NET Core, ASP.NET Core, .NET Stack, ASP.NET, .NET Framework, ASP, SaaS Development, ASP.NET MVC, ASP.NET Web API, Drive Software Solutions DRIVE, Mobile App, Product Development, Desktop Application, International Development
+
+JOB: TEAM LEAD AND FULL-STACK DEVELOPER, FUSION TRAIL SOLUTIONS
+Lead the development team, and review and merge pull requests across API, web and mobile projects.
+Virtual assistant SaaS platform (.NET 8, React, MySQL, AWS): built one-to-one and group calls with audio, video and screen sharing, using WebRTC and SignalR.
+On the same platform, fixed and extended Stripe subscription billing with webhook and manual sync, resolved chat lag, and added Amazon S3 storage for notes and link previews.
+Dental billing platform (.NET 10, React, SQL Server): integrated Plaid bank transactions, including webhook handling, sync history, sorting and filtering.
+Driving-theory learning platform (.NET 10, Next.js, Flutter): worked on the mobile and desktop app, including its iOS and macOS builds. Built and tested a migration tool covering 29 tables and 9 million rows.
+Company website (Next.js, .NET API): co-built the site and its free online tools, with SEO, analytics and email.
+
+
+XINFO TECH JOB TEXT (before 24 Dec 2026; only the line breaks were changed)
+Developed and maintained web applications with C#, ASP.NET and the .NET Framework.
+  Took expense and income management systems through design, development, testing and deployment.
+  Designed SQL Server and Oracle schemas, and optimized queries and stored procedures.
+  Built responsive React front ends with the UI/UX team and connected them to REST APIs.

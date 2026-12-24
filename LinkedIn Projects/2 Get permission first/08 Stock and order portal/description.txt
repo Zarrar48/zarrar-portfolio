@@ -1,0 +1,17 @@
+PROJECT NAME
+Stock and order portal for an olive products brand
+
+DESCRIPTION
+An internal portal where staff manage orders, stock, shipments, returns and cash on delivery.
+
+Main features:
+- Works offline and syncs when the connection returns
+- Batch-tracked stock that ships the earliest expiry first
+- Courier tracking, returns, refunds and replacements
+- Twelve reports with Excel and PDF export
+- Roles, permissions and a tamper-evident audit log
+
+Built with .NET 10, Blazor WebAssembly and SQL Server. All customers and figures shown are demo data.
+
+SKILLS
+C#, Blazor, ASP.NET Core, SQL Server, Bootstrap

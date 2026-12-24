@@ -1,42 +1,41 @@
-const Contact = () => {
+import { useState } from 'react'
+import Icon from './Icon'
+import { links } from '../data/profile'
+
+export default function Contact() {
+  const [copied, setCopied] = useState(false)
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(links.email)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      location.href = `mailto:${links.email}`
+    }
+  }
+
   return (
-    <section id="contact" className="py-24 relative z-10">
-        <div className="container mx-auto px-6">
-            <div className="max-w-4xl mx-auto glass-panel rounded-3xl p-8 md:p-12 overflow-hidden relative">
-                <div className="absolute top-0 right-0 w-64 h-64 bg-brand/20 rounded-full blur-[80px] -z-10"></div>
-                <div className="absolute bottom-0 left-0 w-64 h-64 bg-purple-500/10 rounded-full blur-[80px] -z-10"></div>
-
-                <h2 className="font-display text-3xl md:text-5xl font-bold mb-6 text-center text-slate-800 dark:text-white">Let's Work Together</h2>
-                <p className="text-center text-slate-600 dark:text-slate-400 mb-12 max-w-2xl mx-auto">
-                    I'm currently available for remote full-stack development roles. Let's discuss how I can contribute to your team.
-                </p>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-12">
-                    <div className="glass-card p-6 rounded-2xl flex items-center gap-4">
-                        <div className="w-12 h-12 rounded-full bg-brand/10 text-brand flex items-center justify-center text-2xl"><i className="ph-fill ph-envelope-simple"></i></div>
-                        <div className="overflow-hidden">
-                            <div className="text-xs text-slate-500 font-bold uppercase">Email</div>
-                            <a href="mailto:zarrar768@gmail.com" className="text-slate-800 dark:text-white font-medium hover:text-brand truncate block">zarrar768@gmail.com</a>
-                        </div>
-                    </div>
-                    <div className="glass-card p-6 rounded-2xl flex items-center gap-4">
-                        <div className="w-12 h-12 rounded-full bg-brand/10 text-brand flex items-center justify-center text-2xl"><i className="ph-fill ph-phone"></i></div>
-                        <div>
-                            <div className="text-xs text-slate-500 font-bold uppercase">Phone</div>
-                            <a href="tel:+923250920503" className="text-slate-800 dark:text-white font-medium hover:text-brand">+92 325 092 0503</a>
-                        </div>
-                    </div>
-                </div>
-
-                <div className="text-center">
-                    <div className="inline-block glass-card px-6 py-3 rounded-full text-slate-600 dark:text-slate-400 text-sm">
-                        <i className="ph-fill ph-map-pin text-brand mr-2"></i> Sargodha, Punjab 40100
-                    </div>
-                </div>
-            </div>
+    <section id="contact" className="stop contact" data-stop="contact">
+      <div className="text reveal">
+        <div className="who">
+          <img src="/portrait.webp" width="900" height="1125" alt="Muhammad Zarrar Shabbir" loading="lazy" />
+          <h2>Send me a signal.</h2>
         </div>
+        <p className="lead">Tell me what you&apos;re building, or what needs fixing. I take on new web apps and SaaS products, API and payment integrations, live features, and existing codebases.</p>
+        <p className="mail">
+          <a href={`mailto:${links.email}`}>{links.email}</a>
+          <button type="button" className="btn" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
+        </p>
+        <p className="more"><a href={`tel:${links.phone.replace(/ /g, '')}`}>{links.phone}</a> <span>Sargodha, Pakistan. I work remotely.</span></p>
+        <ul className="platforms">
+          {links.platforms.map((p) => (
+            <li key={p.name}>
+              <a href={p.url} target="_blank" rel="noreferrer">{p.icon ? <Icon name={p.icon} size={22} /> : <i className="letter">C</i>}{p.name}</a>
+            </li>
+          ))}
+          <li><a href={links.resume} target="_blank" rel="noreferrer"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6 2h8l5 5v15H6zm7 1.8V8h4.2zM8.500 12v1.600h7V12zm0 3.500v1.600h7v-1.600z" /></svg>Resume</a></li>
+        </ul>
+      </div>
     </section>
-  );
-};
-
-export default Contact;
+  )
+}

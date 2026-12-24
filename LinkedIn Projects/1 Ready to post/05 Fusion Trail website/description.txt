@@ -1,0 +1,19 @@
+PROJECT NAME
+Fusion Trail Solutions: company website and free online tools
+
+DESCRIPTION
+I co-built the Fusion Trail Solutions website with our team. It presents our services and projects, and includes a free section with more than 40 online tools.
+
+My work included:
+- Pages and components in Next.js and TypeScript
+- SEO metadata, sitemap and performance work
+- Contact and booking emails
+- Analytics and marketing tags
+
+The site reads its content from a .NET API.
+
+SKILLS
+Next.js, TypeScript, Tailwind CSS, ASP.NET Core, SEO
+
+LINK
+https://www.fusiontrailsolutions.com

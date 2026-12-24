@@ -1,0 +1,20 @@
+PROJECT NAME
+InkRush: real-time multiplayer drawing game
+
+DESCRIPTION
+InkRush is a multiplayer drawing and guessing game for 2 to 20 players. Players can join a public room as a guest, or create a private room with a password.
+
+I built it from the database to the interface:
+- Live drawing, guessing and scoring with SignalR
+- Guest play and registered accounts on one sign-in system
+- Private rooms, rematches, custom word lists and a practice canvas
+- Layouts for desktop, tablet and phone
+- More than 700 automated tests
+
+Built with .NET 10, React, TypeScript and SQL Server.
+
+SKILLS
+C#, ASP.NET Core, SignalR, React, TypeScript, SQL Server
+
+LINK
+https://inkrush.fusiontrailsolutions.com

@@ -1,0 +1,15 @@
+PROJECT NAME
+Driving theory learning app for phone, tablet and desktop
+
+DESCRIPTION
+A video learning app that helps students prepare for the Italian driving licence theory test, with courses in Punjabi and Urdu.
+
+My work includes:
+- Flutter app development, including the iOS and macOS builds
+- Code review across the API, web and mobile projects
+- A tested migration tool that moves 29 tables and 9 million rows to the new database
+
+Built with our team at Fusion Trail Solutions, using Flutter, .NET 10 and SQL Server.
+
+SKILLS
+Flutter, Dart, C#, ASP.NET Core, SQL Server

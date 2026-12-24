@@ -1,0 +1,13 @@
+Your LinkedIn text before the update on 24 December 2026.
+
+HEADLINE
+Full Stack Developer @FusionTrailSolutions
+
+ABOUT
+As a full stack developer at XinfoTech, I am actively honing my skills in web development, while pursuing my BS in Computer Science at NUST. I am passionate about delivering innovative solutions that meet the needs of users and clients, using cutting-edge technologies and best practices.
+
+I have a strong background in ASP.NET, ASP.NET Core, ASP.NET API, ASP.NET AJAX, JavaScript, CSS, HTML, and C#, as well as Bootstrap and jQuery for creating responsive and elegant web applications. I have worked on a variety of projects, including expense and income management systems, where I contributed to the design, development, testing, and deployment of the software. Through these experiences, I have enhanced my problem-solving abilities and gained a keen understanding of real-world software development challenges. I am eager to connect with professionals, collaborate on exciting projects, and contribute to the ever-evolving software development landscape.
+
+EXPERIENCE
+Full-stack Developer, Fusion Trail Solutions, Full-time, Dec 2024 - Present, Sargodha, On-site (no description)
+Full Stack Developer, Xinfo Tech, Apprenticeship, Jan 2023 - Present, Pakistan, On-site (no description shown)

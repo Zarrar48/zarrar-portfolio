@@ -1,90 +1,70 @@
-import { useState, useEffect } from 'react';
-import { Analytics } from '@vercel/analytics/react';
-import Navbar from './components/Navbar';
-import ThreeBackground from './components/ThreeBackground';
-import Hero from './components/Hero';
-import Experience from './components/Experience';
-import Skills from './components/Skills';
-import Projects from './components/Projects';
-import Education from './components/Education';
-import Contact from './components/Contact';
-import Footer from './components/Footer';
-import AiAssistant from './components/AiAssistant';
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Analytics } from '@vercel/analytics/react'
+import World from './components/World'
+import Welcome from './components/Welcome'
+import Nav from './components/Nav'
+import Journey from './components/Journey'
+import Viewer from './components/Viewer'
+import Guide from './components/Guide'
+import { projects } from './data/projects'
+import { getItems } from './data/shots'
+import { flyTo, useReveal } from './hooks'
 
-function App() {
-  const [isDark, setIsDark] = useState(true);
-  const [isAiOpen, setIsAiOpen] = useState(false);
-  const [triggerMessage, setTriggerMessage] = useState('');
+// Always start at the welcome screen, also after a reload.
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
 
-  useEffect(() => {
-    if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-      setIsDark(true);
-      document.documentElement.classList.add('dark');
-    } else {
-      setIsDark(false);
-      document.documentElement.classList.remove('dark');
-    }
-  }, []);
+export default function App() {
+  const world = useRef(null)
+  const [progress, setProgress] = useState({ part: 0, name: '' })
+  const [stage, setStage] = useState('loading') // loading, ready, inside
+  const [stop, setStop] = useState(0)
+  const [viewer, setViewer] = useState(null)
+  const [layers, setLayers] = useState({})
+  const inside = stage === 'inside'
+  useReveal(inside)
 
   useEffect(() => {
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('active');
-        }
-      });
-    }, { threshold: 0.1, rootMargin: "0px 0px -50px 0px" });
+    if (!location.hash) scrollTo(0, 0)
+    document.documentElement.classList.toggle('locked', !inside)
+  }, [inside])
 
-    setTimeout(() => {
-      document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
-    }, 100);
+  const enter = useCallback(() => {
+    setStage('inside')
+    world.current?.enter()
+    const id = location.hash.slice(1)
+    if (id && document.getElementById(id)) setTimeout(() => flyTo(id), 500)
+  }, [])
 
-    return () => observer.disconnect();
-  }, []);
+  const openItems = useCallback((id, name, x, y) => {
+    const project = projects.find((p) => p.id === id)
+    const items = getItems(project)
+    setViewer({ project, items, index: Math.max(0, items.findIndex((i) => i.name === name)), x, y })
+  }, [])
 
-  const toggleTheme = () => {
-    if (isDark) {
-      document.documentElement.classList.remove('dark');
-      localStorage.theme = 'light';
-      setIsDark(false);
-    } else {
-      document.documentElement.classList.add('dark');
-      localStorage.theme = 'dark';
-      setIsDark(true);
-    }
-  };
-
-const handleOpenAiMatcher = () => {
-    setTriggerMessage("I have a job description, can you see if Zarrar is a good fit?");
-    setIsAiOpen(true);
-  };
+  const chooseLayer = useCallback((id, n) => {
+    setLayers((all) => ({ ...all, [id]: n }))
+    world.current?.layer(id, n)
+  }, [])
 
   return (
-    <div className={`min-h-screen transition-colors duration-500 relative`}>
-      <ThreeBackground isDark={isDark} />
-      <Navbar isDark={isDark} toggleTheme={toggleTheme} />
-      
-      <main className="relative z-10 flex flex-col items-center w-full overflow-x-hidden">
-        <Hero onJobMatchClick={handleOpenAiMatcher} />
-        <Experience />
-        <Skills />
-        <Projects />
-        <Education />
-        <Contact />
-      </main>
-
-      <Footer />
-      
-      <AiAssistant 
-        isOpen={isAiOpen} 
-        setIsOpen={setIsAiOpen} 
-        triggerMessage={triggerMessage}
-        setTriggerMessage={setTriggerMessage}
+    <>
+      <World
+        api={world}
+        onProgress={setProgress}
+        onReady={() => setStage((s) => (s === 'loading' ? 'ready' : s))}
+        onStop={setStop}
+        onShot={openItems}
+        onLayer={chooseLayer}
+        onWorld={flyTo}
       />
-      
+      <Welcome stage={stage} progress={progress} onEnter={enter} />
+      <div className="page" inert={!inside}>
+        <Nav stop={stop} />
+        <Journey layers={layers} onLayer={chooseLayer} onOpen={openItems} onSkill={(n) => world.current?.skill(n)} />
+        <Guide onOpen={openItems} />
+      </div>
+      <Viewer viewer={viewer} onMove={(index) => setViewer((v) => ({ ...v, index }))} onClose={() => setViewer(null)} />
       <Analytics />
-    </div>
-  );
+    </>
+  )
 }
-
-export default App;

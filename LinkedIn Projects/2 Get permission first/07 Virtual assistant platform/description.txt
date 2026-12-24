@@ -1,0 +1,16 @@
+PROJECT NAME
+Virtual assistant platform: calls, chat, tasks and billing
+
+DESCRIPTION
+A SaaS platform where virtual assistants and their clients share tasks, chat, notes, a calendar and calls.
+
+I work on it as part of a larger team. My work includes:
+- One-to-one and group calls with audio, video and screen sharing (WebRTC and SignalR)
+- Chat improvements, including mentions, link previews and speed fixes
+- Notes with Amazon S3 storage
+- Stripe subscription billing, with webhook and manual sync
+
+Built with .NET 8, React, MySQL and AWS. All names and data shown are made up.
+
+SKILLS
+C#, .NET, React, WebRTC, SignalR, Stripe API, Amazon S3, MySQL

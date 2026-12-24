@@ -1,0 +1,19 @@
+PROJECT NAME
+PrivacyGuard: find and encrypt personal data in spreadsheets
+
+DESCRIPTION
+PrivacyGuard finds personal data in CSV and Excel files, scores how much it could identify people, and encrypts the sensitive columns. It can run fully on your own computer.
+
+What it does:
+- Detects names, emails, phone numbers, ID card numbers and more
+- Gives each file a privacy risk score from 0 to 100, before and after protection
+- Encrypts the columns you choose and restores them with the right key
+- Creates an audit report that never contains the private values
+
+I built it with one teammate, using Python, FastAPI, React and TypeScript. The code is open source.
+
+SKILLS
+Python, FastAPI, React, TypeScript, Data Privacy, Encryption
+
+LINK
+https://github.com/Zarrar48/PrivacySafeguard

@@ -1,0 +1,19 @@
+PROJECT NAME
+NafaFlow: appointment booking that refills cancelled slots
+
+DESCRIPTION
+NafaFlow is an appointment system for salons and other booking businesses. When a customer cancels, it opens a recovery case and offers the free slot to a matching person on the waitlist.
+
+Main features:
+- Calendar, appointments, customers, services and staff
+- Dashboard showing booking value at risk and value recovered
+- Owner, manager and staff roles, plus a customer portal
+- Live updates across screens with SignalR
+
+Built with a teammate for the Air Webathon '26 competition, using .NET 10, React and SQL Server. All data shown is made up.
+
+SKILLS
+C#, ASP.NET Core, SignalR, React, TypeScript, SQL Server
+
+LINK
+https://github.com/Zarrar48/AirWebathon2026
