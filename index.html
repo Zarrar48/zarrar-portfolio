@@ -7,6 +7,24 @@
     <title>Muhammad Zarrar Shabbir, full-stack .NET and React developer</title>
     <meta name="description" content="Full-stack .NET and React developer and team lead. Travel the World Tree to seven projects, and step inside their real screens." />
     <link rel="canonical" href="https://zarrar-portfolio.vercel.app/" />
+    <script>
+      // The painted page (2D) or the world (3D): what the visitor chose before, else what
+      // this device can carry. It runs before anything is drawn.
+      (function () {
+        var v = new URLSearchParams(location.search).get('view')
+        if (v !== '2d' && v !== '3d') { try { v = localStorage.getItem('view') } catch (e) { v = null } }
+        if (v !== '2d' && v !== '3d') {
+          var c = navigator.connection || {}, gl = null
+          v = matchMedia('(prefers-reduced-motion: reduce)').matches || c.saveData || /2g/.test(c.effectiveType || '') || (navigator.deviceMemory || 8) < 3 ? '2d' : '3d'
+          if (v === '3d') { try { gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }) } catch (e) { gl = null } if (!gl) v = '2d'; else { gl = gl.getExtension('WEBGL_lose_context'); if (gl) gl.loseContext() } }
+        }
+        document.documentElement.dataset.view = v
+        // The first painting is on its way before the page has been read.
+        if (v === '2d') ['back', 'front'].forEach(function (n) {
+          document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'preload', as: 'image', type: 'image/avif', href: '/painted/top-' + n + (innerWidth <= 700 ? '-s' : '') + '.avif' }))
+        })
+      })()
+    </script>
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://zarrar-portfolio.vercel.app/" />
     <meta property="og:title" content="Muhammad Zarrar Shabbir, full-stack .NET and React developer" />
@@ -20,6 +38,7 @@
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/icon.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!--early-->
   </head>
   <body>
     <div id="root"></div>

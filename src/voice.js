@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react'
 import { sound } from './sound'
 import spoken from './data/spoken.json'
 
@@ -13,6 +14,11 @@ const name = (who, text) => {
 const file = (who, text) => `/voice/${name(who, text)}.mp3`
 
 let now = null // what is being said
+// Everything that has been said, newest first, so it can be read and heard again.
+let told = []
+const readers = new Set()
+const note = (who, text) => { told = [{ who, text }, ...told.filter((t) => t.text !== text)].slice(0, 24); readers.forEach((run) => run()) }
+export const useTold = () => useSyncExternalStore((run) => { readers.add(run); return () => readers.delete(run) }, () => told, () => told)
 export const hush = () => {
   const was = now
   now = null
@@ -31,16 +37,21 @@ export const lasts = (who, text) => { const s = spoken[name(who, text)]; return 
 // onWord: called with the number of each word as it is heard. onEnd: when it is over.
 export async function speak(who, text, { onWord, onEnd } = {}) {
   hush()
+  note(who, text)
   const me = { onEnd, clock: 0, at: -1 }, words = text.split(' '), times = spoken[name(who, text)]
   now = me
   const reach = (i) => { if (now === me && i > me.at) { me.at = i; onWord?.(i) } }
   const over = () => { if (now === me) { reach(words.length - 1); hush() } }
-  const line = times && !sound.off && !document.hidden ? await sound.say(file(who, text), who === 'king' ? [1, 0.16] : [1.25, 0.12], over) : null
+  const line = times && !sound.off && !document.hidden ? await sound.say(file(who, text), who === 'king' ? [1, 0.16] : [1.25, 0.12], over, who) : null
   if (now !== me) { line?.stop(); return }
   if (line) {
     me.line = line
     sound.duck(true)
-    if (who === 'king') { sound.play('hum', line.long); me.clock = setInterval(() => reach(times.findLastIndex((s) => s <= line.time() + 0.04)), 50) }
+    if (who === 'king') sound.play('hum', line.long)
+    // The king's words have their times. The raven's go by their length.
+    let sum = 0
+    const at = who === 'king' ? times : words.map((w) => { const s = (sum / text.length) * line.long; sum += w.length + 1; return s })
+    me.clock = setInterval(() => reach(at.findLastIndex((s) => s <= line.time() + 0.04)), 50)
     return
   }
   const starts = [], began = performance.now()

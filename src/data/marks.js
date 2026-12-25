@@ -1,5 +1,7 @@
 // The mark of every place, cut in straight strokes on a 32 x 32 field.
 export const marks = {
+  brush: 'M28 3 15 16M31 6 18 19M15 16l3 3-3.500 4-5-5zM10.500 18.500C6 19 7 25 2 28c6 2 13-.5 13-5.500', // paint it: the 2D page
+  world: 'M16 2 29 9.500v13L16 30 3 22.500v-13zM3 9.500 16 17l13-7.500M16 17v13', // into the 3D world
   top: 'M9 29V11l7-8 7 8v18M9 20h14M12.500 20v-7h7v7M5 29h8M19 29h8M12.500 24.500h7', // the throne
   loralaiops: 'M5 29V14.500M27 29V14.500M2 17 16 3l14 14M1 29h30M16 11.500c3 4 4.800 6.200 4.800 8.800a4.800 4.800 0 0 1-9.600 0c0-2.600 1.800-4.800 4.800-8.800zM9 29v-2.500h14V29', // the oil mill
   'kaamlo-web': 'M9 29V12M23 29V12M6 13.500 16 4l10 9.500M16 4V1.500M11.500 14h9v6h-9zM14 29v-5h4v5M2 29v-7l3.500-3.500L9 22M30 29v-7l-3.500-3.500L23 22M1 29h30', // the market square

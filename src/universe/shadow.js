@@ -8,11 +8,7 @@ export const CASTS = 1 // the layer of everything that throws a shadow
 export class Shadow {
   constructor(renderer, shared, low) {
     this.renderer = renderer
-    this.size = low ? 1024 : 1536
-    const depth = new DepthTexture(this.size, this.size, UnsignedShortType)
-    depth.compareFunction = LessEqualCompare
-    depth.minFilter = depth.magFilter = LinearFilter
-    this.target = new WebGLRenderTarget(this.size, this.size, { format: RedFormat, depthTexture: depth, generateMipmaps: false })
+    this.make(low ? 1024 : 1536)
     this.camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
     this.camera.layers.set(CASTS)
     this.material = new ShaderMaterial({
@@ -28,9 +24,26 @@ export class Shadow {
     this.over = new Vector3()
     this.at = new Vector3()
     this.world = shared
-    shared.uShade = { value: depth }
+    shared.uShade = { value: this.target.depthTexture }
     shared.uShadeAt = { value: new Matrix4() }
     shared.uShadeK = { value: new Vector4(1 / this.size, 0, 0.01, 0) } // texel, strength, push along the surface
+  }
+
+  make(size) {
+    this.size = size
+    const depth = new DepthTexture(size, size, UnsignedShortType)
+    depth.compareFunction = LessEqualCompare
+    depth.minFilter = depth.magFilter = LinearFilter
+    this.target = new WebGLRenderTarget(size, size, { format: RedFormat, depthTexture: depth, generateMipmaps: false })
+  }
+
+  resize(size) {
+    if (size === this.size) return
+    this.dispose()
+    this.make(size)
+    this.renderer.initRenderTarget(this.target)
+    this.world.uShade.value = this.target.depthTexture
+    this.world.uShadeK.value.x = 1 / size
   }
 
   // centre, radius: what has to be sharp. dir: where the light comes from.

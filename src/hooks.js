@@ -8,6 +8,7 @@ export function useMedia(query) {
       return () => m.removeEventListener('change', done)
     },
     () => matchMedia(query).matches,
+    () => false,
   )
 }
 
@@ -30,6 +31,7 @@ export const wideQuery = '(min-aspect-ratio: 11/10) and (min-width: 640px)'
 // The scroll position at which a stop is right in front of the visitor.
 export function stopY(el) {
   if (el.dataset.stop === 'hero') return 0
+  if (!el.dataset.stop) return Math.max(0, el.getBoundingClientRect().top + scrollY - 76) // on the painted page
   if (matchMedia(wideQuery).matches) {
     const r = el.getBoundingClientRect()
     return r.top + scrollY + r.height / 2 - innerHeight / 2
@@ -112,11 +114,12 @@ export const setWarp = (run) => { warp = run }
 let origin = null
 const watchers = new Set()
 export const setBack = (value) => { origin = value; watchers.forEach((run) => run()) }
-export const useBack = () => useSyncExternalStore((run) => { watchers.add(run); return () => watchers.delete(run) }, () => origin)
+export const useBack = () => useSyncExternalStore((run) => { watchers.add(run); return () => watchers.delete(run) }, () => origin, () => null)
 
 export const travel = (top, el) => {
   stopGlide()
   if (isStill()) scrollTo(0, top)
+  else if (!warp) scrollTo({ top, behavior: 'smooth' })
   else if (warp && Math.abs(top - scrollY) > innerHeight * 2.2) warp(top)
   else { place = scrollY; goal = Math.max(0, Math.min(document.documentElement.scrollHeight - innerHeight, top)); walk() }
   if (el) { el.tabIndex = -1; el.focus({ preventScroll: true }) }

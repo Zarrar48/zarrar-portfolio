@@ -1,0 +1,73 @@
+<!doctype html><meta charset="utf-8"><canvas id="c"></canvas>
+<script>
+// Paints a picture with brush strokes: broad ones first, small ones only where there
+// is something to see. The paint stands up from the canvas and catches the light.
+const FULL = `#version 300 es
+in vec2 p; out vec2 v; void main() { v = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }`
+const NOISE = `float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p) { return noise(p) * .55 + noise(p * 2.1 + 7.) * .28 + noise(p * 4.3 + 3.) * .17; }`
+const VERT = `#version 300 es
+precision highp float; in vec2 p; in vec4 at; uniform sampler2D map, cut; uniform float aspect, high, seed, edge, vivid, glow, pad; uniform vec4 oval; uniform int masked;
+out vec2 q; out vec3 col; flat out float r; flat out float lay; ${NOISE}
+vec3 see(vec2 u, float l) { u = (u - .5) * pad + .5; return textureLod(map, clamp(u, .002, .998), l).rgb; } // the canvas is larger than the picture by pad
+float lum(vec3 c) { return dot(c, vec3(.3, .55, .15)); }
+void main() {
+  lay = floor(at.z); float s = at.z - lay; vec2 c = at.xy; r = at.w; q = p;
+  float l = max(log2(s * high) - mix(1.0, 1.9, smoothstep(1., 4., lay)), 0.); vec3 k = see(c, l); vec2 e = vec2(s * .6 / aspect, s * .6);
+  float a = lum(see(c + vec2(e.x, 0), l)) - lum(see(c - vec2(e.x, 0), l)), b = lum(see(c + vec2(0, e.y), l)) - lum(see(c - vec2(0, e.y), l));
+  float a2 = lum(see(c + vec2(e.x, 0) * .4, max(l - 1.2, 0.))) - lum(see(c - vec2(e.x, 0) * .4, max(l - 1.2, 0.))), b2 = lum(see(c + vec2(0, e.y) * .4, max(l - 1.2, 0.))) - lum(see(c - vec2(0, e.y) * .4, max(l - 1.2, 0.)));
+  float way = fbm(c * vec2(aspect, 1.) * 2.2 + seed) * 7.; vec2 g = vec2(a + a2, b + b2), d = normalize(vec2(-g.y, g.x) * 9. + vec2(cos(way), sin(way)) * .22);
+  float busy = length(see(c, max(l - 1.4, 0.)) - see(c, l + 1.5)) + length(g) * .9, grow = lay < 1.5 ? 1. : smoothstep(.015, .06, busy + (r < .12 ? .03 : 0.));
+  float on; if (masked == 1) { on = textureLod(cut, (c - .5) * pad + .5, max(l - .5, 0.)).r; grow *= step(.42, on); grow *= mix(1., .55, step(lay, 1.5)); }
+  else { vec2 o = (c - oval.xy) / oval.zw; float far = length(o) + (fbm(c * vec2(aspect, 1.) * 5. + seed * 3.) - .5) * edge; grow *= step(far, 1.) * mix(1., .75, smoothstep(.75, 1., far)); }
+  k = mix(vec3(lum(k)), k, vivid) * (.94 + .12 * r); k = pow(k, vec3(glow)); col = k;
+  vec2 z = p * vec2(s * (1.5 + r * 1.5), s * mix(.42, .30, smoothstep(1., 4., lay))) * grow; float bend = (r - .5) * 1.1; z.y += bend * z.x * z.x / max(s, 1e-4) * .22;
+  z = vec2(z.x * d.x - z.y * d.y, z.x * d.y + z.y * d.x); gl_Position = vec4((c + z / vec2(aspect, 1.)) * 2. - 1., 0., 1.);
+}`
+const FRAG = `#version 300 es
+precision highp float; in vec2 q; in vec3 col; flat in float r; flat in float lay; layout(location = 0) out vec4 o; layout(location = 1) out vec4 h; ${NOISE}
+void main() {
+  float x = q.x * .5 + .5, hair = noise(vec2(q.y * 11. + r * 91., x * 2.2 + r * 17.)), fine = noise(vec2(q.y * 26. + r * 53., x * 3. + r * 7.)), wob = noise(vec2(x * 6. + r * 41., r * 9.));
+  float side = abs(q.y) - (.96 - .30 * wob), tip = max(.10 * hair - x, x - (1. - .34 * hair * hair - .05 * fine)); if (side > 0. || tip > 0.) discard;
+  float dry = smoothstep(.35, 1., x) * smoothstep(.55, .25, hair); float a = clamp((.90 - .75 * dry) * smoothstep(0., -.10, side) * smoothstep(0., -.03, tip), 0., 1.);
+  float small = smoothstep(1.5, 4., lay); vec3 c = col * mix(.90 + .20 * hair, .96 + .08 * hair, small) + (fine - .5) * .022 * (1. - small * .7); o = vec4(c * a, a);
+  float ridge = (.30 + .45 * hair + .25 * fine + .35 * smoothstep(-.24, -.05, side) + .25 * smoothstep(.12, .0, x)) * mix(1., .40, small); h = vec4(vec3(ridge) * a, a);
+}`
+const LAST = `#version 300 es
+precision highp float; in vec2 v; out vec4 o; uniform sampler2D paint, high_; uniform vec2 size; uniform float lift, pad; ${NOISE}
+float at(vec2 u) { vec4 k = texture(high_, u); return k.r; }
+void main() {
+  vec4 c = texture(paint, v); vec2 t = 1. / size; float gx = at(v + vec2(t.x, 0)) - at(v - vec2(t.x, 0)), gy = at(v + vec2(0, t.y)) - at(v - vec2(0, t.y));
+  vec3 n = normalize(vec3(-gx * lift, -gy * lift, 1.)), l = normalize(vec3(-.55, .70, .62)); float d = dot(n, l) / l.z; vec3 k = c.a > 0. ? c.rgb / c.a : vec3(0.);
+  float shine = pow(max(dot(n, normalize(l + vec3(0, 0, 1))), 0.), 26.); k = k * mix(1., d, .55) + shine * .020 * (.3 + dot(k, vec3(.6)));
+  if (pad > 1.) { vec2 m = min(v, 1. - v) * vec2(size.x / size.y, 1.); float rim = min(m.x, m.y); c.a *= smoothstep(0., .05, rim - .045 * noise(vec2((v.x + v.y * .3) * 90., v.y * 4.)) - .012); } // no stroke ends at the edge of the canvas
+  k *= .975 + .05 * noise(v * size * .5); o = vec4(clamp(k, 0., 1.) * c.a, c.a);
+}`
+const load = (src) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = src })
+window.paint = async ({ src, mask, w, h, oval = [.5, .5, .5, .5], edge = .5, seed = 1, layers, pad = 1, lift = 2.2, vivid = 1.15, glow = .78 }) => {
+  const canvas = document.getElementById('c'); canvas.width = w; canvas.height = h
+  const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false })
+  gl.getExtension('EXT_color_buffer_float'); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)
+  const prog = (a, b) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, a], [gl.FRAGMENT_SHADER, b]]) { const k = gl.createShader(t); gl.shaderSource(k, s); gl.compileShader(k); if (!gl.getShaderParameter(k, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(k)); gl.attachShader(p, k) } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p }
+  const image = async (u, s) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, t); if (s) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, await load(s)); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255])); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE) }
+  await image(0, src); await image(1, mask)
+  const sheet = (u) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, w, h); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); return t }
+  const A = sheet(2), B = sheet(3), f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, A, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, B, 0); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1])
+  gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+  let n = seed * 7919; const rnd = () => { n = (n * 1103515245 + 12345) & 0x7fffffff; return n / 0x7fffffff }
+  const aspect = w / h, all = []
+  layers.forEach(([size, cover], k) => { const count = Math.round((aspect * cover) / (size * size * 1.8)), part = []; const nx = Math.ceil(Math.sqrt(count * aspect)), ny = Math.ceil(count / nx); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) part.push([rnd(), (i + .5 + (rnd() - .5) * 1.3) / nx, (j + .5 + (rnd() - .5) * 1.3) / ny, k + size * (.7 + .6 * rnd()), rnd()]); part.sort((a, b) => a[0] - b[0]); for (const p of part) all.push(p[1], p[2], p[3], p[4]) })
+  const P = prog(VERT, FRAG), quad = gl.createBuffer(), at = gl.createBuffer(); gl.useProgram(P)
+  gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
+  const strip = []; for (let i = 0; i <= 8; i++) strip.push(i / 4 - 1, -1, i / 4 - 1, 1); const band = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, band); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(strip), gl.STATIC_DRAW)
+  let k = gl.getAttribLocation(P, 'p'); gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 2, gl.FLOAT, false, 0, 0)
+  gl.bindBuffer(gl.ARRAY_BUFFER, at); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(all), gl.STATIC_DRAW); const a_ = gl.getAttribLocation(P, 'at'); gl.enableVertexAttribArray(a_); gl.vertexAttribDivisor(a_, 1)
+  const U = (p, name) => gl.getUniformLocation(p, name); gl.uniform1i(U(P, 'map'), 0); gl.uniform1i(U(P, 'cut'), 1); gl.uniform1i(U(P, 'masked'), mask ? 1 : 0); gl.uniform1f(U(P, 'aspect'), aspect); gl.uniform1f(U(P, 'high'), h); gl.uniform1f(U(P, 'seed'), seed); gl.uniform1f(U(P, 'edge'), edge); gl.uniform1f(U(P, 'vivid'), vivid); gl.uniform1f(U(P, 'glow'), glow); gl.uniform1f(U(P, 'pad'), pad); gl.uniform4fv(U(P, 'oval'), oval)
+  const total = all.length / 4; for (let i = 0; i < total; i += 4000) { gl.vertexAttribPointer(a_, 4, gl.FLOAT, false, 0, i * 16); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, strip.length / 2, Math.min(4000, total - i)) }
+  gl.vertexAttribDivisor(a_, 0); gl.disableVertexAttribArray(a_); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.BLEND); gl.clear(gl.COLOR_BUFFER_BIT); const L = prog(FULL, LAST); gl.useProgram(L); gl.bindBuffer(gl.ARRAY_BUFFER, quad); k = gl.getAttribLocation(L, 'p'); gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 2, gl.FLOAT, false, 0, 0)
+  gl.uniform1i(U(L, 'paint'), 2); gl.uniform1i(U(L, 'high_'), 3); gl.uniform2f(U(L, 'size'), w, h); gl.uniform1f(U(L, 'lift'), lift); gl.uniform1f(U(L, 'pad'), pad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+  const e = gl.getError(); if (e) throw new Error('gl ' + e); const url = canvas.toDataURL('image/png'); gl.getExtension('WEBGL_lose_context').loseContext(); canvas.replaceWith(Object.assign(document.createElement('canvas'), { id: 'c' })); return url
+}
+</script>

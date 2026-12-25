@@ -46,16 +46,32 @@ const cluster = {
   tall: { at: [[-0.58, 0.27, 0.15], [0.18, 0.21, 0.15], [0.66, 0.36, 0.13], [-0.14, 0.41, 0.10], [-0.80, 0.42, 0.10], [0.72, 0.05, 0.10], [-0.78, 0.0, 0.10]], foot: [1.5, -1.3], fork: [1.22, 0.24] },
 }
 
-export async function createUniverse({ canvas, tags, projects, skills, services, jobs, icons, still, onProgress, onStop, onLayer, onWorld, onSkill, onHot, onLit, onLand, onStep, onAir, play = () => {} }) {
+// How fine the picture is. dpr and area: at most so many dots. least: finer than the screen, which smooths it. hole: how fine the black
+// hole is. samples: smooth edges. shade: the shadow map, drawn anew every so many frames.
+const LEVELS = [
+  { dpr: 1, area: 0.75e6, hole: 0.42, samples: 0, shade: 768, every: 3, dust: 0.35, far: 75 },
+  { dpr: 1.35, area: 1.25e6, hole: 0.55, samples: 2, shade: 1024, every: 2, dust: 0.6, far: 95 },
+  { dpr: 1.5, area: 2.8e6, hole: 0.8, samples: 2, shade: 1536, every: 1, dust: 1, far: 150 },
+  { dpr: 2, least: 1.5, area: 5.2e6, hole: 1, samples: 4, shade: 2048, every: 1, dust: 1, far: 230 },
+]
+const NAMES = ['low', 'medium', 'high', 'ultra']
+
+export async function createUniverse({ canvas, tags, projects, skills, services, jobs, icons, still, closed, picture = 'auto', onFine, onProgress, onStop, onLayer, onWorld, onSkill, onHot, onLit, onLand, onStep, onAir, play = () => {} }) {
   const coarse = matchMedia('(pointer: coarse)').matches
-  const low = coarse || innerWidth < 760 || (navigator.hardwareConcurrency ?? 8) < 5
+  const low = coarse || innerWidth < 760 || (navigator.hardwareConcurrency ?? 8) < 5 || picture === 'low' // what is built: fewer strokes, leaves and stones
+  // The level the visitor chose, or the one this device can carry: that one goes down when
+  // pictures come late, and up again after a good while without trouble.
+  const best = coarse || innerWidth < 760 || (navigator.hardwareConcurrency ?? 8) < 5 ? 1 : 2
+  let auto = picture === 'auto', fine = auto ? best : NAMES.indexOf(picture), ease = 1, steady = 0, tries = 0
   const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', depth: false })
   renderer.debug.checkShaderErrors = Boolean(import.meta.env.DEV)
   let dead = false
+  let resting = false // the painted page is in front
+  let end = () => { dead = true; renderer.dispose() }
   const total = projects.length * 2 + 14
   let made = 0
   const pause = () => new Promise((r) => { setTimeout(r, 0) })
-  const step = async (name) => { made++; onProgress?.(Math.min(0.97, made / total), name); await pause(); if (dead) throw new Error('closed') }
+  const step = async (name) => { made++; onProgress?.(Math.min(0.97, made / total), name); await pause(); if (closed?.() && !dead) end(); if (dead) throw new Error('closed') }
 
   const loader = new TextureLoader()
   // Pictures are unpacked away from the page's own thread, and the unpacked copy
@@ -138,6 +154,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
   const BOWL = 0.84
   const bowlAt = [citadel.ground(-0.95, 0.30), citadel.ground(-0.74, 0.40)]
   const spare = new WebGLRenderTarget(8, 8)
+  const mouth = v(0, 1.62, 0.2) // the king's
   // Gets something ready to be shown: its shaders and buffers are made now, so
   // nothing stutters when the visitor reaches it.
   // One new surface goes in per frame, so the king keeps moving meanwhile.
@@ -204,8 +221,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
   let H = 1
   let grown = 0
   const first = { service: -1, skill: -1, job: -1, guide: -1, contact: -1 }
-  let sharp = Math.min(devicePixelRatio, low ? 1.35 : 1.5, Math.sqrt((low ? 1.1e6 : 2.8e6) / (innerWidth * innerHeight)))
-  let share = low ? 0.55 : 0.8
+  let sharp = 1
   const heroFrame = { at: v(0, 0, 0), right: v(1, 0, 0), up: v(0, 1, 0) }
   const HERO_DEPTH = 30
   const heroSpot = (x, y, deep = 0) => heroFrame.at.clone().addScaledVector(heroFrame.right, x * HERO_DEPTH * half * (W / H)).addScaledVector(heroFrame.up, y * HERO_DEPTH * half).add(v(0, 0, deep))
@@ -218,14 +234,17 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     scene.add(canopy.mesh)
   }
   const measure = () => {
+    if (resting) return
     W = canvas.clientWidth
     H = canvas.clientHeight
     wide = matchMedia(wideQuery).matches
+    const level = LEVELS[fine]
+    sharp = Math.min(Math.max(devicePixelRatio, level.least ?? 0), level.dpr, Math.sqrt(level.area / (W * H))) * ease
     const w = Math.round(W * sharp), h = Math.round(H * sharp)
     renderer.setPixelRatio(1)
     renderer.setSize(w, h, false)
     post.size(w, h)
-    hole.resize(w, h, share / Math.max(1, sharp * 0.9))
+    hole.resize(w, h, (level.hole * (0.5 + ease * 0.5)) / Math.max(1, sharp * 0.9))
     camera.aspect = W / H
     stops = [...document.querySelectorAll('[data-stop]')].map((el) => ({ y: stopY(el), ...places.view(el.dataset.stop, Number(el.dataset.n ?? 0), { wide, aspect: W / H, half }) }))
     for (const k of Object.keys(first)) first[k] = stops.findIndex((s) => s.kind === k)
@@ -237,6 +256,17 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     growCanopy()
   }
   measure()
+  // Changes how fine the picture is, without starting afresh.
+  const refine = (to, by = 1) => {
+    fine = clamp(to, 0, LEVELS.length - 1); ease = by
+    const level = LEVELS[fine]
+    if (post.picture.samples !== level.samples) { post.picture.samples = level.samples; post.picture.dispose() }
+    shade.resize(level.shade)
+    dust.points.geometry.setDrawRange(0, Math.round(dust.points.geometry.attributes.position.count * level.dust))
+    measure()
+    onFine?.(NAMES[fine], auto)
+  }
+  refine(fine)
   const watcher = new ResizeObserver(measure)
   watcher.observe(document.body)
   addEventListener('resize', measure)
@@ -367,6 +397,20 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
   canvas.addEventListener('pointercancel', up)
   const drift = (e) => { moved = performance.now(); if (e.pointerType !== 'touch' && e.target !== canvas) { lean.set((e.clientX / W) * 2 - 1, 1 - (e.clientY / H) * 2); hovered = null } }
   addEventListener('pointermove', drift)
+  end = () => {
+    dead = true
+    document.documentElement.classList.remove('riding', 'warping', 'between', 'adrift', 'flying')
+    renderer.setAnimationLoop(null)
+    watcher.disconnect()
+    removeEventListener('resize', measure)
+    canvas.removeEventListener('webglcontextrestored', again)
+    removeEventListener('pointermove', drift)
+    tags.replaceChildren()
+    post.dispose()
+    shade.dispose()
+    easels.forEach((e) => e?.dispose())
+    renderer.dispose()
+  }
 
   /* Names that float next to things in the scene. */
   const names = Array.from({ length: 10 }, () => { const b = document.createElement('b'); tags.append(b); return { b, text: null, shown: false, push: 0 } })
@@ -648,7 +692,11 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     if (entered && real < 0.25) {
       if (++counted > 60 && real > 0.0215) slow++
       if (counted > 160) {
-        if (slow > 62 && sharp > 0.7) { sharp = Math.max(0.7, sharp * 0.82); share = Math.max(0.42, share * 0.86); measure() }
+        if (auto) {
+          if (slow > 62) { steady = 0; if (ease > 0.75) refine(fine, ease * 0.84); else if (fine > 0) refine(fine - 1); else if (sharp > 0.55) refine(0, ease * 0.9) }
+          else if (slow > 4) steady = 0
+          else if (++steady > 12 && tries < 2 && (ease < 1 || fine < best)) { steady = 0; tries++; if (ease < 1) refine(fine); else refine(fine + 1) }
+        }
         counted = 20
         slow = 0
       }
@@ -874,7 +922,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
       landed.forEach((on, n) => { away[n] = still ? 0 : on === 1 || on === 2 ? Math.max(0, away[n] - dt / 1.15) : 1; if (on === 1 && away[n] < 0.02) { landed[n] = 2; pulse = Math.max(pulse, 0.55); onLand?.(landed.filter((x) => x === 2).length); if (landed.every((x) => x === 2)) home?.() } })
       // The picture rises once the fire burns.
       palm = still ? (last > 0.5 ? 1 : 0) : clamp(palm + (last > 0.8 && beacon?.burn > 0.55 ? dt / 1.5 : -dt / 0.7))
-      citadel.uniforms.uRunes.value = (complete ? 0.55 + 0.45 * (1 - intro) : 0.22) + pulse * 1.6
+      citadel.uniforms.uRunes.value = (complete ? 0.55 + 0.45 * (1 - intro) : 0.22) + pulse * 1.6 + (sound.loud('king') ?? 0) * 1.5 // the crystal answers his voice
       citadel.uniforms.uPalm.value = palm
       const s = still ? 0 : 1
       face.neck.rotation.set(0.30 * (1 - wake) - lag.y * 0.10 * s * wake + 0.02 * Math.sin(time * 0.7) * s, damp(face.neck.rotation.y, lag.x * lerp(0.34, -0.95, behind) * wake * s, 5, dt), 0.03 * Math.sin(time * 0.43) * s, 'YXZ')
@@ -965,7 +1013,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
       const mine = a.world === w.i || b.world === w.i
       if (among) {
         spot.copy(places.worldAt[w.i])
-        show = spot.distanceTo(eye) < (aloft && low ? 95 : 150) ? 1 : 0
+        show = spot.distanceTo(eye) < (aloft ? LEVELS[fine].far : 150) ? 1 : 0
       } else if (start > 0) {
         const [x, y, s] = cluster[wide ? 'wide' : 'tall'].at[w.i], g = smooth(0, 1, 1 - intro * 1.4)
         spot.copy(heroFrame.at).addScaledVector(heroFrame.right, x * halfW).addScaledVector(heroFrame.up, y * halfH)
@@ -1008,8 +1056,15 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
       }
     }
 
+    // Where the voices come from.
+    if (ticks % 6 === 0) {
+      spot.copy(citadel.group.position).add(mouth).applyMatrix4(camera.matrixWorldInverse)
+      sound.put('king', spot.x, spot.y, spot.z)
+      if (aloft) sound.put('raven', 0, -0.6, -2.4)
+      else if (raven) { spot.copy(raven.eyes).applyMatrix4(camera.matrixWorldInverse); sound.put('raven', spot.x, spot.y, spot.z) }
+    }
     // Shadows, sharp around what the visitor looks at.
-    if (!low || ticks % 2) shade.draw(scene, centre, clamp(reach * half * Math.max(1, Math.min(1.5, W / H)) * (aloft ? 1.7 : 1.15), 0.5, aloft ? 34 : 26), shared.uKeyDir.value, 1)
+    if (ticks % LEVELS[fine].every === 0) shade.draw(scene, centre, clamp(reach * half * Math.max(1, Math.min(1.5, W / H)) * (aloft ? 1.7 : 1.15), 0.5, aloft ? 34 : 26), shared.uKeyDir.value, 1)
 
     dust.uniforms.uEye.value.copy(eye)
     dust.uniforms.uTime.value = time
@@ -1068,9 +1123,9 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
   add(armour.group, 'the armour')
   await step('')
   road = createRoad(shared, jobs, carved, icons, low)
-  if (import.meta.env.DEV) window.road = road
+  if (import.meta.env.DEV) Object.assign(window, { road, scene })
   raven = createRaven(models, citadel, shared, low)
-  raven.hears(sound.loud)
+  raven.hears(() => sound.loud('raven'))
   add(road.group, 'the road', () => shed(road.group))
   await step('')
   add(raven.group, 'the raven')
@@ -1113,6 +1168,18 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
   return {
     low,
     enter() { entered = true },
+    picture(name) { auto = name === 'auto'; steady = tries = 0; refine(auto ? best : NAMES.indexOf(name)) },
+    // Behind the painted page nothing is drawn. Coming back, it stands where the page is.
+    rest(on) {
+      resting = on
+      renderer.setAnimationLoop(on ? null : frame)
+      if (on) return
+      measure()
+      now = where()
+      intro = 0
+      wake = 1
+      entered = true
+    },
     layer(id, n) { const w = planets.find((p) => p.id === id); if (w && w.planet.chosen !== n) { w.planet.chosen = n; play('knock', 0.2) } },
     skill(k, i) { armour.kit[k].chosen = i; play('tink', i) },
     signal: (name) => signal.show(name),
@@ -1238,20 +1305,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
       else return stage.draw(ray.ray, false)
       return true
     },
-    info: () => ({ now, sharp, low, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, dive, at: stops[Math.round(now)]?.kind }),
-    destroy() {
-      dead = true
-      document.documentElement.classList.remove('riding', 'warping', 'between', 'adrift', 'flying')
-      renderer.setAnimationLoop(null)
-      watcher.disconnect()
-      removeEventListener('resize', measure)
-      canvas.removeEventListener('webglcontextrestored', again)
-      removeEventListener('pointermove', drift)
-      tags.replaceChildren()
-      post.dispose()
-      shade.dispose()
-      easels.forEach((e) => e?.dispose())
-      renderer.dispose()
-    },
+    info: () => ({ now, sharp, low, fine: NAMES[fine], ease, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, dive, at: stops[Math.round(now)]?.kind }),
+    destroy() { end() },
   }
 }

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { tuning } from './tuning'
 
 /* The music and the effects are made here, out of oscillators and noise. The voices, the
    raven's calls and the wolf are recordings (the animals: U.S. National Park Service).
@@ -68,6 +69,8 @@ export function createVoices(ctx, dry, wet, shared = null) {
       }
     },
     crackle(t, level) { puff(t, level * rnd(0.03, 0.13), rnd(0.008, 0.03), 'bandpass', rnd(1100, 4200), 2.5, 0.25, 0.002) },
+    // One step: on planks, or in the snow.
+    tread(t, wood, level = 1) { if (wood) { thud(t, rnd(84, 104), 0.13 * level, 0.13); puff(t + 0.01, 0.05 * level, 0.05, 'bandpass', rnd(420, 700), 2.2, 0.3, 0.003); if (Math.random() < 0.16) { const o = osc('sawtooth', rnd(88, 120), t + 0.05, t + 0.30, filter('bandpass', rnd(500, 900), 9, env(t + 0.05, [[0.05, 0.022 * level], [0.24, 0.0001]], dry, 0.5))); o.frequency.linearRampToValueAtTime(rnd(120, 150), t + 0.28) } } else for (let i = 0; i < 5; i++) puff(t + i * 0.022 + rnd(0.012), rnd(0.03, 0.07) * level, 0.04, 'bandpass', rnd(1100, 2600), 1.2, 0.15, 0.006) },
     // A frame drum, struck in the middle (hard) or at the rim.
     drum(t, level, rim) { thud(t, rim ? 118 : 61, level * (rim ? 0.45 : 1), rim ? 0.22 : 0.62); puff(t, level * 0.22, rim ? 0.05 : 0.09, 'bandpass', rim ? 900 : 380, 1.2, 0.5, 0.003) },
     // A plucked lyre: a soft string, warm at first, that rings in the hall.
@@ -105,7 +108,11 @@ let beds = null
 let music = null
 let ducked = false
 let hall = null
+let out = null // the three ways out: music, speech, effects, each with its own volume
+const seats = {} // where the king and the raven are, as the visitor hears them
+let gone = false // nobody is in the world
 let howled = 0
+let cried = 0
 const files = new Map() // sound files on their way, or kept
 const calls = {} // the raven's calls, ready to play
 let mood = 'top'
@@ -118,18 +125,38 @@ const grab = (url) => { if (!files.has(url)) files.set(url, fetch(url).then((r) 
 const load = async (url) => { const bytes = await grab(url); files.delete(url); try { return bytes && await ctx.decodeAudioData(bytes) } catch { return null } }
 // The voice that is heard right now, so that a beak can follow it.
 let heard = null
-const hear = (b, at = 0) => { const d = b.getChannelData(0); let top = 0.01; for (let i = 0; i < d.length; i += 97) top = Math.max(top, Math.abs(d[i])); heard = { d, top, rate: b.sampleRate, from: ctx.currentTime + at } }
-// Plays a recording: how loud, how much of the hall, and through what.
-const roll = (buffer, level, send, at = 0, low = 0) => {
-  const s = ctx.createBufferSource(), g = voices.gain(level, master)
-  g.connect(voices.gain(send, hall))
+const hear = (b, at = 0, who = 'raven') => { const d = b.getChannelData(0); let top = 0.01; for (let i = 0; i < d.length; i += 97) top = Math.max(top, Math.abs(d[i])); heard = { who, d, top, rate: b.sampleRate, from: ctx.currentTime + at } }
+// A place in the room for somebody who makes a sound. Heard with headphones, it is where
+// they are in the picture. Nobody gets so far away that they can't be understood.
+const seat = (who, way) => (seats[who + way] ??= (() => {
+  const p = ctx.createPanner()
+  p.panningModel = who === 'raven' && !matchMedia('(pointer: coarse)').matches ? 'HRTF' : 'equalpower'
+  p.distanceModel = 'linear'
+  p.refDistance = 4
+  p.maxDistance = 40
+  p.rolloffFactor = way === 'speech' ? 0.35 : 0.6
+  p.connect(out[way])
+  return p
+})())
+const spots = {}
+const settle = (who, soon = 0) => { const s = spots[who]; if (s) for (const way of ['speech', 'effects']) { const p = seats[who + way]; if (p) ['positionX', 'positionY', 'positionZ'].forEach((k, i) => (soon ? p[k].setTargetAtTime(s[i], ctx.currentTime, soon) : p[k].setValueAtTime(s[i], ctx.currentTime))) } }
+// Plays a recording: how loud, how much of the hall, through what, and who it is.
+const roll = (buffer, level, send, at = 0, low = 0, who = null, way = 'effects') => {
+  const s = ctx.createBufferSource(), g = voices.gain(level, who && spots[who] ? seat(who, way) : out[way])
+  if (who) settle(who)
+  g.connect(voices.gain(send * tuning.now[way], hall))
   s.buffer = buffer
   s.connect(low ? voices.filter('lowpass', low, 0.4, g) : g)
   s.start(ctx.currentTime + at)
   return { s, g }
 }
-// Far away, once in a long while, a wolf.
+// Far away another raven calls, and once in a long while a wolf.
 const howl = async () => {
+  if (!inside && !ducked && !quiet && !document.hidden && ['top', 'project', 'guide', 'experience'].includes(mood) && t0() - cried > 34 && Math.random() < 0.06) {
+    cried = t0()
+    const b = calls[`far-${1 + Math.floor(rnd(4))}`]
+    if (b) { const side = ctx.createStereoPanner(); side.pan.value = rnd(-0.8, 0.8); side.connect(out.effects); const { g } = roll(b, 0.10, 0.12, 0, 2600); g.disconnect(out.effects); g.connect(side) }
+  }
   if (inside || ducked || quiet || document.hidden || !['experience', 'guide', 'contact'].includes(mood) || t0() - howled < 100 || Math.random() > 0.05) return
   howled = t0()
   const b = await load('/voice/calls/wolf.mp3')
@@ -145,16 +172,22 @@ function build() {
   master = ctx.createGain()
   master.gain.value = 0
   master.connect(press)
+  out = Object.fromEntries(['music', 'speech', 'effects'].map((k) => { const g = ctx.createGain(); g.gain.value = tuning.now[k]; g.connect(master); return [k, g] }))
+  tuning.watch((change) => { for (const k in change) out[k]?.gain.setTargetAtTime(change[k], ctx.currentTime, 0.05); if ('effects' in change) dim.gain.setTargetAtTime(change.effects, ctx.currentTime, 0.05) })
   const wet = ctx.createGain()
   wet.gain.value = 0.55
   wet.connect(createHall(ctx, master))
   hall = wet
+  // The echo of the effects is as loud as the effects are.
+  const dim = ctx.createGain()
+  dim.gain.value = tuning.now.effects
+  dim.connect(wet)
   for (const n of ['near-1', 'near-2', 'near-3', 'near-4', 'far-1', 'far-2', 'far-3', 'far-4']) load(`/voice/calls/${n}.mp3`).then((b) => { calls[n] = b })
   howled = t0()
-  voices = createVoices(ctx, master, wet)
+  voices = createVoices(ctx, out.effects, dim)
   const { gain, filter, osc, hiss } = voices, t = ctx.currentTime
   // The music has its own way out, so it can step back while somebody speaks.
-  music = gain(1, master)
+  music = gain(1, out.music)
   const far = gain(1, music)
   far.gain.value = 0.55
   const away = createHall(ctx, far, 4.2), player = createVoices(ctx, music, away, voices.noise)
@@ -171,11 +204,11 @@ function build() {
   const throat = filter('bandpass', D * 6, 9, voice)
   osc('sawtooth', D, t, 0, throat)
   // Wind and fire
-  const wind = gain(0, music)
+  const wind = gain(0, gain(1, out.effects))
   const air = filter('bandpass', 420, 0.8, wind)
   hiss(t, 0, air, 0.7)
   osc('sine', 0.07, t, 0, gain(190, air.frequency))
-  const fire = gain(0, music)
+  const fire = gain(0, gain(1, out.effects))
   hiss(t, 0, filter('lowpass', 260, 0.6, fire), 0.8)
   beds = { wind, fire, voice, throat, drum: 0, burn: 0 }
 
@@ -196,11 +229,11 @@ function build() {
       next += beat
       count++
     }
-    if (beds.burn > 0) for (let i = 0; i < beds.burn * 5; i++) if (Math.random() < 0.6) player.crackle(ctx.currentTime + rnd(0.45), beds.burn * 0.6)
+    if (beds.burn > 0) for (let i = 0; i < beds.burn * 5; i++) if (Math.random() < 0.6) voices.crackle(ctx.currentTime + rnd(0.45), beds.burn * 0.5)
   }
   setInterval(plan, 420)
   setInterval(howl, 2000)
-  document.addEventListener('visibilitychange', () => { if (document.hidden) ctx.suspend(); else if (!quiet) ctx.resume() })
+  document.addEventListener('visibilitychange', () => { if (document.hidden) ctx.suspend(); else if (!quiet && !gone) ctx.resume() })
 }
 
 const tune = () => {
@@ -216,6 +249,7 @@ const tune = () => {
 export const sound = {
   // Has to run inside a click.
   start() {
+    gone = false
     if (quiet) return
     try {
       if (!ctx) build()
@@ -224,37 +258,41 @@ export const sound = {
       tune()
     } catch { ctx = null }
   },
+  // The painted page is silent: everything fades and stops until the world is back.
+  leave() { if (!ctx) return; gone = true; master.gain.setTargetAtTime(0, ctx.currentTime, 0.4); setTimeout(() => gone && ctx.suspend(), 1800) },
   play(name, ...how) { if (ctx && !quiet && ctx.state === 'running') voices[name]?.(ctx.currentTime + 0.01, ...how) },
   // The raven calls: close by, or with the mountains answering.
   caw(times = 1, far = false) {
     if (!ctx || quiet || ctx.state !== 'running') return
-    for (let i = 0, at = 0.01; i < times; i++, at += far ? rnd(0.75, 1.05) : rnd(0.42, 0.60)) { const b = calls[`${far ? 'far' : 'near'}-${1 + Math.floor(rnd(4))}`]; if (b) { roll(b, far ? 0.30 : 0.34, far ? 0.12 : 0.08, at).s.playbackRate.value = rnd(0.94, 1.04); if (!far && !i) hear(b, at) } }
+    for (let i = 0, at = 0.01; i < times; i++, at += far ? rnd(0.75, 1.05) : rnd(0.42, 0.60)) { const b = calls[`${far ? 'far' : 'near'}-${1 + Math.floor(rnd(4))}`]; if (b) { roll(b, far ? 0.30 : 0.34, far ? 0.12 : 0.08, at, 0, far ? null : 'raven').s.playbackRate.value = rnd(0.94, 1.04); if (!far && !i) hear(b, at) } }
   },
   fetch(url) { if (!quiet) grab(url) },
   // A spoken line. Gives back its length, how far it is, and a way to stop it.
-  async say(url, [level, send], over) {
+  async say(url, [level, send], over, who) {
     const b = ctx && !quiet ? await load(url) : null
     if (!b || quiet || ctx.state !== 'running') return null
-    const { s, g } = roll(b, level, send), began = ctx.currentTime
-    hear(b)
+    const { s, g } = roll(b, level, send, 0, 0, who, 'speech'), began = ctx.currentTime
+    hear(b, 0, who)
     s.onended = over
     return { long: b.duration, time: () => ctx.currentTime - began, stop() { s.onended = null; g.gain.setTargetAtTime(0, ctx.currentTime, 0.05); s.stop(ctx.currentTime + 0.3) } }
   },
   // How loud the last voice is at this moment, 0 to 1. null: nothing can be heard.
-  loud() {
+  loud(who) {
     if (!ctx || quiet || ctx.state !== 'running') return null
-    if (!heard) return 0
+    if (heard?.who !== who) return 0
     const from = Math.floor((ctx.currentTime - (ctx.outputLatency || 0) - heard.from) * heard.rate)
     if (from < 0 || from + 900 > heard.d.length) return 0
     let sum = 0
     for (let i = 0; i < 900; i += 6) sum += heard.d[from + i] ** 2
     return Math.min(1, Math.sqrt(sum / 150) / (heard.top * 0.42))
   },
+  // Where somebody is, seen from the visitor: right, up, back, in metres.
+  put(who, x, y, z) { spots[who] = [x, y, z]; if (ctx) settle(who, 0.12) },
   place(id) { mood = moods[id] ? id : 'project'; tune() },
   inside(on) { inside = on; tune() },
   get off() { return quiet },
   // The music steps back while somebody speaks.
-  duck(on) { if (on === ducked) return; ducked = on; music?.gain.setTargetAtTime(on ? 0.38 : 1, ctx.currentTime, on ? 0.25 : 1.2) },
+  duck(on) { if (on === ducked) return; ducked = on; music?.gain.setTargetAtTime(on ? 0.30 : 1, ctx.currentTime, on ? 0.25 : 1.2) },
   watch(run) { watchers.add(run); return () => watchers.delete(run) },
   toggle() {
     quiet = !quiet
@@ -263,4 +301,4 @@ export const sound = {
     watchers.forEach((run) => run())
   },
 }
-export const useQuiet = () => useSyncExternalStore((run) => { watchers.add(run); return () => watchers.delete(run) }, () => quiet)
+export const useQuiet = () => useSyncExternalStore((run) => { watchers.add(run); return () => watchers.delete(run) }, () => quiet, () => false)

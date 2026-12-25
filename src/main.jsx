@@ -1,12 +1,13 @@
 import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
+import { createRoot, hydrateRoot } from 'react-dom/client'
 import '@fontsource/grenze/latin-600.css'
 import '@fontsource/faculty-glyphic/latin-400.css'
 import './index.css'
+import './saga.css'
 import App from './App.jsx'
 
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+const root = document.getElementById('root')
+const app = <StrictMode><App /></StrictMode>
+// The painted page is already there in a built site. React takes it over as it is.
+if (document.documentElement.dataset.view === '2d' && root.firstElementChild) hydrateRoot(root, app)
+else createRoot(root).render(app)
