@@ -1,5 +1,6 @@
 import { createServer } from 'vite'
 import react from '@vitejs/plugin-react'
+import marks from './marks.js'
 
 // Writes the painted page into index.html when the site is built, so it can be read
 // (by people on slow phones, and by search engines) before any script has arrived.
@@ -10,7 +11,7 @@ export default function still() {
     transformIndexHtml: {
       order: 'post',
       async handler(html, { bundle }) {
-        const server = await createServer({ configFile: false, cacheDir: 'node_modules/.vite-still', plugins: [react()], appType: 'custom', logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true, include: [] } })
+        const server = await createServer({ configFile: false, cacheDir: 'node_modules/.vite-still', plugins: [react(), marks()], appType: 'custom', logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true, include: [] } })
         try {
           const { page, gate } = await server.ssrLoadModule('/src/still.jsx')
           const engine = Object.values(bundle ?? {}).find((f) => f.type === 'chunk' && f.name === 'engine')?.fileName

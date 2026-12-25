@@ -1,4 +1,5 @@
 import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, IcosahedronGeometry, LinearFilter, Mesh, Points, RGBAFormat, ShaderMaterial, Texture, Vector3 } from 'three'
+import { fresh } from '../again'
 import { bake } from './cube'
 import { skyColour, uGrain, uNoise } from './glsl'
 
@@ -85,7 +86,7 @@ vec2 at(vec3 s, vec2 from, float tile, vec2 whole, float px) {
 }`
 
 export async function loadSky(renderer, small) {
-  const answer = await fetch(`/sky${small ? '-s' : ''}.webp`)
+  const answer = await fetch(fresh(`/sky${small ? '-s' : ''}.webp`))
   if (!answer.ok) throw new Error('No sky')
   const image = await createImageBitmap(await answer.blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
   const map = new Texture(image)

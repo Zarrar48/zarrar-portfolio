@@ -34,6 +34,7 @@ import { createDust, createSky, loadSky } from './sky'
 import { createStage } from './stage'
 import { createPath, legsOf } from './path'
 import { createTree } from './tree'
+import { fresh } from '../again'
 import { sound } from '../sound'
 
 const FOV = 36
@@ -56,7 +57,7 @@ const LEVELS = [
 ]
 const NAMES = ['low', 'medium', 'high', 'ultra']
 
-export async function createUniverse({ canvas, tags, projects, skills, services, jobs, icons, still, closed, picture = 'auto', detail = {}, onFine, onHeavy, onProgress, onStop, onLayer, onWorld, onSkill, onWear, onHot, onLit, onLand, onStep, onAir, play = () => {} }) {
+export async function createUniverse({ canvas, tags, projects, skills, services, jobs, icons, still, closed, undone = {}, picture = 'auto', detail = {}, onFine, onHeavy, onProgress, onStop, onLayer, onWorld, onSkill, onWear, onHot, onLit, onLand, onStep, onAir, play = () => {} }) {
   const coarse = matchMedia('(pointer: coarse)').matches
   const low = coarse || innerWidth < 760 || (navigator.hardwareConcurrency ?? 8) < 5 || picture === 'low' // what is built: fewer strokes, leaves and stones
   // The level the visitor chose, or the one this device can carry: that one goes down when
@@ -68,6 +69,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
   let dead = false
   let resting = false // the painted page is in front
   let end = () => { dead = true; renderer.dispose() }
+  undone.end = () => end() // for a world that could not be finished
   const total = projects.length * 2 + 14
   let made = 0
   const tell = (name) => { if (import.meta.env.DEV) (window.marks ??= []).push([name, Math.round(performance.now()), renderer.info.programs?.length ?? 0]) }
@@ -98,8 +100,9 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     done(map)
   }
 
-  const modelsLoading = loadModels('/models.bin')
+  const modelsLoading = loadModels(fresh('/models.bin'))
   const skyLoading = loadSky(renderer, low)
+  for (const p of [modelsLoading, skyLoading]) p.catch(() => {}) // what went wrong is said where they are used
 
   const screen = new Screen(renderer)
   const post = new Post(renderer, screen)
@@ -131,7 +134,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
   tell('models')
   const citadel = createCitadel(models, shared, low)
   const { face } = citadel
-  const photo = await grab('/face.webp')
+  const photo = await grab(fresh('/face.webp'))
   if (photo) {
     photo.colorSpace = SRGBColorSpace
     photo.anisotropy = 8
@@ -403,9 +406,6 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     if (h.far < 7 && e.type === 'pointerup') h.click?.(e.pointerType === 'touch')
   }
   canvas.addEventListener('pointermove', move)
-  // If the device takes the graphics card away and gives it back, start afresh.
-  const again = () => location.reload()
-  canvas.addEventListener('webglcontextrestored', again)
   canvas.addEventListener('pointerdown', down)
   canvas.addEventListener('pointerup', up)
   canvas.addEventListener('pointercancel', up)
@@ -418,7 +418,6 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     watcher.disconnect()
     removeEventListener('resize', measure)
     removeEventListener('resize', turnOver)
-    canvas.removeEventListener('webglcontextrestored', again)
     removeEventListener('pointermove', drift)
     tags.replaceChildren()
     block.dispose()

@@ -23,6 +23,7 @@ import { getItems } from './data/shots'
 import { place, placeAt } from './data/route'
 import { sections } from './data/paintings'
 import { able } from './able'
+import { again } from './again'
 import { flyTo, isStill, setBack, setWarp, stopY, useGlide, useHeader } from './hooks'
 import { sound } from './sound'
 import { expect, lasts, speak } from './voice'
@@ -55,7 +56,7 @@ export default function App() {
   // those who had gone there and load the page again.
   const [view, setView] = useState(() => (typeof document === 'undefined' ? '2d' : document.documentElement.dataset.view ?? '3d'))
   const [asked, setAsked] = useState(view === '3d') // the world is only built when somebody wants to see it
-  const [short, setShort] = useState('') // a word about it
+  const [short, setShort] = useState(false) // it did not open
   const [heavy, setHeavy] = useState(false) // the world is too much for this device
   const [greet, setGreet] = useState(view === '2d') // the painted page says who it is about
   const [offer, setOffer] = useState(false) // this device can show the world as well
@@ -77,7 +78,7 @@ export default function App() {
     if (view !== '2d' || greet || asked) return undefined
     try { if (sessionStorage.getItem('offered')) return undefined } catch { /* private window */ }
     let idle = 0
-    const wait = setTimeout(() => { const look = () => { if (able()) setOffer(true) }; if (window.requestIdleCallback) idle = requestIdleCallback(look, { timeout: 4000 }); else look() }, 1200)
+    const wait = setTimeout(() => { const look = () => { if (!turning.current && able()) setOffer(true) }; if (window.requestIdleCallback) idle = requestIdleCallback(look, { timeout: 4000 }); else look() }, 1200)
     return () => { clearTimeout(wait); window.cancelIdleCallback?.(idle) }
   }, [view, greet, asked])
   const decline = () => { setOffer(false); try { sessionStorage.setItem('offered', '1') } catch { /* private window */ } }
@@ -147,7 +148,7 @@ export default function App() {
     if (turning.current) return
     turning.current = true
     try { sessionStorage.setItem('view', to); sessionStorage.setItem('offered', '1') } catch { /* private window */ }
-    setShort(''); setHeavy(false); setOffer(false); setGreet(false)
+    setShort(false); setHeavy(false); setOffer(false); setGreet(false)
     if (to === '3d') sound.start() // while the click still counts
     try {
       if (to === '2d') {
@@ -189,7 +190,7 @@ export default function App() {
   // The world could not be built: back to the painted page, with a word about it.
   const fail = () => {
     setAsked(false); setView('2d'); setLit(false); setCrowned(0)
-    setShort('This device can’t show the 3D world. This page has everything that is in it.')
+    again.stay(); setOffer(false); setShort(true)
     loaded.current?.no(new Error('no 3D'))
   }
   const awake = () => { if (loaded.current) loaded.current.yes(); else setStage((s) => (s === 'loading' ? 'ready' : s)) }
@@ -249,7 +250,11 @@ export default function App() {
       </div>}
       {asked && view === '3d' && <Tuning />}
       <Passage api={passage} lit={lit} crowned={crowned} />
-      {short && <div className="landed" role="status"><p><b>{short}</b></p><button type="button" className="round" aria-label="Close" onClick={() => setShort('')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>}
+      {short && view === '2d' && !viewer && !scroll && <div className="landed offer" role="status">
+        <Mark of="world" size={42} />
+        <p><b>The 3D world did not open.</b><span>{again.light ? 'It did not open in its lightest form either. If graphics acceleration is off in your browser’s settings, switch it on and try again.' : 'It may be too much for this device. You can open it anyway, in a lighter form.'}</span></p>
+        <div><button type="button" className="btn solid small" onClick={again.lightly}>{again.light ? 'Try again' : 'Open anyway'}</button><button type="button" className="btn small" onClick={() => setShort(false)}>Stay in 2D</button></div>
+      </div>}
       {offer && view === '2d' && !viewer && !scroll && <div className="landed offer" role="status">
         <Mark of="world" size={42} />
         <p><b>Your device can show this in 3D.</b><span>Walk the same portfolio as a world, or fly over it as a raven.</span></p>

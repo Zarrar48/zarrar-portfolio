@@ -1,4 +1,5 @@
 import { AdditiveBlending, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Object3D, Quaternion, ShaderMaterial, Vector3 } from 'three'
+import { fresh } from '../again'
 import { beat, createBird, heave, lag, spring } from './bird'
 import { light, noise } from './glsl'
 import { clamp, ease, v } from './kit'
@@ -123,7 +124,7 @@ export function createFlight(models, citadel, low, { feathers }, spots, ways, ho
     cut() { under = null },
     // Takes off beside a place. az: from where it is looked at.
     start(id, az) {
-      if (!asked) { asked = true; loadSolid('/solid.bin').then((s) => { solid = s }, () => { asked = false }) }
+      if (!asked) { asked = true; loadSolid(fresh('/solid.bin')).then((s) => { solid = s }, () => { asked = false }) }
       const s = spotOf(id) ?? spots[0], out = s.reach * 1.15
       pos.set(s.x + Math.sin(az) * out, 0, s.z + Math.cos(az) * out)
       pos.y = (s.view ? s.floor : floor(pos.x, pos.z)) + s.high * 0.62
