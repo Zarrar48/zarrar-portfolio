@@ -13,11 +13,11 @@ import { barkMaterial, bough, falling, foliage, limb } from './tree'
 const spots = {
   realms: [[[-12.4, 1.5, 0.0], [-4.5, 3.9, 0.2]], [[-9.0, 6.1, -2.6], [-4.7, 8.7, -2.6]], [[-4.9, 10.0, -2.6], [-3.4, 13.8, -2.2]], [[0.3, 12.0, -3.8], [0.6, 18.2, -4.0]], [[5.4, 10.0, -2.6], [3.9, 13.2, -2.2]], [[9.4, 6.1, -2.6], [4.8, 8.2, -2.8]], [[12.6, 1.5, 0.0], [4.6, 3.7, 0.0]]],
   fork: [[0.1, 4.9, -4.9], [0.1, 8.0, -4.9]],
-  armoury: [[-7.0, -1.3, 0.6], [-3.6, -1.3, 1.2]],
-  beacon: [[-3.4, -3.1, 2.7], [-1.5, -3.8, 3.0]],
+  armoury: [[-7.0, -1.3, 0.6], [-3.5, -2.0, 5.2]],
+  beacon: [[-3.4, -3.1, 2.7], [-0.6, -3.7, 6.0]],
   perch: [[-4.5, 4.5, -2.0], [-1.9, 7.6, -1.6]],
-  bridge: [[[2.6, -0.25, 2.2], [1.5, -0.4, 2.6]], [[5.2, -0.5, 4.2], [2.6, -1.0, 4.4]], [[7.9, -1.7, 4.9], [3.5, -2.2, 5.0]], [[8.6, -2.5, 3.4], [3.3, -3.2, 3.7]]],
-  room: [[15.0, 10.6], [6.4, 13.8]],
+  bridge: [[[3.9, -0.02, 1.9], [3.6, -0.02, 3.0]], [[6.2, -0.10, 2.7], [5.3, -0.25, 4.0]], [[7.9, -0.55, 3.0], [5.7, -1.10, 5.6]], [[9.3, -1.25, 2.7], [4.5, -1.9, 7.2]]],
+  room: [[15.0, 10.6], [6.6, 15.4]],
 }
 
 // The whole portfolio as one World Tree, around the ledge of the king: the realms
@@ -90,7 +90,7 @@ export function createAtlas(shared, carved, { rock, stone, forge, skills, dome, 
   const path = new CatmullRomCurve3(spots.bridge.map(mix))
   const K = 70, pos = new Float32Array((K + 1) * 6), uv = new Float32Array((K + 1) * 4), idx = []
   for (let i = 0; i <= K; i++) {
-    const t = i / K, p = path.getPoint(t), side = path.getTangent(t).cross(v(0, 1, 0)).normalize().multiplyScalar(0.40)
+    const t = i / K, p = path.getPoint(t), side = path.getTangent(t).cross(v(0, 1, 0)).normalize().multiplyScalar(0.56)
     pos.set([p.x - side.x, p.y, p.z - side.z, p.x + side.x, p.y, p.z + side.z], i * 6)
     uv.set([0, t, 1, t], i * 4)
     if (i < K) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3)
@@ -103,9 +103,9 @@ export function createAtlas(shared, carved, { rock, stone, forge, skills, dome, 
     uniforms: { ...shared }, side: DoubleSide,
     vertexShader: 'varying vec2 vUv; varying vec3 vP; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `varying vec2 vUv; varying vec3 vP; uniform float uTime; ${noise} ${aurora} void main() {
-      float x = abs(vUv.x * 2. - 1.), s = vUv.y * 34., i = floor(s), f = abs(fract(s) - .5), grain = fbm3(vec3(vUv.x * 3., s * 9., i * 7.)), curb = smoothstep(.80, .84, x), gap = smoothstep(.38, .47, f) * (1. - curb);
+      float x = abs(vUv.x * 2. - 1.), s = vUv.y * 34., i = floor(s), f = abs(fract(s) - .5), grain = fbm3(vec3(vUv.x * 3., s * 9., i * 7.)), curb = smoothstep(.80, .84, x), gap = smoothstep(.43, .49, f) * (1. - curb), snow = smoothstep(.54, .64, fbm3(vec3(vUv.x * 2.2, vUv.y * 9., 4.)) + .10 * smoothstep(.3, .9, x));
       vec3 wood = mix(vec3(.050, .034, .022), vec3(.150, .102, .062), grain) * (.65 + .6 * fract(sin(i * 12.9) * 43758.5)); wood = mix(wood, vec3(.17, .118, .070) * (.5 + .8 * vnoise(vec3(s * 3., x * 9., 2.))), curb);
-      vec3 light = hue(vUv.y * 1.6 - uTime * .03) * (.45 + .55 * pow(.5 + .5 * sin(vUv.y * 9. - uTime * .9), 3.)); vec3 c = mix(wood, light * 1.5, gap) + light * (.10 + .55 * smoothstep(.93, 1., x)); gl_FragColor = vec4(c, 1.); }`,
+      vec3 light = hue(vUv.y * 1.6 - uTime * .03) * (.45 + .55 * pow(.5 + .5 * sin(vUv.y * 9. - uTime * .9), 3.)); wood = mix(wood * 1.5, vec3(.30, .33, .38) * (.7 + .5 * grain), snow * .85); vec3 c = mix(wood, wood * .12 + light * .30, gap) + light * (.02 + .42 * smoothstep(.95, 1., x)); gl_FragColor = vec4(c, 1.); }`,
   }))
   const hall = dome.clone()
   const end = path.getPoint(1), way = path.getTangent(1)
@@ -114,14 +114,14 @@ export function createAtlas(shared, carved, { rock, stone, forge, skills, dome, 
   // The road hides a station while nobody is near it, and a copy would stay hidden.
   hall.traverse((o) => { o.visible = true; if (o.isMesh && !o.userData.bare) o.layers.enable(0) }) // its parts may have been out of sight
   hall.position.copy(end).addScaledVector(way, 0.85).add(v(0, -0.02, 0))
-  hall.scale.setScalar(0.080 + 0.042 * wide)
+  hall.scale.setScalar(0.072 + 0.030 * wide)
   hall.rotation.set(0, Math.atan2(-way.x, -way.z), 0)
   group.add(ribbon, hall)
 
   // The names hang under the things they belong to, or stand over them.
   const pins = {
     top: v(0, 2.35, 0), services: forge.clone().add(v(0, 1.15, 0)), skills: rackAt.clone().add(v(0, 2.15, 0)), contact: beaconAt.clone().add(v(0, 1.75, 0)),
-    experience: hall.position.clone().add(v(0, 1.7 + 0.8 * wide, 0)), guide: perch.clone().add(v(0, -0.22, 0)),
+    experience: hall.position.clone().add(v(0, 1.55 + 0.45 * wide, 0)), guide: perch.clone().add(v(0, -0.22, 0)),
   }
   const under = new Set(['guide'])
   const names = projects.map((p, i) => { under.add(p.id); return at[i].clone().add(v(0, FLOOR * size - 0.32, 0)) })

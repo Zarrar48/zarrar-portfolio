@@ -417,6 +417,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     renderer.setAnimationLoop(null)
     watcher.disconnect()
     removeEventListener('resize', measure)
+    removeEventListener('resize', turnOver)
     canvas.removeEventListener('webglcontextrestored', again)
     removeEventListener('pointermove', drift)
     tags.replaceChildren()
@@ -634,7 +635,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     camera.fov = fov
     camera.near = 0.3
     camera.aspect = W / H
-    camera.setViewOffset(W, H, 0, map.pick ? H * (wide ? 0.10 : 0.16) : H * 0.015, W, H)
+    camera.setViewOffset(W, H, 0, map.pick ? H * (wide ? 0.10 : 0.16) : H * (0.015 + 0.040 * (1 - atlas.wide)), W, H)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     shared.uDense.value = 0.0035
@@ -664,7 +665,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
       planet.group.visible = true
       planet.group.position.copy(atlas.at[w.i])
       planet.group.scale.setScalar(atlas.size * w.size)
-      planet.arm.visible = true
+      planet.arm.visible = false // here the boughs of the small tree carry the stones
       if ((ticks + w.i) % 2 === 0) planet.tick(still ? 0 : time + w.i * 3, dt * 2, 1, 1, eye, still, null)
     }
     unlabel(0)
@@ -687,13 +688,18 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
   const stampOf = (t) => (performance.now() - t) / 1000
   const mapReady = async () => {
     const shape = Math.round(clamp((W / H - 0.46) / 1.32) * 8) / 8
-    if (atlas && atlas.wide !== shape) { scene.remove(atlas.group); atlas.dispose(); atlas = null }
-    if (atlas) return
+    if (atlas?.wide === shape) return
     const made = createAtlas(shared, carved, { rock: models.rock, stone: citadel.stone, forge: forgeAt, skills, dome: road.stations[0].group, wide: shape, low, projects })
     await prepare(made.group)
+    if (atlas) { scene.remove(atlas.group); atlas.dispose() }
     scene.add(made.group)
     atlas = made
   }
+  // Everything takes its place on the tree. A phone that is turned over gets another tree.
+  const spread = () => { settle(true); map.spots = { ...atlas.pins }; planets.forEach((w) => { map.spots[w.id] = atlas.at[w.i] }) }
+  let turned = 0
+  const turnOver = () => { clearTimeout(turned); if (map.on) turned = setTimeout(async () => { if (!dead && map.on) { await mapReady(); if (map.on) { spread(); map.first = true } } }, 300) }
+  addEventListener('resize', turnOver)
   // Where things stood before the map moved them.
   const settle = (on) => {
     const g = raven.group
@@ -1100,6 +1106,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
       }
       planet.group.visible = show > 0
       planet.fixed = among
+      planet.arm.visible = among
       if (!planet.group.visible) continue
       planet.group.position.copy(spot)
       // The scene builds itself when you arrive, and rests again once you are gone.
@@ -1336,7 +1343,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
       const page = document.documentElement
       page.classList.add('mapping')
       Object.assign(map, { pin, pick: null, over: null, az: 0.22, el: 0.10, zoom: 1, push: 0, first: true, moved: 0 })
-      const trip = { y: scrollY, to: 'tree', t: 0, wait: true, turn: () => { map.on = true; settle(true); map.spots = { ...atlas.pins }; planets.forEach((w) => { map.spots[w.id] = atlas.at[w.i] }) } }
+      const trip = { y: scrollY, to: 'tree', t: 0, wait: true, turn: () => { map.on = true; spread() } }
       if (still) { await mapReady(); trip.turn(); return }
       play('wind')
       cross('tree')

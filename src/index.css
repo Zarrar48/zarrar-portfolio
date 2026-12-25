@@ -244,6 +244,12 @@ dialog { color: var(--bone); border: 0; padding: 0; max-width: none; max-height:
 .atlas .atlas-card { animation: rise .55s var(--out); } .atlas-card > .mark { color: var(--tint); margin-bottom: 12px; } .atlas-card h2 { font-size: 40px; } .atlas-name { margin: 4px 0 12px; color: var(--tint); }
 .atlas-card ul { margin: 14px 0 0; columns: 2; column-gap: 20px; } .atlas-card li { break-inside: avoid; } .atlas-card .link { min-height: 36px; text-align: left; font-family: var(--carved); font-weight: 600; font-size: 18px; line-height: 1.15; } .atlas-card .actions { margin-top: 20px; }
 @media (max-width: 700px) { .atlas-foot { justify-content: space-between; font-size: 15px; padding-bottom: 68px; } .atlas-foot .round { width: 42px; height: 42px; } .atlas-foot .count { min-height: 0; text-align: right; } .atlas-tools { bottom: 14px; gap: 6px; } }
+/* On a phone the two buttons share the last row, and plus and minus stand over them. */
+@media (max-width: 500px) {
+  .atlas-tools:not(.picked *) { left: var(--gutter); } .atlas-tools:not(.picked *) .btn { flex: 1 1 0; gap: 7px; padding-inline: 8px; font-size: 17px; white-space: nowrap; }
+  .atlas-tools .round { position: absolute; right: 0; bottom: calc(100% + 14px); width: 42px; height: 42px; } .atlas-tools .round:first-child { right: 50px; }
+}
+@media (max-width: 360px) { .atlas-tools:not(.picked *) .btn .mark { display: none; } .atlas-foot ul { gap: 3px; } .atlas-foot .round, .atlas-tools .round { width: 38px; height: 38px; } .atlas-tools .round:first-child { right: 42px; } }
 /* The flight over everything: the page steps aside, the signs and the raven stay. */
 .flying .page > :not(dialog) { opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; }
 .flight { position: fixed; inset: 0; z-index: 18; overflow: hidden; animation: arrive .9s .9s backwards; } @keyframes arrive { from { opacity: 0; } }
