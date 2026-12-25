@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import Mark from './Mark'
 
 export default function Viewer({ viewer, onMove, onClose }) {
   const dialog = useRef(null)
@@ -32,13 +33,14 @@ export default function Viewer({ viewer, onMove, onClose }) {
       ref={dialog}
       className="viewer"
       aria-label="Project screens"
-      style={viewer && { '--field': viewer.project.color, '--x': `${viewer.x || innerWidth / 2}px`, '--y': `${viewer.y || innerHeight / 2}px` }}
+      style={viewer && { '--tint': viewer.project.color, '--x': `${viewer.x || innerWidth / 2}px`, '--y': `${viewer.y || innerHeight / 2}px` }}
       onClose={onClose}
       onKeyDown={keys}
     >
       {item && (
         <>
           <div className="viewer-bar">
+            <Mark of={viewer.project.id} size={34} />
             <p><b>{viewer.project.name}</b><span>{item.title}, {index + 1} of {count}</span></p>
             <button type="button" className="round" aria-label="Previous screen" onClick={() => move(-1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8" /></svg></button>
             <button type="button" className="round" aria-label="Next screen" onClick={() => move(1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8" /></svg></button>

@@ -1,59 +1,89 @@
-import { useRef, useState } from 'react'
-import { projects } from '../data/projects'
-import { links } from '../data/profile'
-import { skies } from '../world/skies'
-import { flyTo } from '../hooks'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import Atlas from './Atlas'
+import Mark from './Mark'
+import { marks } from '../data/marks'
+import { place, places } from '../data/route'
+import { sound, useQuiet } from '../sound'
+import { flyTo, setBack, stopY, travel, useBack } from '../hooks'
 
-const n = projects.length
-const places = [
-  { id: 'top', name: 'Start', from: 0, to: 0, sky: skies.hero },
-  ...projects.map((p, i) => ({ id: p.id, name: p.name, from: 1 + i * 2, to: 2 + i * 2, sky: skies[p.id] })),
-  { id: 'skills', name: 'Skills', from: 1 + n * 2, to: 1 + n * 2, sky: skies.skills },
-  { id: 'experience', name: 'Experience', from: 2 + n * 2, to: 5 + n * 2, sky: skies.job[0] },
-  { id: 'contact', name: 'Contact', from: 6 + n * 2, to: 99, sky: skies.contact },
-]
-
-export default function Nav({ stop }) {
-  const map = useRef(null)
-  const [open, setOpen] = useState(false)
-  const here = places.findIndex((p) => stop >= p.from && stop <= p.to)
-  const show = () => { map.current.showModal(); setOpen(true) }
-  const go = (e, id) => { e.preventDefault(); map.current.close(); flyTo(id) }
+export default function Nav({ stop, seen, world, onEnter, onScroll }) {
+  const [map, setMap] = useState(false)
+  const back = useBack()
+  const quiet = useQuiet()
+  const close = useCallback(() => setMap(false), [])
+  const go = (e, id) => { e.preventDefault(); flyTo(id) }
 
   return (
     <>
       <header className="nav">
-        <a className="me" href="#top" onClick={(e) => go(e, 'top')}>Zarrar</a>
-        <a className="resume" href={links.resume} target="_blank" rel="noreferrer">Resume</a>
-        <button type="button" className="map-button" onClick={show} aria-expanded={open}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.4" /><ellipse cx="12" cy="12" rx="10.4" ry="4.6" transform="rotate(-28 12 12)" /></svg>
-          <span>Star map</span>
-        </button>
+        <a className="me" href="#top" onClick={(e) => go(e, 'top')}><img src="/logo.webp" width="96" height="96" alt="" />Zarrar</a>
+        <button type="button" className="link scroll" onClick={onScroll} aria-haspopup="dialog" aria-label="Resume"><Mark of="scroll" size={22} /><span className="called">Resume</span></button>
+        <a className="link" href="#guide" onClick={(e) => go(e, 'guide')} aria-label="Ask the raven"><Mark of="guide" size={22} /><span className="called">Ask<span className="long"> the raven</span></span></a>
+        <button type="button" className={`link sound${quiet ? ' off' : ''}`} aria-pressed={!quiet} aria-label="Sound" title={quiet ? 'Turn the sound on' : 'Turn the sound off'} onClick={() => sound.toggle()}><Mark of="horn" size={24} /><svg className="waves" viewBox="0 0 12 24" aria-hidden="true">{quiet ? <path d="M2 8l8 8M10 8l-8 8" /> : <path d="M2 9c1.500 2 1.500 4 0 6M6 6c3 4 3 8 0 12" />}</svg></button>
+        <button type="button" className="btn small" onClick={() => setMap(true)} aria-haspopup="dialog" aria-label="Map"><Mark of="tree" size={22} /><span className="chart">Map</span></button>
       </header>
-
-      <nav className="dots" aria-label="Places">
-        {places.map((p, i) => (
-          <a key={p.id} href={`#${p.id}`} className={i === here ? 'on' : ''} aria-current={i === here ? 'location' : undefined} onClick={(e) => go(e, p.id)}>
-            <span>{p.name}</span><i />
-          </a>
-        ))}
-      </nav>
-
-      <dialog ref={map} className="map" aria-label="Star map" onClose={() => setOpen(false)} onClick={(e) => e.target === e.currentTarget && map.current.close()}>
-        <div className="map-head">
-          <h2>Where to?</h2>
-          <button type="button" className="round" aria-label="Close the star map" onClick={() => map.current.close()}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg>
-          </button>
+      <Rail stop={stop} />
+      {back && (
+        <div className="back" style={{ '--tint': place[back.from].tint }}>
+          <button type="button" onClick={() => { const { y } = back; setBack(null); travel(y) }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8" /></svg><Mark of={back.from} size={22} />Back to {place[back.from].myth}</button>
+          <button type="button" aria-label="Stay here" onClick={() => setBack(null)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
         </div>
-        <ol>
-          {places.map((p, i) => (
-            <li key={p.id} style={{ '--i': i, '--a': p.sky.glow, '--b': p.sky.low, '--c': p.sky.top }}>
-              <a href={`#${p.id}`} className={i === here ? 'on' : ''} onClick={(e) => go(e, p.id)}><i />{p.name}</a>
-            </li>
-          ))}
-        </ol>
-      </dialog>
+      )}
+      <Atlas open={map} stop={stop} seen={seen} world={world} onClose={close} onEnter={onEnter} />
     </>
+  )
+}
+
+// The scrollbar: a root of the tree with a notch for every place, and a rune
+// stone that shows where you are. Drag it, or press a notch.
+function Rail({ stop }) {
+  const rail = useRef(null)
+  const stone = useRef(null)
+  const tops = useRef([0, 1]) // where every place is on the page, 0 to 1
+  const drag = useRef(null)
+  const here = places.findIndex((p) => stop >= p.from && stop <= p.to)
+  const max = () => Math.max(1, document.documentElement.scrollHeight - innerHeight)
+
+  // The notches stand at even distances, however long a place is.
+  const place = useCallback(() => {
+    const list = tops.current, page = scrollY / max(), i = Math.max(0, Math.min(list.length - 2, list.findLastIndex((t) => t <= page))), part = Math.min(1, (i + Math.min(1, (page - list[i]) / Math.max(1e-4, list[i + 1] - list[i]))) / (list.length - 1))
+    if (!stone.current) return
+    stone.current.style.setProperty('--at', part.toFixed(5))
+    stone.current.setAttribute('aria-valuenow', Math.round(part * 100))
+  }, [])
+  useEffect(() => {
+    const measure = () => { tops.current = places.map((p) => stopY(document.getElementById(p.id)) / max()); place() }
+    const watch = new ResizeObserver(measure)
+    watch.observe(document.body)
+    addEventListener('scroll', place, { passive: true })
+    return () => { watch.disconnect(); removeEventListener('scroll', place) }
+  }, [place])
+
+  const down = (e) => { drag.current = e.clientY - e.currentTarget.getBoundingClientRect().top - e.currentTarget.offsetHeight / 2; e.currentTarget.setPointerCapture(e.pointerId); rail.current.classList.add('held') }
+  const move = (e) => {
+    if (drag.current === null) return
+    const box = rail.current.querySelector('.line').getBoundingClientRect(), list = tops.current
+    const at = Math.max(0, Math.min(1, (e.clientY - drag.current - box.top) / box.height)) * (list.length - 1), i = Math.min(list.length - 2, Math.floor(at))
+    scrollTo({ top: (list[i] + (list[i + 1] - list[i]) * (at - i)) * max(), behavior: 'instant' })
+  }
+  const up = () => { drag.current = null; rail.current.classList.remove('held') }
+  const keys = (e) => {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]
+    if (!step) return
+    e.preventDefault()
+    const stops = [...document.querySelectorAll('[data-stop]')]
+    travel(stopY(stops[Math.max(0, Math.min(stops.length - 1, stop + step))]))
+  }
+
+  return (
+    <nav className="rail" ref={rail} aria-label="Places">
+      <div className="line">
+        <svg viewBox="0 0 12 1000" preserveAspectRatio="none" aria-hidden="true"><path d="M6 0C9 90 3 170 6 260S9 420 6 520 3 690 6 780s3 150 0 220" /></svg>
+        {places.map((p, i) => (
+          <a key={p.id} href={`#${p.id}`} className={i === here ? 'on' : ''} style={{ '--at': i / (places.length - 1), '--tint': p.tint }} aria-current={i === here ? 'location' : undefined} onClick={(e) => { e.preventDefault(); flyTo(p.id) }}><span><Mark of={p.id} size={20} />{p.myth}<em>{p.name}</em></span><i /></a>
+        ))}
+        <button type="button" ref={stone} className="stone" style={{ '--tint': places[here].tint }} role="scrollbar" aria-controls="root" aria-label="Scroll" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={keys}><svg viewBox="0 0 24 34" aria-hidden="true"><path className="s-body" d="M12 1 22 9v16l-10 8L2 25V9z" /><path className="s-rune" transform="translate(4 9) scale(.5)" d={marks[places[here].id]} /></svg></button>
+      </div>
+    </nav>
   )
 }

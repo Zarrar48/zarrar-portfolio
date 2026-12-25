@@ -11,19 +11,6 @@ export function useMedia(query) {
   )
 }
 
-// Marks blocks as they come into view, so their text can animate in.
-export function useReveal(ready) {
-  useEffect(() => {
-    if (!ready) return undefined
-    const watcher = new IntersectionObserver(
-      (entries) => entries.forEach((e) => e.target.classList.toggle('in', e.isIntersecting)),
-      { rootMargin: '-12% 0px -14% 0px' },
-    )
-    document.querySelectorAll('.reveal').forEach((el) => watcher.observe(el))
-    return () => watcher.disconnect()
-  }, [ready])
-}
-
 export function useKey(key, run, on = true) {
   const saved = useRef(run)
   useEffect(() => { saved.current = run })
@@ -35,24 +22,110 @@ export function useKey(key, run, on = true) {
   }, [key, on])
 }
 
-// Side by side on wide screens, planet above text on tall ones.
+export const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
+// Words over the scene on wide screens, below it on tall ones.
 export const wideQuery = '(min-aspect-ratio: 11/10) and (min-width: 640px)'
-const share = { hero: 1, arrive: 0.47, inside: 0.42, skills: 0.43, job: 0.13, contact: 0.42 }
 
 // The scroll position at which a stop is right in front of the visitor.
 export function stopY(el) {
-  const kind = el.dataset.stop
-  if (kind === 'hero') return 0
+  if (el.dataset.stop === 'hero') return 0
   if (matchMedia(wideQuery).matches) {
     const r = el.getBoundingClientRect()
     return r.top + scrollY + r.height / 2 - innerHeight / 2
   }
-  return el.querySelector('.text').getBoundingClientRect().top + scrollY - share[kind] * innerHeight
+  return el.querySelector('.text').getBoundingClientRect().top + scrollY - 0.49 * innerHeight
 }
 
-export const flyTo = (id) => {
+/* The page walks after the wheel: it starts softly, never goes faster than a calm
+   step, and comes to rest where the hand stops. Touch, keys and the scrollbar keep
+   working as usual. */
+const STEP = 0.7 // how much of a turn of the wheel counts
+const FAST = 0.5 // screens a second, at most
+const LEAD = 0.34 // how many screens the page may still go when the wheel stops
+let goal = null
+let place = 0
+let last = 0
+let frame = 0
+let speed = 0
+const stopGlide = () => { goal = null; speed = 0; cancelAnimationFrame(frame); frame = 0 }
+const walk = () => { if (!frame) { last = performance.now(); frame = requestAnimationFrame(glide) } }
+function glide(now) {
+  const dt = Math.min(0.05, (now - last) / 1000)
+  last = now
+  if (goal === null) { frame = 0; return }
+  if (Math.abs(scrollY - place) > 6) { stopGlide(); return } // a link, a search or the keyboard has moved the page
+  const most = FAST * innerHeight
+  speed += (Math.max(-most, Math.min(most, (goal - place) * 2.8)) - speed) * (1 - Math.exp(-dt * 9))
+  place += speed * dt
+  if (Math.abs(goal - place) < 0.6 && Math.abs(speed) < 30) place = goal
+  scrollTo({ top: place, behavior: 'instant' })
+  if (place === goal) { stopGlide(); return }
+  frame = requestAnimationFrame(glide)
+}
+// On tall screens the words pass under the header: it gets a ground of its own then.
+export function useHeader() {
+  useEffect(() => {
+    let due = 0
+    const look = () => { due = 0; document.documentElement.classList.toggle('under', !matchMedia(wideQuery).matches && document.elementsFromPoint(innerWidth / 2, 58).some((e) => e.classList.contains('text'))) }
+    const later = () => { due ||= requestAnimationFrame(look) }
+    addEventListener('scroll', later, { passive: true })
+    addEventListener('resize', later)
+    return () => { cancelAnimationFrame(due); removeEventListener('scroll', later); removeEventListener('resize', later) }
+  }, [])
+}
+// Something under the pointer that can still scroll by itself.
+const nested = (el, dy) => {
+  for (let n = el; n && n !== document.body && n instanceof Element; n = n.parentElement) {
+    if (n.tagName === 'DIALOG') return true
+    const s = getComputedStyle(n).overflowY
+    if ((s === 'auto' || s === 'scroll') && n.scrollHeight > n.clientHeight + 1 && (dy > 0 ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : n.scrollTop > 0)) return true
+  }
+  return false
+}
+export function useGlide(on) {
+  useEffect(() => {
+    if (!on || isStill()) return undefined
+    const wheel = (e) => {
+      if (e.ctrlKey || e.defaultPrevented || Math.abs(e.deltaX) > Math.abs(e.deltaY) || nested(e.target, e.deltaY)) return
+      e.preventDefault()
+      const step = e.deltaY * (e.deltaMode === 1 ? 34 : e.deltaMode === 2 ? innerHeight : 1)
+      const end = document.documentElement.scrollHeight - innerHeight
+      if (goal === null) place = scrollY
+      const lead = innerHeight * LEAD
+      goal = Math.max(0, place - lead, Math.min(end, place + lead, (goal ?? scrollY) + Math.max(-240, Math.min(240, step)) * STEP))
+      walk()
+    }
+    addEventListener('wheel', wheel, { passive: false })
+    addEventListener('keydown', stopGlide)
+    addEventListener('pointerdown', stopGlide)
+    addEventListener('touchstart', stopGlide, { passive: true })
+    return () => { stopGlide(); removeEventListener('wheel', wheel); removeEventListener('keydown', stopGlide); removeEventListener('pointerdown', stopGlide); removeEventListener('touchstart', stopGlide) }
+  }, [on])
+}
+
+/* Far trips take the Bifrost, short ones just scroll. */
+let warp = null
+export const setWarp = (run) => { warp = run }
+
+// Where a visitor came from when a link took them somewhere else.
+let origin = null
+const watchers = new Set()
+export const setBack = (value) => { origin = value; watchers.forEach((run) => run()) }
+export const useBack = () => useSyncExternalStore((run) => { watchers.add(run); return () => watchers.delete(run) }, () => origin)
+
+export const travel = (top, el) => {
+  stopGlide()
+  if (isStill()) scrollTo(0, top)
+  else if (warp && Math.abs(top - scrollY) > innerHeight * 2.2) warp(top)
+  else { place = scrollY; goal = Math.max(0, Math.min(document.documentElement.scrollHeight - innerHeight, top)); walk() }
+  if (el) { el.tabIndex = -1; el.focus({ preventScroll: true }) }
+}
+
+// from: the id of the place to offer a way back to.
+export const flyTo = (id, from) => {
   const el = document.getElementById(id)
   if (!el) return
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-  scrollTo({ top: stopY(el), behavior: still ? 'auto' : 'smooth' })
+  setBack(from ? { from, y: scrollY } : null)
+  travel(stopY(el), el)
 }

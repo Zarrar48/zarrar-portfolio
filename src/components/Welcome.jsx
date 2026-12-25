@@ -1,13 +1,17 @@
 import { useEffect, useRef } from 'react'
-import { links } from '../data/profile'
+import Mark from './Mark'
+import { projects } from '../data/projects'
 import { useKey } from '../hooks'
 
-const rings = [[92, '#f6f1e4'], [71, '#e8553c'], [50, '#2f6bf2'], [29, '#12a08c']]
-
-export default function Welcome({ stage, progress, onEnter }) {
+// While the realms load, the king sleeps and their seven marks light up one by
+// one. When all of them burn, the king wakes up.
+export default function Welcome({ stage, lit, progress, onEnter, onScroll }) {
   const button = useRef(null)
   const ready = stage === 'ready'
   const percent = Math.round(progress.part * 100)
+  const names = projects.map((p) => p.name)
+  const at = names.indexOf(progress.name)
+  const done = progress.part > 0.97 || (progress.name && at < 0) ? names.length : Math.max(0, at)
 
   useEffect(() => {
     if (!ready) return undefined
@@ -29,27 +33,20 @@ export default function Welcome({ stage, progress, onEnter }) {
   useKey('ArrowDown', onEnter, ready)
 
   return (
-    <div className={`welcome ${stage}`} inert={stage === 'inside'}>
-      <div className="loader" role="progressbar" aria-label="Building the worlds" aria-valuenow={percent} aria-valuemin="0" aria-valuemax="100">
-        <svg viewBox="0 0 200 200" aria-hidden="true">
-          {rings.map(([r, c], i) => {
-            const part = Math.min(1, Math.max(0, progress.part * 4 - (3 - i)))
-            return <circle key={r} cx="100" cy="100" r={r - 10} stroke={c} pathLength="1" strokeDasharray={`${part} 1`} />
-          })}
-        </svg>
-        <p className="count" style={{ fontStretch: `${50 + percent}%` }}>{percent}</p>
-        <p className="making">{progress.name ? `Built ${progress.name}` : 'Warming up the sun'}</p>
+    <div className={`welcome ${stage}${lit ? ' lit' : ''}`} inert={stage === 'inside'}>
+      <div className="loader" role="progressbar" aria-label="Loading the portfolio" aria-valuenow={percent} aria-valuemin="0" aria-valuemax="100">
+        <div className="forging" aria-hidden="true">
+          {projects.map((p, i) => <span key={p.id} className={i < done ? 'on' : i === done ? 'next' : ''} style={{ '--tint': p.color }}><Mark of={p.id} size={34} /></span>)}
+        </div>
+        <p className="making">{progress.name && at >= 0 ? <>Lighting <b>{projects[at].myth}</b>, the realm of {progress.name}</> : percent > 80 ? 'Waking the king' : 'Welcome'}</p>
       </div>
       <div className="hello">
-        <p className="hi">Welcome to the worlds of</p>
-        <h1>
-          <span>Muhammad</span>
-          <span>Zarrar</span>
-          <span>Shabbir</span>
-        </h1>
+        <h1><span>Muhammad</span> <span>Zarrar</span> <span>Shabbir</span></h1>
         <p className="what">Full-stack .NET and React developer</p>
-        <button ref={button} type="button" className="enter" onClick={onEnter}><i aria-hidden="true" />Enter</button>
-        <a className="skip-cv" href={links.resume} target="_blank" rel="noreferrer">Just want the resume? Open the PDF</a>
+        <div className="doors">
+          <button ref={button} type="button" className="btn solid enter" onClick={onEnter}>Enter the realms</button>
+          <button type="button" className="btn" onClick={onScroll}><Mark of="scroll" size={22} />Unroll the resume</button>
+        </div>
       </div>
     </div>
   )

@@ -1,0 +1,3 @@
+// The surroundings that metal and skin reflect: a dim northern sky, one warm
+// eclipse in front and behind, and two cold panels at the sides.
+export const ENV = `void main() { vec3 d = normalize(vDir); float h = d.y; vec3 c = mix(vec3(.034, .046, .060), vec3(.22, .29, .35), smoothstep(-.5, .25, h) * (1. - .75 * smoothstep(.2, .9, h))); c += vec3(3.0, 1.8, .9) * pow(max(dot(d, normalize(vec3(.15, .12, 1.))), 0.), 14.); c += vec3(2.4, 1.4, .7) * pow(max(dot(d, normalize(vec3(-.15, .15, -1.))), 0.), 14.); c += vec3(1.05, 1.32, 1.5) * smoothstep(.92, .98, dot(d, normalize(vec3(-.8, .45, -.35)))); c += vec3(.85, 1.08, 1.25) * smoothstep(.93, .98, dot(d, normalize(vec3(.85, .4, .3)))); gl_FragColor = vec4(c, 1.); }`

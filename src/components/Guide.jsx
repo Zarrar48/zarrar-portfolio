@@ -1,77 +1,75 @@
 import { useEffect, useRef, useState } from 'react'
 import { answer, starters } from '../guide/brain'
-import { flyTo, useKey } from '../hooks'
+import { flyTo, isStill } from '../hooks'
+import Mark, { Sign } from './Mark'
 
-const Face = () => (
-  <svg viewBox="0 0 64 64" className="face" aria-hidden="true">
-    <path className="wing" d="M2 24h12v16H2zM50 24h12v16H50z" />
-    <path className="mast" d="M32 14V6" />
-    <circle className="lamp" cx="32" cy="5" r="3.500" />
-    <rect className="body" x="14" y="14" width="36" height="36" rx="13" />
-    <rect className="glass" x="19" y="21" width="26" height="17" rx="8.500" />
-    <circle className="eye" cx="27" cy="29.500" r="2.600" /><circle className="eye" cx="37" cy="29.500" r="2.600" />
-  </svg>
-)
+const tricks = [['Spread your wings', 'flap'], ['Ruffle', 'ruffle'], ['Hop', 'hop'], ['Bow', 'bow'], ['Wink', 'wink']]
+const asked = [[/\b(wings?|flap|fly)\b/i, 'flap'], [/\b(hop|jump|dance)\b/i, 'hop'], [/\bbow\b/i, 'bow'], [/\bwink\b/i, 'wink'], [/\b(ruffle|shake|stroke|pet|trick)\b/i, 'ruffle']]
+// As much as a raven says out loud: the first sentence or two.
+const aloud = (text) => { const parts = text.match(/[^.!?]+[.!?]+(?=\s|$)/g) ?? [text]; return parts[0].length < 70 && parts[1] ? parts[0] + parts[1] : parts[0] }
 
-const hello = { from: 'guide', text: "I'm the guide here. Ask me about Zarrar's projects, skills or experience, and I'll take you there.", actions: [] }
+const hello = { from: 'guide', text: 'Ask me about a project, a skill or a job. I can take you there, and bring you back.', actions: [] }
 
-export default function Guide({ onOpen }) {
-  const [open, setOpen] = useState(false)
+// The king's raven answers questions about this portfolio, and nothing else.
+export default function Guide({ now, onOpen, onEnter, onSay, onTrick, onScroll }) {
   const [log, setLog] = useState([hello])
   const [text, setText] = useState('')
   const memory = useRef({})
-  const input = useRef(null)
-  const launcher = useRef(null)
   const end = useRef(null)
-  const close = () => { setOpen(false); launcher.current?.focus() }
-  useKey('Escape', close, open)
+  const last = log.at(-1)
 
-  useEffect(() => { if (open && matchMedia('(pointer: fine)').matches) input.current?.focus() }, [open])
-  useEffect(() => { end.current?.scrollTo({ top: end.current.scrollHeight, behavior: 'smooth' }) }, [log, open])
+  useEffect(() => { end.current?.scrollTo({ top: end.current.scrollHeight, behavior: isStill() ? 'instant' : 'smooth' }) }, [log])
 
   const ask = (question) => {
     if (!question.trim()) return
-    const reply = answer(question, memory.current)
+    const play = question.trim().split(/\s+/).length < 5 && asked.find(([word]) => word.test(question))
+    if (play) onTrick(play[1])
+    const reply = play ? { text: 'As you wish.', actions: [] } : answer(question, memory.current)
     setLog((l) => [...l, { from: 'me', text: question.trim() }, { from: 'guide', ...reply }])
     setText('')
+    if (!play) onSay(aloud(reply.text))
   }
-  const act = (a, e) => {
-    if (a.fly) { flyTo(a.fly); if (innerWidth < 760) setOpen(false) }
-    if (a.shot) onOpen(...a.shot, e.clientX, e.clientY)
+  const act = (a) => {
+    if (a.fly) flyTo(a.fly, 'guide')
+    if (a.shot) onOpen(...a.shot)
+    if (a.enter) onEnter(a.enter)
+    if (a.scroll) onScroll()
   }
 
   return (
-    <aside className={`guide${open ? ' open' : ''}`} aria-label="Portfolio guide">
-      <button ref={launcher} type="button" className="launcher" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Face /><span>Ask the guide</span>
-      </button>
-      <div className="panel" inert={!open}>
-        <div className="panel-head">
-          <Face />
-          <p><b>Guide</b><span>Knows this portfolio, nothing else</span></p>
-          <button type="button" className="round" aria-label="Close the guide" onClick={close}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg></button>
-        </div>
-        <div className="log" ref={end} role="log" aria-live="polite">
-          {log.map((m, i) => (
-            <div key={i} className={m.from}>
-              <p>{m.text}</p>
-              {m.actions?.length > 0 && (
-                <div className="acts">
-                  {m.actions.map((a) => a.url
-                    ? <a key={a.label} href={a.url} target={a.url.startsWith('mailto') ? undefined : '_blank'} rel="noreferrer">{a.label}</a>
-                    : <button key={a.label} type="button" onClick={(e) => act(a, e)}>{a.label}</button>)}
+    <section id="guide" className={`stop guide${now}${log.length > 1 ? ' busy' : ''}`} data-stop="guide" aria-label="Ask the raven">
+      <div className="text">
+        <div className="head">
+          <Sign of="guide">Questions</Sign>
+          <h2>Ask the raven.</h2>
+          <p className="lead">It flies over all of this, and knows nothing else. It answers right here in your browser, without an outside AI.</p>
+          <div className="chat">
+            <div className="log" ref={end} role="log" aria-live="polite" tabIndex={0}>
+              {log.map((m, i) => (
+                <div key={i} className={`${m.from}${m === last ? ' last' : ''}`}>
+                  {m.from === 'guide' && <Mark of="guide" size={26} />}
+                  {m.photo && <img className="face" src="/me.webp" width="720" height="900" alt="Muhammad Zarrar Shabbir" />}
+                  <p>{m.from === 'guide' && m === last && i > 0 ? m.text.split(' ').map((w, k) => <span key={k} style={{ '--i': k }}>{w} </span>) : m.text}</p>
+                  {m.actions?.length > 0 && (
+                    <div className="acts">
+                      {m.actions.map((a) => a.url
+                        ? <a key={a.label} href={a.url} target={a.url.startsWith('mailto') ? undefined : '_blank'} rel="noreferrer">{a.label}</a>
+                        : <button key={a.label + a.fly} type="button" style={a.tint && { '--tint': a.tint }} onClick={() => act(a)}>{a.mark && <Mark of={a.mark} size={24} />}<span>{a.label}{a.note && <em>{a.note}</em>}</span></button>)}
+                    </div>
+                  )}
                 </div>
-              )}
+              ))}
             </div>
-          ))}
-          {log.length === 1 && <div className="starters">{starters.map((s) => <button key={s} type="button" onClick={() => ask(s)}>{s}</button>)}</div>}
+            <form onSubmit={(e) => { e.preventDefault(); ask(text) }}>
+              <label className="hide" htmlFor="ask">Your question</label>
+              <input id="ask" value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask about a project or skill" autoComplete="off" maxLength={200} />
+              <button type="submit" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7" /></svg></button>
+            </form>
+          </div>
+          <ul className="starters">{starters.map((s) => <li key={s}><button type="button" onClick={() => ask(s)}>{s}</button></li>)}</ul>
+          <p className="tricks"><span>Play with it:</span>{tricks.map(([name, id]) => <button key={id} type="button" className="link" onClick={() => onTrick(id)}>{name}</button>)}</p>
         </div>
-        <form onSubmit={(e) => { e.preventDefault(); ask(text) }}>
-          <label className="hide" htmlFor="ask">Your question</label>
-          <input id="ask" ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask about a project or skill" autoComplete="off" maxLength={200} />
-          <button type="submit" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7" /></svg></button>
-        </form>
       </div>
-    </aside>
+    </section>
   )
 }

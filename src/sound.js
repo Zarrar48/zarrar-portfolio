@@ -1,0 +1,246 @@
+import { useSyncExternalStore } from 'react'
+
+/* Everything you hear is made here, out of oscillators and noise. No sound files.
+   It only starts once the visitor has pressed Enter, and one button turns it off. */
+
+const D = 73.416 // the note everything rests on
+const note = (steps) => D * 2 ** (steps / 12)
+const rnd = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a))
+
+// How each place sounds: wind, fire, drum, deep voice.
+const moods = {
+  top: [0.5, 0, 0.45, 0.8], project: [0.7, 0.25, 0.30, 0.6], services: [0.2, 0.9, 1, 0.7], skills: [0.35, 0.1, 0.55, 0.9],
+  experience: [0.45, 0, 0.8, 1], guide: [1, 0, 0.12, 0.5], contact: [0.8, 1, 0.35, 0.9], hall: [0.1, 0.6, 0.3, 0.5],
+}
+
+// All voices, on any audio context. dry goes straight out, wet through the hall.
+export function createVoices(ctx, dry, wet, shared = null) {
+  const rate = ctx.sampleRate
+  const noise = shared ?? ctx.createBuffer(1, rate * 3, rate)
+  if (!shared) { const d = noise.getChannelData(0); let a = 0, b = 0, c = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; a = 0.99765 * a + w * 0.099; b = 0.963 * b + w * 0.2965; c = 0.57 * c + w * 1.0527; d[i] = (a + b + c + w * 0.1848) * 0.16 } }
+  const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; to && g.connect(to); return g }
+  const filter = (type, f, q, to) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; to && n.connect(to); return n }
+  const osc = (type, f, t, end, to) => { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); to && o.connect(to); o.start(t); if (end) o.stop(end); return o }
+  const hiss = (t, end, to, speed = 1) => { const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true; s.playbackRate.value = speed; s.connect(to); s.start(t, rnd(2.5)); if (end) s.stop(end); return s }
+  // A gain that rises and falls. steps: [seconds from t, level]
+  const env = (t, steps, to, send = 0) => { const g = gain(0); g.gain.setValueAtTime(0.0001, t); for (const [s, v] of steps) g.gain.exponentialRampToValueAtTime(Math.max(0.0001, v), t + s); g.connect(to); if (send) g.connect(gain(send, wet)); return g }
+  const curve = new Float32Array(257)
+  for (let i = 0; i < 257; i++) curve[i] = Math.tanh((i / 128 - 1) * 3)
+
+  const bell = (t, f, level, long, parts = [[1, 1], [2.01, 0.5], [2.98, 0.32], [4.21, 0.2], [5.43, 0.12]]) => parts.forEach(([k, v], i) => osc('sine', f * k, t, t + long + 0.1, env(t, [[0.004, level * v], [long / (1 + i * 0.7), 0.0001]], dry, 0.7)))
+  const thud = (t, f, level, long = 0.4) => { const g = env(t, [[0.006, level], [long, 0.0001]], dry, 0.35), o = osc('sine', f * 2.1, t, t + long + 0.1, g); o.frequency.exponentialRampToValueAtTime(f, t + 0.07) }
+  const puff = (t, level, long, type, f, q, send = 0.3, rise = 0.01) => hiss(t, t + long + 0.05, filter(type, f, q, env(t, [[rise, level], [long, 0.0001]], dry, send)))
+
+  return {
+    noise, gain, filter, osc, hiss,
+    // A crow calls: a rough, falling voice through a hard throat.
+    caw(t, calls = 2) {
+      for (let i = 0; i < calls; i++) {
+        const at = t + i * rnd(0.40, 0.50), long = rnd(0.27, 0.36), f = rnd(430, 500)
+        const out = env(at, [[0.018, 0.34], [long * 0.62, 0.26], [long, 0.0001]], dry, 0.55)
+        const mouth = gain(1)
+        for (const [hz, q, v] of [[1180, 4.5, 1], [1820, 6, 0.85], [2950, 7, 0.42], [620, 3, 0.35]]) { const b = filter('bandpass', hz * 1.12, q, gain(v, out)); b.frequency.setValueAtTime(hz * 1.14, at); b.frequency.linearRampToValueAtTime(hz * 0.88, at + long); mouth.connect(b) }
+        const hard = ctx.createWaveShaper()
+        hard.curve = curve
+        const shake = gain(0.62, hard)
+        hard.connect(mouth)
+        const o = osc('sawtooth', f * 0.86, at, at + long + 0.05, shake)
+        o.frequency.linearRampToValueAtTime(f * 1.10, at + 0.05)
+        o.frequency.linearRampToValueAtTime(f * 0.78, at + long)
+        osc('square', rnd(62, 78), at, at + long + 0.05, gain(48, o.frequency)) // the rattle
+        osc('sawtooth', rnd(74, 88), at, at + long + 0.05, gain(0.42, shake.gain))
+        hiss(at, at + long + 0.05, gain(0.8, shake), 1.4)
+      }
+    },
+    wings(t, beats = 6, level = 0.5) { for (let i = 0; i < beats; i++) { const at = t + i * 0.155; puff(at, level * (1 - i / beats * 0.6), 0.13, 'lowpass', rnd(620, 900), 0.8, 0.2, 0.045) } },
+    anvil(t) {
+      bell(t, 612, 0.13, 1.5, [[1, 1], [1.51, 0.5], [2.76, 0.75], [4.07, 0.45], [5.40, 0.4], [8.93, 0.2]])
+      puff(t, 0.35, 0.05, 'highpass', 2600, 0.7, 0.5, 0.002)
+      thud(t, 62, 0.5, 0.5)
+    },
+    // Wind that comes, passes and is gone.
+    wind(t, level = 0.22) {
+      const f = filter('bandpass', 260, 0.7, env(t, [[0.7, level], [2.3, 0.0001]], dry, 0.7))
+      f.frequency.exponentialRampToValueAtTime(760, t + 0.8)
+      f.frequency.exponentialRampToValueAtTime(230, t + 2.2)
+      hiss(t, t + 2.4, f)
+    },
+    door(t) {
+      const f = filter('lowpass', 170, 4, env(t, [[0.12, 0.42], [0.9, 0.2], [1.35, 0.0001]], dry, 0.7))
+      hiss(t, t + 1.4, f, 0.6)
+      for (let i = 0; i < 5; i++) { const o = osc('sawtooth', rnd(70, 96), t + i * 0.19, t + i * 0.19 + 0.14, filter('bandpass', rnd(420, 700), 9, env(t + i * 0.19, [[0.03, 0.05], [0.13, 0.0001]], dry, 0.6))); o.frequency.linearRampToValueAtTime(rnd(90, 130), t + i * 0.19 + 0.12) }
+      thud(t + 1.18, 52, 0.5, 0.6)
+    },
+    knock(t, level = 0.12) { thud(t, 190, level, 0.09); puff(t, level * 0.8, 0.03, 'bandpass', 1500, 1.5, 0.2, 0.002) },
+    tink(t, n = 0) { bell(t, note(36 + [0, 3, 5, 7, 10, 12, 15, 17, 19][n % 9]), 0.055, 1.1) },
+    // A rune stone is pressed: low, with a tone of its own.
+    stone(t, n = 0) { thud(t, 82, 0.36, 0.35); puff(t, 0.12, 0.22, 'lowpass', 900, 0.8, 0.4); bell(t + 0.05, note(24 + [0, 7, 3, 10, 5][n % 5]), 0.07, 1.6) },
+    brush(t) { for (let i = 0; i < 4; i++) { const at = t + i * 0.24 + rnd(0.05), f = filter('bandpass', rnd(1500, 2300), 1.1, env(at, [[0.09, 0.32], [0.25, 0.0001]], dry, 0.25)); f.frequency.linearRampToValueAtTime(rnd(2600, 4200), at + 0.22); hiss(at, at + 0.3, f) } },
+    parchment(t, long = 1.1) { for (let i = 0; i < long * 26; i++) { const at = t + rnd(long); puff(at, rnd(0.12, 0.6) * (1 - (at - t) / long * 0.5), rnd(0.015, 0.05), 'bandpass', rnd(2200, 6200), 1.6, 0.12, 0.004) } },
+    // The fire catches, and far away a horn answers.
+    ignite(t) {
+      puff(t, 0.5, 0.85, 'lowpass', 620, 0.7, 0.5, 0.10)
+      for (let i = 0; i < 9; i++) puff(t + 0.1 + rnd(0.8), rnd(0.05, 0.16), 0.03, 'bandpass', rnd(1400, 3800), 3, 0.3, 0.002)
+      for (const [at, s, long, v] of [[1.5, 12, 1.5, 0.11], [2.8, 19, 3.0, 0.13]]) {
+        const low = filter('lowpass', 320, 0.9, env(t + at, [[0.28, v], [long * 0.6, v * 0.8], [long, 0.0001]], gain(0.35, dry), 1.5))
+        low.frequency.linearRampToValueAtTime(1150, t + at + 0.45)
+        low.frequency.linearRampToValueAtTime(420, t + at + long)
+        for (const c of [-5, 4]) { const o = osc('sawtooth', note(s) * 0.985, t + at, t + at + long + 0.1, low); o.detune.value = c; o.frequency.linearRampToValueAtTime(note(s), t + at + 0.22) }
+      }
+    },
+    crackle(t, level) { puff(t, level * rnd(0.03, 0.13), rnd(0.008, 0.03), 'bandpass', rnd(1100, 4200), 2.5, 0.25, 0.002) },
+    // A frame drum, struck in the middle (hard) or at the rim.
+    drum(t, level, rim) { thud(t, rim ? 118 : 61, level * (rim ? 0.45 : 1), rim ? 0.22 : 0.62); puff(t, level * 0.22, rim ? 0.05 : 0.09, 'bandpass', rim ? 900 : 380, 1.2, 0.5, 0.003) },
+    // A plucked lyre: a soft string, warm at first, that rings in the hall.
+    pluck(t, steps, level) {
+      const f = note(steps), tone = filter('lowpass', 1500, 0.4, env(t, [[0.012, level], [0.5, level * 0.42], [3.4, 0.0001]], dry, 1.3))
+      tone.frequency.exponentialRampToValueAtTime(420, t + 1.1)
+      for (const [k, v, c] of [[1, 1, -2], [1, 0.6, 3], [2, 0.30, 0], [3, 0.10, 1]]) osc('triangle', f * k, t, t + 3.5, gain(v * 0.5, tone)).detune.value = c
+      puff(t, level * 0.25, 0.03, 'bandpass', 1900, 1, 0.3, 0.003)
+    },
+    // What sounds under the voice of the king.
+    hum(t, long) { for (const [s, v] of [[-12, 0.075], [0, 0.030], [7, 0.012]]) osc('sine', note(s), t, t + long + 1.6, env(t, [[0.9, v], [long, v], [long + 1.5, 0.0001]], dry, 0.8)) },
+    // A bowed lyre: two rough strings that speak slowly.
+    bow(t, steps, long, level) {
+      const out = env(t, [[Math.min(0.5, long * 0.35), level], [long * 0.75, level * 0.8], [long, 0.0001]], gain(0.5, dry), 1.2)
+      const body = gain(1)
+      for (const [hz, q, v] of [[430, 2, 1], [980, 3, 0.55], [2100, 3, 0.16]]) body.connect(filter('bandpass', hz, q, gain(v, out)))
+      for (const c of [-6, 5]) {
+        const o = osc('sawtooth', note(steps), t, t + long + 0.1, body)
+        o.detune.value = c
+        const deep = gain(0, o.detune)
+        deep.gain.setValueAtTime(0, t + long * 0.3)
+        deep.gain.linearRampToValueAtTime(13, t + long * 0.7)
+        osc('sine', rnd(4.6, 5.4), t, t + long + 0.1, deep)
+      }
+      hiss(t, t + long, filter('bandpass', 2600, 1, gain(0.05, out)))
+    },
+  }
+}
+
+// The hall that everything rings in.
+export function createHall(ctx, to, long = 3.4) {
+  const n = Math.floor(ctx.sampleRate * long), b = ctx.createBuffer(2, n, ctx.sampleRate)
+  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let low = 0; for (let i = 0; i < n; i++) { const k = i / n; low += ((Math.random() * 2 - 1) - low) * (0.75 - 0.62 * k); d[i] = low * (1 - k) ** 2.6 * Math.min(1, i / 400) } }
+  const node = ctx.createConvolver()
+  node.buffer = b
+  node.connect(to)
+  return node
+}
+
+// Phrases for the lyre: [step above the ground note, beats].
+const phrases = [
+  [[24, 2], [27, 1], [26, 1], [24, 3], [19, 4]], [[19, 2], [24, 2], [26, 1], [27, 2], [24, 4]], [[31, 3], [29, 1], [27, 2], [26, 1], [24, 4]],
+  [[24, 1], [26, 1], [27, 3], [31, 2], [29, 4]], [[19, 3], [22, 1], [24, 5]], [[27, 2], [26, 2], [22, 1], [24, 5]],
+]
+
+let ctx = null
+let voices = null
+let master = null
+let beds = null
+let music = null
+let ducked = false
+let mood = 'top'
+let inside = false
+let quiet = (() => { try { return localStorage.getItem('sound') === 'off' } catch { return false } })()
+const watchers = new Set()
+
+function build() {
+  ctx = new AudioContext({ latencyHint: 'playback' })
+  const press = ctx.createDynamicsCompressor()
+  press.threshold.value = -20
+  press.ratio.value = 6
+  press.connect(ctx.destination)
+  master = ctx.createGain()
+  master.gain.value = 0
+  master.connect(press)
+  const wet = ctx.createGain()
+  wet.gain.value = 0.55
+  wet.connect(createHall(ctx, master))
+  voices = createVoices(ctx, master, wet)
+  const { gain, filter, osc, hiss } = voices, t = ctx.currentTime
+  // The music has its own way out, so it can step back while somebody speaks.
+  music = gain(1, master)
+  const far = gain(1, music)
+  far.gain.value = 0.55
+  const away = createHall(ctx, far, 4.2), player = createVoices(ctx, music, away, voices.noise)
+
+  // The ground: strings that never stop.
+  const ground = gain(0.030, music)
+  ground.connect(gain(0.6, away))
+  const tone = filter('lowpass', 230, 0.5, ground)
+  for (const [f, c, v] of [[D, -4, 1], [D, 5, 1], [D * 1.5, 2, 0.55], [D * 2, -3, 0.3]]) osc('sawtooth', f, t, 0, gain(v, tone)).detune.value = c
+  osc('sine', 0.045, t, 0, gain(70, tone.frequency))
+  // A deep voice that sings on its overtones.
+  const voice = gain(0, music)
+  voice.connect(gain(0.9, away))
+  const throat = filter('bandpass', D * 6, 9, voice)
+  osc('sawtooth', D, t, 0, throat)
+  // Wind and fire
+  const wind = gain(0, music)
+  const air = filter('bandpass', 420, 0.8, wind)
+  hiss(t, 0, air, 0.7)
+  osc('sine', 0.07, t, 0, gain(190, air.frequency))
+  const fire = gain(0, music)
+  hiss(t, 0, filter('lowpass', 260, 0.6, fire), 0.8)
+  beds = { wind, fire, voice, throat, drum: 0, burn: 0 }
+
+  // Plans the music a little ahead.
+  const beat = 1.5
+  let next = t + 3, count = 0, song = null, rest = 3
+  const plan = () => {
+    if (ctx.state !== 'running' || quiet) { next = Math.max(next, ctx.currentTime + 0.3); return }
+    while (next < ctx.currentTime + 1.3) {
+      const k = count % 8, v = beds.drum
+      if (v > 0.05) { if (k === 0) player.drum(next, 0.15 * v, false); if (k === 5 && v > 0.4) player.drum(next, 0.09 * v, false) }
+      if (count % 4 === 0) { const h = [4, 5, 6, 8][Math.floor(rnd(4))]; beds.throat.frequency.setTargetAtTime(D * h, next, 2.2) }
+      if (!song && --rest <= 0) song = { list: phrases[Math.floor(rnd(phrases.length))], i: 0, left: 0 }
+      if (song) {
+        if (song.left <= 0) { const p = song.list[song.i++]; if (p) { player.pluck(next + rnd(0.04), p[0], 0.075 + rnd(0.02)); if (p[1] > 2) player.pluck(next + 0.09, p[0] - 12, 0.05); song.left = p[1] } else { song = null; rest = Math.floor(rnd(6, 13)) } }
+        if (song) song.left--
+      }
+      next += beat
+      count++
+    }
+    if (beds.burn > 0) for (let i = 0; i < beds.burn * 5; i++) if (Math.random() < 0.6) player.crackle(ctx.currentTime + rnd(0.45), beds.burn * 0.6)
+  }
+  setInterval(plan, 420)
+  document.addEventListener('visibilitychange', () => { if (document.hidden) ctx.suspend(); else if (!quiet) ctx.resume() })
+}
+
+const tune = () => {
+  if (!ctx) return
+  const [wind, fire, drum, voice] = moods[inside ? 'hall' : mood] ?? moods.project, t = ctx.currentTime
+  beds.wind.gain.setTargetAtTime(wind * 0.085, t, 2.2)
+  beds.fire.gain.setTargetAtTime(fire * 0.07, t, 1.6)
+  beds.voice.gain.setTargetAtTime(voice * 0.013, t, 3)
+  beds.drum = drum
+  beds.burn = fire
+}
+
+export const sound = {
+  // Has to run inside a click.
+  start() {
+    if (quiet) return
+    try {
+      if (!ctx) build()
+      ctx.resume()
+      master.gain.setTargetAtTime(0.5, ctx.currentTime, 1.6)
+      tune()
+    } catch { ctx = null }
+  },
+  play(name, ...how) { if (ctx && !quiet && ctx.state === 'running') voices[name]?.(ctx.currentTime + 0.01, ...how) },
+  place(id) { mood = moods[id] ? id : 'project'; tune() },
+  inside(on) { inside = on; tune() },
+  get off() { return quiet },
+  // The music steps back while somebody speaks.
+  duck(on) { if (on === ducked) return; ducked = on; music?.gain.setTargetAtTime(on ? 0.38 : 1, ctx.currentTime, on ? 0.25 : 1.2) },
+  watch(run) { watchers.add(run); return () => watchers.delete(run) },
+  toggle() {
+    quiet = !quiet
+    try { localStorage.setItem('sound', quiet ? 'off' : 'on') } catch { /* private window */ }
+    if (quiet && ctx) { master.gain.setTargetAtTime(0, ctx.currentTime, 0.12); setTimeout(() => quiet && ctx.suspend(), 600) } else sound.start()
+    watchers.forEach((run) => run())
+  },
+}
+export const useQuiet = () => useSyncExternalStore((run) => { watchers.add(run); return () => watchers.delete(run) }, () => quiet)

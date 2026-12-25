@@ -1,0 +1,9 @@
+{
+  "name": "figure",
+  "private": true,
+  "type": "module",
+  "description": "Sculpts the king and everything around him, and packs it into public/models.bin. Run: npm install, then node make.mjs",
+  "dependencies": {
+    "meshoptimizer": "^1.3.0"
+  }
+}

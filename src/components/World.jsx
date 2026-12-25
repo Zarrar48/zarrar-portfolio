@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
+import icons from '../data/icons.json'
 import { projects } from '../data/projects'
-import { jobs, skills } from '../data/profile'
-import { getScene } from '../data/shots'
+import { jobs, services, skills } from '../data/profile'
+import { isStill, setWarp } from '../hooks'
+import { sound } from '../sound'
 
-export default function World({ api, onProgress, onReady, ...events }) {
+export default function World({ api, onProgress, onLit, onReady, ...events }) {
   const canvas = useRef(null)
+  const tags = useRef(null)
   const latest = useRef(events)
   const [flat, setFlat] = useState(false)
   useEffect(() => { latest.current = events })
@@ -12,39 +15,42 @@ export default function World({ api, onProgress, onReady, ...events }) {
   useEffect(() => {
     let gone = false
     let made = null
+    const on = (name) => (...a) => latest.current[name](...a)
     const start = async () => {
       try {
-        const [{ createWorld }] = await Promise.all([import('../world/engine'), document.fonts.load('800 40px "Archivo Variable"')])
+        const [{ createUniverse }] = await Promise.all([import('../universe/engine'), document.fonts.load('600 40px Grenze'), document.fonts.load('400 20px "Faculty Glyphic"')])
         if (gone) return
-        made = await createWorld({
-          canvas: canvas.current,
-          projects: projects.map((p) => ({ ...p, scene: getScene(p) })),
-          skills,
-          jobs,
-          still: matchMedia('(prefers-reduced-motion: reduce)').matches,
+        onProgress({ part: 0.05, name: '' })
+        made = await createUniverse({
+          canvas: canvas.current, tags: tags.current, projects, skills, services, jobs, icons, still: isStill(), play: sound.play,
           onProgress: (part, name) => !gone && onProgress({ part, name }),
-          onStop: (i) => latest.current.onStop(i),
-          onShot: (...a) => latest.current.onShot(...a),
-          onLayer: (...a) => latest.current.onLayer(...a),
-          onWorld: (...a) => latest.current.onWorld(...a),
+          onLit: () => !gone && onLit(),
+          onStop: on('onStop'), onLayer: on('onLayer'), onWorld: on('onWorld'), onSkill: on('onSkill'), onHot: on('onHot'), onStep: on('onStep'),
         })
-        if (gone) { made?.destroy(); return }
+        if (gone || !made) { made?.destroy(); return }
         api.current = made
+        setWarp(made.warp)
         if (import.meta.env.DEV) window.world = made
       } catch (error) {
-        // No 3D on this device: the page still works, on plain skies.
-        console.warn('3D is not available here.', error)
         if (gone) return
+        // No 3D on this device: the page still works, on a plain sky.
+        console.warn('3D is not available here.', error)
         setFlat(true)
       }
       onProgress({ part: 1, name: '' })
-      setTimeout(() => !gone && onReady(), 350)
+      // On a fast visit the welcome still gets its moment.
+      setTimeout(() => !gone && onReady(), Math.max(500, isStill() ? 0 : 2600 - performance.now()))
     }
     start()
-    return () => { gone = true; made?.destroy(); api.current = null }
+    return () => { gone = true; made?.destroy(); api.current = null; setWarp(null) }
     // The world is built once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  return <canvas ref={canvas} className={`world${flat ? ' flat' : ''}`} aria-hidden="true" />
+  return (
+    <div className={`world${flat ? ' flat' : ''}`} aria-hidden="true">
+      <canvas ref={canvas} />
+      <div ref={tags} className="tags" />
+    </div>
+  )
 }

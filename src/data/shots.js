@@ -6,7 +6,7 @@ export function getShots(project) {
   return sizes[project].map((s) => ({ name: s.f, title: s.t, w: s.w, h: s.h, full: src(project, s.f), small: src(project, `${s.f}-s`), medium: src(project, `${s.f}-m`) }))
 }
 
-// The shots that float around a planet.
+// The shots shown first for a project.
 export function getScene({ id, scene }) {
   const shots = getShots(id)
   return scene.map((name) => shots.find((s) => s.name === name))

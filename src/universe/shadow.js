@@ -1,0 +1,67 @@
+import { DepthTexture, DoubleSide, LessEqualCompare, LinearFilter, Matrix4, Object3D, OrthographicCamera, RedFormat, ShaderMaterial, UnsignedShortType, Vector3, Vector4, WebGLRenderTarget } from 'three'
+
+export const CASTS = 1 // the layer of everything that throws a shadow
+
+// One shadow map, always around the thing the visitor is looking at.
+export class Shadow {
+  constructor(renderer, shared, low) {
+    this.renderer = renderer
+    this.size = low ? 1024 : 1536
+    const depth = new DepthTexture(this.size, this.size, UnsignedShortType)
+    depth.compareFunction = LessEqualCompare
+    depth.minFilter = depth.magFilter = LinearFilter
+    this.target = new WebGLRenderTarget(this.size, this.size, { format: RedFormat, depthTexture: depth, generateMipmaps: false })
+    this.camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
+    this.camera.layers.set(CASTS)
+    this.material = new ShaderMaterial({
+      side: DoubleSide, colorWrite: false,
+      vertexShader: 'void main() { vec4 p = vec4(position, 1.);\n#ifdef USE_INSTANCING\n p = instanceMatrix * p;\n#endif\n gl_Position = projectionMatrix * modelViewMatrix * p; }',
+      fragmentShader: 'void main() { gl_FragColor = vec4(1.); }',
+    })
+    // Touched once, so it is a depth map before anything reads it.
+    renderer.initRenderTarget(this.target)
+    this.right = new Vector3()
+    this.over = new Vector3()
+    this.at = new Vector3()
+    this.world = shared
+    shared.uShade = { value: depth }
+    shared.uShadeAt = { value: new Matrix4() }
+    shared.uShadeK = { value: new Vector4(1 / this.size, 0, 0.01, 0) } // texel, strength, push along the surface
+  }
+
+  // centre, radius: what has to be sharp. dir: where the light comes from.
+  draw(scene, centre, radius, dir, strength = 1) {
+    const k = this.world.uShadeK.value
+    k.y = strength
+    if (strength <= 0) return
+    const { camera, right, over, at } = this
+    // Moves in whole texels, so the edges don't crawl while the camera travels.
+    right.crossVectors(Object3D.DEFAULT_UP, dir).normalize()
+    over.crossVectors(dir, right)
+    const texel = (radius * 2) / this.size, x = Math.round(centre.dot(right) / texel) * texel, y = Math.round(centre.dot(over) / texel) * texel
+    at.copy(right).multiplyScalar(x).addScaledVector(over, y).addScaledVector(dir, centre.dot(dir))
+    const reach = radius * 3 + 6
+    camera.left = camera.bottom = -radius
+    camera.right = camera.top = radius
+    camera.near = 0
+    camera.far = reach + radius * 1.6
+    camera.position.copy(at).addScaledVector(dir, reach)
+    camera.lookAt(at)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    k.z = texel * 1.6
+    this.world.uShadeAt.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    const { renderer } = this
+    scene.overrideMaterial = this.material
+    renderer.setRenderTarget(this.target)
+    renderer.clear()
+    renderer.render(scene, camera)
+    renderer.setRenderTarget(null)
+    scene.overrideMaterial = null
+  }
+
+  dispose() { this.target.dispose(); this.target.depthTexture.dispose() }
+}
+
+// Everything solid in here throws a shadow.
+export const casts = (object) => object.traverse((o) => { if (o.isMesh && o.material && !o.material.transparent && !o.userData.bare) o.layers.enable(CASTS) })
