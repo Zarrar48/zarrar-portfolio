@@ -3,44 +3,62 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createFire } from './carve'
 import { createHeart } from './hearts'
 import { piece } from './kit'
+import { mason } from './mason'
 import { barkMaterial, limb } from './tree'
 
-const R = 5
 const v = (x, y, z) => new Vector3(x, y, z)
 const rnd = (i, k = 1) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x) }
 
 export const FLOOR = -3 // where every stone lies, below the middle of its place
 let bark = null
 
+// The floor of a stone: slabs in rings, a ring of blocks for the runes, and a rim that
+// frost has broken. Every slab lies a little different. Measures in units of the world.
+function pave(w, low, seed) {
+  const m = mason(low, seed + 40), face = (a, q) => [Math.sin(a) * -q, 0, Math.cos(a) * -q], TAU = Math.PI * 2
+  const lay = (r0, r1, n, shift, { rise = 0, rough = 1, ragged = 0 } = {}) => {
+    for (let i = 0; i < n; i++) {
+      const a0 = ((i + shift) / n) * TAU, a1 = ((i + 1 + shift) / n) * TAU, mid = (r0 + r1) / 2, far = r1 + ragged * (rnd(i, seed + 3) - 0.6), up = rise + (rnd(i, seed + r1 * 9) - 0.6) * 0.030 * rough
+      // The joints stay as wide as they are near the middle.
+      m.stone((u, q, d) => { const a = (a0 + a1) / 2 + u / mid, p = face(a, q); return [p[0], up + d, p[2]] }, -((a1 - a0) / 2) * mid, ((a1 - a0) / 2) * mid, -far, -r0, { push: 0, gap: 0.009, bevel: 0.034, deep: 0.075, worn: 0.42 * rough })
+    }
+  }
+  ;[0.02, 0.17, 0.34, 0.51].forEach((r, i) => lay(r * w, [0.17, 0.34, 0.51, 0.68][i] * w, Math.round((6 + i * 7) * (w / 4.9)), i * 0.37))
+  lay(0.685 * w, 0.875 * w, 18, 0, { rough: 0.5 })
+  lay(0.88 * w, 0.985 * w, Math.round((low ? 30 : 44) * (w / 4.9)), 0.3, { rise: -0.012, rough: 1.6, ragged: 0.10 })
+  return m.done()
+}
+
 // A project on the tree: a carved stone in the grip of its roots, and the place that
 // stands on it.
 export class Realm {
-  constructor(shared, project, { low, loadMap, carved, side, index, shot, step }) {
-    this.radius = R
+  constructor(shared, project, { low, wide: w, loadMap, carved, side, index, shot, step }) {
+    this.radius = w * 1.02
     this.group = new Group()
     this.ground = new Group()
     this.group.add(this.ground)
     this.uniforms = { ...shared, ...carved, uTint: { value: new Color(project.color) }, uWake: { value: 0 }, uFire: { value: [v(0, 0, 0), v(0, 0, 0)] }, uBurn: { value: 0 }, uScale: { value: 1 } }
-    const w = 0.98 * R
     this.angle = Math.PI - side * 0.26 // it looks at whoever arrives
-    const profile = [[0, 0], [w * 0.55, 0], [w * 0.58, -0.05], [w * 0.60, 0], [w * 0.80, 0], [w * 0.82, -0.05], [w * 0.84, 0], [w * 0.955, 0], [w * 0.985, -0.05], [w, -0.13], [w * 1.0, -0.62], [w * 0.975, -0.70], [w * 0.92, -0.74], [w * 0.90, -0.92], [w * 0.80, -1.25], [w * 0.62, -1.75], [w * 0.42, -2.45], [w * 0.20, -3.05], [0, -3.4]]
+    const profile = [[0, -0.075], [w * 0.60, -0.075], [w * 0.95, -0.085], [w * 0.985, -0.11], [w, -0.17], [w * 1.0, -0.62], [w * 0.975, -0.70], [w * 0.92, -0.74], [w * 0.90, -0.92], [w * 0.80, -1.25], [w * 0.62, -1.75], [w * 0.42, -2.45], [w * 0.20, -3.05], [0, -3.4]]
     const g = new LatheGeometry(profile.map(([x, y]) => new Vector2(Math.max(0.0001, x), y)).reverse(), low ? 72 : 144)
     this.stone = new Mesh(g, piece({ ...this.uniforms, uWide: { value: w } }, /* glsl */ `
-      float r = length(vO.xz) / uWide, top = step(.7, vNo.y) * step(-.2, vO.y), a = atan(vO.x, vO.z); vec3 Rr = normalize(mat3(modelMatrix) * vec3(vO.x, 0., vO.z)), Tt = normalize(mat3(modelMatrix) * vec3(vO.z, 0., -vO.x)); rock(vO * .85, close * .6, N, base, rough); base *= .92;
+      float r = length(vO.xz) / uWide, top = step(-.2, vO.y) * max(step(.7, vNo.y), step(r, .955)), a = atan(vO.x, vO.z); vec3 Rr = normalize(mat3(modelMatrix) * vec3(vO.x, 0., vO.z)), Tt = normalize(mat3(modelMatrix) * vec3(vO.z, 0., -vO.x)); rock(vO * .85, close * .6, N, base, rough); base *= .92;
       // Paving in rings, and the marks that wake up when somebody arrives
-      if (top > .5) { float ring = floor(r / .1833), n = 6. + ring * 7., s = a / 6.28318 * n + ring * .37, id = hash(vec3(floor(s), ring, 2.)); float e = min(min(fract(s), 1. - fract(s)) * 6.28318 * r * uWide / n, min(fract(r / .1833), 1. - fract(r / .1833)) * .1833 * uWide); if (r < .66) { base *= .70 + .65 * id; base *= mix(.25, 1., smoothstep(.015, .07, e)); ao = mix(.5, 1., smoothstep(0., .12, e)); float worn = smoothstep(.40, .62, vnoise(vO * .75 + 3.)) * smoothstep(.17, .02, e + .05 * vnoise(vO * 9.)); base = mix(base, mix(vec3(.030, .045, .014), vec3(.085, .105, .028), vnoise(vO * 14.)), worn * .85); rough = mix(rough, .97, worn); N = normalize(N + (Rr * (id - .5) + Tt * (fract(id * 9.) - .5)) * .12); }
-        float sl = a / 6.28318 * 36., band = (r - .70) / .17, m = rune(vec2((fract(sl) - .5) * 1.05, band), floor(sl)), cut = smoothstep(.075, .035, m) * step(abs(band), .5); base *= 1. - .75 * cut; float wake = smoothstep(0., .12, uWake * 1.15 - fract(floor(sl) / 36. + .5)); glow = uTint * uTint * cut * wake * (.07 + .22 * pow(.5 + .5 * sin(uTime * .8 - floor(sl) * .52), 4.) + 1.5 * exp(-pow((uWake * 1.15 - fract(floor(sl) / 36. + .5) - .06) * 14., 2.)));
+      if (top > .5) { float deep_ = smoothstep(-.030, -.066, vO.y), id = vOwn.x > 1.5 ? .4 : vOwn.x, lv = vOwn.y; base *= (.62 + .72 * id) * (id < .4 ? vec3(1.10, 1.02, .92) : vec3(.96, .99, 1.02)); ao = mix(.22, 1., smoothstep(.0, .6, lv)) * mix(1., .55, deep_); float edge = smoothstep(.45, .62, lv) * smoothstep(1., .72, lv); base = mix(base, base * 1.6 + .01, edge * .55); base = mix(base, vec3(.034, .027, .019) * (.6 + .8 * vnoise(vO * 30.)), deep_);
+        float worn = smoothstep(.40, .62, vnoise(vO * .75 + 3.)) * max(deep_, 1. - smoothstep(.2, .95, lv + .5 * vnoise(vO * 9.) - .2)); base = mix(base, mix(vec3(.020, .031, .010), vec3(.066, .084, .024), vnoise(vO * 24.)), worn * .85); rough = mix(rough, .97, worn);
+        float sl = a / 6.28318 * 36. + 18., band = (r - .70) / .17, m = rune(vec2((fract(sl) - .5) * 1.05, band), floor(sl)), cut = smoothstep(.075, .035, m) * step(abs(band), .5) * step(.9, lv); base *= 1. - .75 * cut; float wake = smoothstep(0., .12, uWake * 1.15 - fract(floor(sl) / 36.)); float core = smoothstep(.066, .0, m); base *= 1. - .45 * smoothstep(.11, .07, m) * (1. - cut) * step(abs(band), .5) * step(.9, lv); glow = uTint * uTint * cut * (.18 + 1.7 * core * core) * wake * (.07 + .22 * pow(.5 + .5 * sin(uTime * .8 - floor(sl) * .52), 4.) + 1.5 * exp(-pow((uWake * 1.15 - fract(floor(sl) / 36.) - .06) * 14., 2.)));
         float snow = smoothstep(.40, .74, fbm3(vO * .9) * .7 + vnoise(vO * 7.) * .14 + (r - .80) * 1.0) * smoothstep(.80, .90, r); base = mix(base, vec3(.36, .39, .43), snow * .8); N = normalize(mix(N, vec3(0., 1., 0.), snow * .5)); rough = mix(rough, .75, snow); }
-      else if (vO.y > -.66) { vec4 b = relief(uBraid, vec2((-vO.y - .13) / .47, a * uWide / 1.0 / 2.35 * .994), vec3(0., -1., 0.), Tt, 1.8, N); base *= .35 + .95 * b.b; ao = .4 + .6 * b.b; }
+      else if (vO.y > -.66) { vec4 b = relief(uBraid, vec2((-vO.y - .17) / .45, a * ${(Math.round((Math.PI * 2 * w) / 2.364) / Math.PI / 2).toFixed(5)}), vec3(0., -1., 0.), Tt, 1.8, N); base *= .35 + .95 * b.b; ao = .4 + .6 * b.b; }
       else { ao = .75; base *= .8; float damp = smoothstep(.42, .70, fbm3(vO * .8 + 6.)) * smoothstep(-2.8, -.8, vO.y); base = mix(base, mix(vec3(.026, .040, .012), vec3(.075, .095, .026), vnoise(vO * 9.)), damp * .8); }
       // Bright, broken stone where the rim has chipped
       base *= 1. + 1.1 * smoothstep(.10, .55, chip_);
       more += base * uTint * .35 * uWake * top * smoothstep(.75, .1, r);`, {
-      extra: 'uniform float uWide, uWake;', declare: 'varying vec3 vNo; varying float chip_;',
-      vary: 'vNo = normal; float lump = smoothstep(-.80, -1.6, p.y); float a0 = atan(p.x, p.z); p.xz *= 1. + lump * (.10 * sin(a0 * 5. + p.y * 2.) + .07 * sin(a0 * 11. - p.y * 3.)); p.y -= lump * .22 * sin(a0 * 7.); float rim_ = smoothstep(.93, .99, length(position.xz) / WIDE_) * smoothstep(-.9, -.6, p.y); chip_ = rim_ * smoothstep(.35, .9, sin(a0 * 13. + 1.) * .5 + sin(a0 * 31. + 2.) * .35 + sin(a0 * 57.) * .25); p.xz *= 1. - chip_ * .045; p.y -= chip_ * .10 * step(-.2, position.y); vO = p;'.replace('WIDE_', w.toFixed(3)),
+      extra: 'uniform float uWide, uWake;', attrs: 'attribute vec2 own;', declare: 'varying vec3 vNo; varying float chip_; varying vec2 vOwn;',
+      vary: 'vNo = normal; vOwn = own; float lump = smoothstep(-.80, -1.6, p.y); float a0 = atan(p.x, p.z); p.xz *= 1. + lump * (.10 * sin(a0 * 5. + p.y * 2.) + .07 * sin(a0 * 11. - p.y * 3.)); p.y -= lump * .22 * sin(a0 * 7.); float rim_ = smoothstep(.93, .99, length(position.xz) / WIDE_) * smoothstep(-.9, -.6, p.y); chip_ = rim_ * smoothstep(.35, .9, sin(a0 * 13. + 1.) * .5 + sin(a0 * 31. + 2.) * .35 + sin(a0 * 57.) * .25); p.xz *= 1. - chip_ * .045; p.y -= chip_ * .10 * step(-.2, position.y); vO = p;'.replace('WIDE_', w.toFixed(3)),
     }))
+    this.paving = new Mesh(pave(w, low, index), this.stone.material)
     // Two iron fire bowls, left and right of the way in
-    const entry = Math.PI - side * 0.42, bowls = [-1, 1].map((s) => v(Math.sin(entry + s * 0.40) * w * 0.925, 0, Math.cos(entry + s * 0.40) * w * 0.925))
+    const entry = Math.PI - side * 0.42, bowls = [-1, 1].map((s) => v(Math.sin(entry + s * 0.40) * 4.6, 0, Math.cos(entry + s * 0.40) * 4.6))
     const iron = new Mesh(mergeGeometries(bowls.flatMap((b) => [
       new LatheGeometry([[0, 1.02], [0.16, 1.05], [0.32, 1.18], [0.40, 1.36], [0.42, 1.36], [0.36, 1.14], [0.18, 0.98], [0, 0.95]].map(([x, y]) => new Vector2(Math.max(0.0001, x), y)).reverse(), low ? 16 : 30),
       new TorusGeometry(0.27, 0.022, 6, 24).rotateX(Math.PI / 2).translate(0, 0.45, 0),
@@ -51,10 +69,12 @@ export class Realm {
     this.bowls = new Group()
     this.bowls.add(iron, this.fire.mesh)
     // Roots that hold it
-    const holds = low ? 5 : 8, list = []
+    const holds = low ? 5 : 8, list = [], keep = project.id === 'fusion-trail' ? [-1, 1].map((k) => this.angle + Math.atan2(k * 9.2, -3)) : []
     for (let i = 0; i < holds; i++) {
-      const a = (i / holds) * Math.PI * 2 + rnd(i, side) * 0.5, at = (r, y, da = 0) => v(Math.sin(a + da) * r * w, y, Math.cos(a + da) * r * w), turn = (rnd(i, 3) - 0.5) * 0.7
-      list.push(limb([at(0.05, -5.6, -turn), at(0.16, -4.5, -turn * 0.8), at(0.60, -3.1, -turn * 0.6), at(0.98, -1.5, -turn * 0.2), at(1.045, -0.45), at(0.985, 0.10, turn * 0.25), at(0.84 - rnd(i, 5) * 0.12, 0.09, turn * 0.6), at(0.72 - rnd(i, 6) * 0.18, 0.0, turn)], 0.34 + rnd(i, 7) * 0.16, 0.03, { along: low ? 26 : 46, around: low ? 7 : 11, seed: i * 3 + side, ribs: 3 }))
+      let a = (i / holds) * Math.PI * 2 + rnd(i, side) * 0.5
+      for (const b of keep) { const d = Math.atan2(Math.sin(a - b), Math.cos(a - b)); if (Math.abs(d) < 0.40) a += Math.sign(d) * 0.40 - d } // not through a tower
+      const at = (r, y, da = 0) => v(Math.sin(a + da) * r * w, y, Math.cos(a + da) * r * w), turn = (rnd(i, 3) - 0.5) * 0.7, bent = (rnd(i, 9) - 0.5) * 0.22
+      list.push(limb([at(0.05, -5.6, -turn), at(0.16, -4.5, -turn * 0.8), at(0.60, -3.1, -turn * 0.6), at(0.98, -1.5, -turn * 0.2), at(1.045, -0.45), at(0.985, 0.10, turn * 0.25), at(0.90, 0.10, turn * 0.42 + bent * 0.6), at(0.82 - rnd(i, 5) * 0.06, 0.07, turn * 0.6 - bent * 0.5), at(0.74 - rnd(i, 5) * 0.10, 0.05, turn * 0.8 + bent), at(0.66 - rnd(i, 6) * 0.16, -0.04, turn * 0.95 - bent * 0.4)], 0.34 + rnd(i, 7) * 0.16, 0.022, { along: low ? 26 : 46, around: low ? 7 : 11, seed: i * 3 + side, ribs: 3 }))
     }
     bark ??= barkMaterial(shared, low, v(0.36, 0.95, 1.55))
     this.roots = new Mesh(mergeGeometries(list), bark)
@@ -62,7 +82,7 @@ export class Realm {
     // The arm of the tree that carries it. It stays still while the stone turns.
     this.arm = new Mesh(limb([v(0, -4.0, 0), v(side * 0.5, -6.2, 0.8), v(side * 3.2, -9.0, 4.6), v(side * 9, -12.2, 12), v(side * 16, -15.5, 21)], 0.85, 2.5, { along: low ? 40 : 80, around: low ? 12 : 22, seed: 4 + side, ribs: 5 }), bark)
     this.group.add(this.arm)
-    for (const o of [this.stone, this.roots, this.bowls, this.arm]) o.position.y = FLOOR
+    for (const o of [this.stone, this.paving, this.roots, this.bowls, this.arm]) o.position.y = FLOOR
     this.heart = createHeart(project.id, this.uniforms, { low, loadMap, project, shot, step, index, shared })
     this.portal = this.heart.screen
     this.screens = this.heart.screens ?? [this.portal]
@@ -70,7 +90,7 @@ export class Realm {
     this.core.position.y = FLOOR + 0.02
     this.core.rotation.y = this.angle
     this.core.add(this.heart.group)
-    this.ground.add(this.stone, this.roots, this.bowls, this.core)
+    this.ground.add(this.stone, this.paving, this.roots, this.bowls, this.core)
     this.chosen = 0
     this.open = 0
     this.turn = 0

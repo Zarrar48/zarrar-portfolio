@@ -9,7 +9,7 @@ const list = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} a
 const pick = (id) => projects.find((p) => p.id === id)
 
 const names = {
-  loralaiops: ['trading post', 'cargo ship', 'loralaiops', 'loralai', 'olive', 'olives', 'farm', 'oil'],
+  loralaiops: ['oil mill', 'olive press', 'loralaiops', 'loralai', 'olive', 'olives', 'farm', 'oil'],
   'kaamlo-web': ['market square', 'the town', 'kaamlo', 'kamlo', 'marketplace', 'plumber', 'city'],
   'kaamlo-android': ['three doors', 'three phones', 'android', 'phone app', 'mobile app', 'apk'],
   inkrush: ['drawing stone', 'slate', 'inkrush', 'ink rush', 'ink', 'drawing', 'game', 'pictionary'],

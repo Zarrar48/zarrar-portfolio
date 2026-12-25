@@ -5,7 +5,7 @@ import { jobs, services, skills } from '../data/profile'
 import { isStill, setWarp, stopY } from '../hooks'
 import { sound } from '../sound'
 
-export default function World({ api, onProgress, onLit, onReady, ...events }) {
+export default function World({ api, onProgress, onLit, onLand, onReady, ...events }) {
   const canvas = useRef(null)
   const tags = useRef(null)
   const latest = useRef(events)
@@ -25,7 +25,8 @@ export default function World({ api, onProgress, onLit, onReady, ...events }) {
           canvas: canvas.current, tags: tags.current, projects, skills, services, jobs, icons, still: isStill(), play: sound.play,
           onProgress: (part, name) => !gone && onProgress({ part, name }),
           onLit: () => !gone && onLit(),
-          onStop: on('onStop'), onLayer: on('onLayer'), onWorld: on('onWorld'), onSkill: on('onSkill'), onHot: on('onHot'), onStep: on('onStep'),
+          onLand: (n) => !gone && onLand(n),
+          onStop: on('onStop'), onLayer: on('onLayer'), onWorld: on('onWorld'), onSkill: on('onSkill'), onHot: on('onHot'), onStep: on('onStep'), onAir: on('onAir'),
         })
         if (gone || !made) { made?.destroy(); return }
         api.current = made
@@ -38,8 +39,9 @@ export default function World({ api, onProgress, onLit, onReady, ...events }) {
         setFlat(true)
       }
       onProgress({ part: 1, name: '' })
-      // On a fast visit the welcome still gets its moment.
-      setTimeout(() => !gone && onReady(), Math.max(500, isStill() ? 0 : 2600 - performance.now()))
+      onLand(projects.length)
+      // The last mark burns for a moment before the name appears.
+      setTimeout(() => !gone && onReady(), isStill() ? 300 : 900)
     }
     start()
     return () => { gone = true; made?.destroy(); api.current = null; setWarp(null) }

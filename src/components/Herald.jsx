@@ -26,7 +26,7 @@ export default function Herald({ here, active }) {
     const look = () => {
       if (rest.current || said.current.has(here) || !sayings[here]) return
       const page = document.documentElement.classList
-      if (['adrift', 'between', 'riding', 'warping', 'mapping', 'delivering'].some((c) => page.contains(c))) { wait = setTimeout(look, 400); return }
+      if (['adrift', 'between', 'riding', 'warping', 'mapping', 'delivering', 'flying'].some((c) => page.contains(c))) { wait = setTimeout(look, 400); return }
       said.current.add(here)
       say(sayings[here])
     }

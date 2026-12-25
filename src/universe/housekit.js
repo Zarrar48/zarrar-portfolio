@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, CatmullRomCurve3, DoubleSide, LatheGeo
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { many, piece, rnd, TAU, v } from './kit'
+import { slope } from './mason'
 
 // What the houses on the road are built of: shingles, staves, stone blocks, carved
 // beams. Every measure is in metres, and uv carries metres too.
@@ -51,6 +52,14 @@ export function round(profile, around, from = 0, long = TAU) {
   })
   return build(pos, nor, uv, idx)
 }
+// Which shingles of a roof are dyed: one pattern for each house.
+export const patterns = [(r, c) => r % 7 < 1 || (r % 7 < 3 && (c + r) % 4 === 0), (r, c) => rnd(r * 91 + c, 17) < 0.82, (r) => r % 6 < 2, (r, c) => Math.abs(((c + (r % 2) * 0.5) % 8) - 4) + Math.abs((r % 8) - 4) < 1.6 || r % 8 < 1]
+// The same three roofs, laid shingle by shingle on a mason (m).
+export const thatch = {
+  gabled: (m, profile, z0, z1, look) => { const line = slope(profile), long = z1 - z0; for (const s of [-1, 1]) m.shakes((a, d, out) => { const [x, y, nx, ny] = line.at(d); return [s * (x + nx * out), y + ny * out, s > 0 ? z1 - a * long : z0 + a * long] }, line.long, () => long, { open: true, ...look }) },
+  hipped: (m, profile, deep, look) => { const line = slope(profile); for (let f = 0; f < 4; f++) { const c = Math.round(Math.cos((f * TAU) / 4)), s = Math.round(Math.sin((f * TAU) / 4)), side = f % 2; m.shakes((a, d, out) => { const [x, y, nx, ny] = line.at(d), q = x + (side ? deep : 0) + nx * out, w = (x + (side ? 0 : deep) + 0.03) * (1 - 2 * a); return [q * c - w * s, y + ny * out, q * s + w * c] }, line.long, (d) => 2 * (line.at(d)[0] + (side ? 0 : deep)), { open: true, ...look }) } },
+  round: (m, profile, look) => { const line = slope(profile); m.shakes((a, d, out) => { const [r, y, nx, ny] = line.at(d), t = a * TAU, q = r + nx * out; return [Math.sin(t) * q, y + ny * out, Math.cos(t) * q] }, line.long, (d) => TAU * line.at(d)[0], look) },
+}
 // Any other bent sheet: at(a, b) gives a point for a and b from 0 to 1.
 export function sheet(at, na, nb, uvs) {
   const pos = [], nor = [], uv = [], idx = [], p = v(0, 0, 0), q = v(0, 0, 0), r = v(0, 0, 0), e = 0.002
@@ -99,12 +108,14 @@ export function workshop(shared, carved, tint, index, low, own = null) {
   const base = { ...shared, ...carved, uTint: { value: tint }, uWhich: { value: index }, uGrow: { value: 1 }, uScale: { value: 1 }, uLive: { value: 0 }, uHeart: { value: v(0, 0, 0) }, uMetre: { value: 1 }, uAll: { value: own ? 1 : 0 }, uShow: { value: 1 }, ...own }
   const inside = own ? base : { ...base, uFire: { value: [v(0, 0, 0), v(0, 0, 0)] }, uBurn: { value: 12 } }
   const outside = own ? base : { ...base, uFire: { value: [v(0, 0, 0), v(0, 0, 0)] }, uBurn: { value: 7 } }
-  const extra = 'uniform float uLive, uWhich, uShow, uMetre, uAll; uniform vec3 uHeart; float slot(vec2 q, float w, float h) { q.y -= clamp(q.y, -h, h); return length(q) - w; }'
+  const extra = `uniform float uLive, uWhich, uShow, uMetre, uAll; uniform vec3 uHeart; float slot(vec2 q, float w, float h) { return q.y > h ? length(q - vec2(0., h)) - w : max(abs(q.x) - w, -(q.y + h + w)); }
+    // Old glass: small panes in lead, none like the next, and a lamp somewhere behind it.
+    float glass(vec2 g, float seed, float near_) { vec2 k = vec2(g.x + g.y * .62, g.x - g.y * .62) / .20, c = abs(fract(k) - .5); float lead = smoothstep(.385, .455, max(c.x, c.y)), one = hash(vec3(floor(k), seed)), wave = vnoise(vec3(g * 9., seed + uTime * .06)), lamp_ = exp(-dot(g - vec2(.05, -.28), g - vec2(.05, -.28)) * 1.9); return (.16 + 1.05 * lamp_) * mix(1., .50 + .85 * one, .4 + .6 * near_) * (.72 + .5 * wave) * (1. - lead * mix(.34, .93, near_)); }`
   // Light from the middle of the house: warm, with some of the colour of the job.
   const heart = 'if (inner_ || uAll > .5) { vec3 L = (uHeart - vP) * uMetre; float d2 = dot(L, L); vec3 l = L / sqrt(d2); more += (base * (1. - metal * .6) * max(dot(N, l) * .8 + .2, 0.) + mix(vec3(.04), base, metal) * pow(max(dot(reflect(-V, N), l), 0.), 14.) * 1.6) * (uTint * .42 + vec3(1., .70, .40) * .68) * (25. + 26. * uLive) * ao / (d2 + 18.); }'
   // From far away a house forms out of the light together with the road.
   const fade = 'if (uShow < .999) { float q_ = hash(floor(vP * 14.)); if (q_ > uShow * 1.05) discard; glow += uTint * smoothstep(.16, .0, uShow * 1.05 - q_); }'
-  const lit = 'mix(vec3(1., .54, .20), uTint, .22)' // light that falls out of a window
+  const lit = 'mix(vec3(1., .50, .16), uTint, .07)' // light that falls out of a window
   const snowy = 'float snow = smoothstep(.55, .78, fbm3(vP * .55) + smoothstep(.45, .95, N.y) * .26 - .10); base = mix(base, vec3(.34, .37, .41), snow * .72); rough = mix(rough, .75, snow);'
   // Which way uv.x runs over a wall
   const across = 'vec3 H; { vec3 d1 = dFdx(vP), d2 = dFdy(vP); vec2 a1 = dFdx(vUv), a2 = dFdy(vUv); H = normalize((d1 * a2.y - d2 * a1.y) * sign(a1.x * a2.y - a1.y * a2.x) + 1e-9); }'
@@ -117,7 +128,7 @@ export function workshop(shared, carved, tint, index, low, own = null) {
       vec3 b2; float r2, m2; vec3 seed_ = vec3(vUv, 0.) * 1.2; vec4 b = vec4(0.); N = F;
       if (pane_.x >= .13) { vec2 k_ = vec2(1., 1. / 1.36) / band_.y; b = textureGrad(uBraid, vec2(vUv.y - band_.x, vUv.x) * k_ + vec2(.5, 0.), gx_ * k_, gy_ * k_); N = normalize(N - (vec3(0., 1., 0.) * (b.r - .5) + H * (b.g - .5)) * 1.9); }
       bronze(seed_, .55, N, b2, r2, m2);
-      if (pane_.x < 0.) { N = F; glow = ${lit} * (inner_ ? .05 : pane_.w) * (.9 + .5 * fbm3(vec3(pane_.yz * 3., uTime * .3))) * smoothstep(.0, -.08, pane_.x); base *= .1; metal = 0.; }
+      if (pane_.x < 0.) { N = F; glow = ${lit} * (inner_ ? .05 : pane_.w) * 1.45 * glass(pane_.yz, floor(vUv.x / 1.7) + 3. * floor(vUv.y / 4.), smoothstep(46., 9., dist * uMetre)) * smoothstep(.0, -.07, pane_.x); base *= .1; metal = 0.; }
       else if (pane_.x < .13) { base = b2; rough = r2; metal = m2; ao = 1.; }
       else { float n_ = smoothstep(.48, .62, b.b); base = mix(base * .55, b2, n_ * .85); rough = mix(rough, r2, n_); metal = m2 * n_ * .85; base *= .35 + .9 * b.b; ao = .4 + .6 * b.b; }
     }`
@@ -147,8 +158,39 @@ export function workshop(shared, carved, tint, index, low, own = null) {
   kit.staves = (more = '', low_ = 0) => piece(outside, /* glsl */ `bool inner_ = dot(N, V) < 0.; if (inner_) N = -N; ${across} vec3 F = N; { float w_ = vUv.x / .62, id = hash(vec3(floor(w_), 5., uWhich)), fs = fract(w_) - .5; oak(vec3(vUv.x, vUv.y, id * 7.) * .8, vec3(0., 1., 0.), close, N, base, rough); base *= (.50 + .55 * id) * mix(.35, 1., smoothstep(.5, .40, abs(fs))); N = normalize(N + H * fs * .95); ao = smoothstep(.5, .36, abs(fs)) * .55 + .45; }
     ${open_} ${more} ${close_} ao *= mix(.45, 1., smoothstep(${(low_ - 0.3).toFixed(2)}, ${(low_ + 1.6).toFixed(2)}, vUv.y)); ${heart} ${fade}`, { extra, more: { side: DoubleSide } })
   // Squared stone, in courses of uneven height
-  kit.blocks = (more = '') => piece(outside, /* glsl */ `bool inner_ = dot(N, V) < 0.; if (inner_) N = -N; ${across} vec3 F = N; { float r_ = vUv.y / .82, row = floor(r_), c_ = vUv.x / (1.25 + .5 * hash(vec3(row, 2., 7.))) + hash(vec3(row, 1., 3.)) * 7., id = hash(vec3(floor(c_), row, uWhich)); vec2 q = abs(vec2(fract(c_), fract(r_)) - .5); rock(vec3(vUv, id * 9.) * .75, .8, N, base, rough); base *= (.62 + .62 * id) * mix(vec3(1.), vec3(.86, .98, 1.02), id); float j = max(smoothstep(.475, .497, q.x), smoothstep(.455, .492, q.y)); base *= 1. - .72 * j; ao = 1. - .6 * j; N = normalize(N + H * (sign(fract(c_) - .5) * smoothstep(.43, .49, q.x)) * .5 + vec3(0., 1., 0.) * (sign(fract(r_) - .5) * smoothstep(.41, .48, q.y)) * .5); float moss = smoothstep(.56, .74, fbm3(vP * .5)) * smoothstep(5., 0., vUv.y); base = mix(base, vec3(.045, .058, .020), moss * .6); }
+  kit.blocks = (more = '') => piece(outside, /* glsl */ `bool inner_ = dot(N, V) < 0.; if (inner_) N = -N; ${across} vec3 F = N; { float r_ = vUv.y / .82, row = floor(r_), c_ = vUv.x / (1.25 + .5 * hash(vec3(row, 2., 7.))) + hash(vec3(row, 1., 3.)) * 7., id = hash(vec3(floor(c_), row, uWhich)); vec2 q = abs(vec2(fract(c_), fract(r_)) - .5); hewn(vec3(vUv, id * 9.) * 1.1, close, N, base, rough); base *= (.62 + .62 * id) * mix(vec3(1.), vec3(.86, .98, 1.02), id); float j = max(smoothstep(.475, .497, q.x), smoothstep(.455, .492, q.y)); base *= 1. - .72 * j; ao = 1. - .6 * j; N = normalize(N + H * (sign(fract(c_) - .5) * smoothstep(.43, .49, q.x)) * .5 + vec3(0., 1., 0.) * (sign(fract(r_) - .5) * smoothstep(.41, .48, q.y)) * .5); float moss = smoothstep(.56, .74, fbm3(vP * .5)) * smoothstep(5., 0., vUv.y); base = mix(base, vec3(.045, .058, .020), moss * .6); }
     ${open_} ${more} ${close_} ao *= mix(.45, 1., smoothstep(-.4, 1.2, vUv.y)); ${heart} ${fade}`, { extra, more: { side: DoubleSide } })
+  // Cut stones, laid one by one (mason.js). Worn pale edges, dark joints, rain that ran
+  // down from the ledges, moss where it stays wet and snow on everything that faces up.
+  const single = { attrs: 'attribute vec2 own;', declare: 'varying vec2 vOwn;', vary: 'vOwn = own;' }
+  kit.stones = (u = outside) => piece(u, /* glsl */ `bool inner_ = ${u === inside}; vec3 Rn = N; float id = vOwn.x, lv = vOwn.y, far_ = smoothstep(40., 8., dist * uMetre);
+    if (id > 1.5) { hewn(vec3(vUv, 3.) * 1.6, .4, N, base, rough); base *= vec3(.55, .50, .43); ao = .30; }
+    else { hewn(vec3(vUv, id * 9.), far_, N, base, rough); float k_ = fract(id * 7.31); base *= (id < .36 ? vec3(1.12, 1.03, .90) : id < .70 ? vec3(.92, .97, 1.02) : vec3(1.16, .98, .80)) * (.66 + .66 * k_);
+      float pit = smoothstep(.62, .80, vnoise(vec3(vUv * 7.5, id * 30.))); base *= 1. - .45 * pit * far_; float edge = smoothstep(.45, .62, lv) * smoothstep(1., .72, lv); base = mix(base, base * 1.7 + .012, edge * (.35 + .5 * vnoise(vec3(vUv * 5., id)))); ao = mix(.16, 1., smoothstep(.0, .62, lv)); }
+    float rain = fbm3(vec3(vUv.x * 1.5 + vP.z * .4, vUv.y * .11, 4.)); base *= mix(1., .50, smoothstep(.50, .70, rain)); base = mix(base, vec3(.215, .210, .190) * (.7 + .5 * vnoise(vec3(vUv * 9., 1.))), smoothstep(.60, .78, fbm3(vec3(vUv.x * 2.1, vUv.y * .16, 14.))) * .40 * lv);
+    float lich = smoothstep(.70, .76, vnoise(vP * 5.5 + 3.) * .72 + vnoise(vP * 17.) * .28) * step(id, 1.5); base = mix(base, vec3(.185, .185, .150), lich * .30 * lv);
+    ${u === inside && !own ? 'base *= 1.1;' : `float wet = smoothstep(4.6, -.4, vUv.y), moss = smoothstep(.50, .70, fbm3(vP * 1.05) * .92 + .20 * wet + .16 * (1. - lv) + .16 * max(Rn.y, 0.) - .07); base = mix(base, mix(vec3(.016, .024, .009), vec3(.052, .066, .022), vnoise(vP * 26.)), moss * .66); rough = mix(rough, .97, moss); N = normalize(mix(N, Rn + (vnoise(vP * 30.) - .5) * .5, moss * .5));
+    float snow = smoothstep(.42, .78, Rn.y + (fbm3(vP * 2.4) - .5) * .55); base = mix(base, vec3(.36, .39, .44), snow * .85); rough = mix(rough, .75, snow); ao = mix(ao, 1., snow * .7);`}
+    ${heart} ${fade}`, { extra, ...single })
+  // Split shingles, laid one by one. Tarred, silver where the sun has dried them.
+  kit.shakes = ({ more = 1 } = {}) => piece({ ...outside, uDye: { value: more } }, /* glsl */ `bool inner_ = false; vec3 Rn = N; bool dyed = vOwn.x > 1.5; float id = fract(vOwn.x), al = vOwn.y, id2 = fract(id * 17.31), fib = vnoise(vec3(vUv.x * 46., vUv.y * 2.6, id * 90.)), wear = fbm3(vec3(vUv * .35, 2. + uWhich)); vec3 S_ = normalize(vec3(0., 1., 0.) - Rn * Rn.y + vec3(1e-5, 0., 0.)), T_ = normalize(cross(S_, Rn));
+    vec3 tar = mix(vec3(.024, .018, .014), vec3(.112, .090, .068), id * .55 + fib * .45), grey = vec3(.170, .164, .150) * (.55 + .7 * fib); base = mix(tar, grey, smoothstep(.40, .72, wear) * (.35 + .65 * id2)); if (dyed) base = mix(base, uTint * uTint * (.06 + .13 * fib) * uDye + base * .35, .85 * smoothstep(.75, .40, wear * .7 + id2 * .3)); base *= .60 + .80 * id2;
+    float split = smoothstep(.035, .0, abs(vnoise(vec3(vUv.x * 9., vUv.y * .5, id * 40.)) - .5)); base *= 1. - .55 * split; N = normalize(N + (T_ * (fib - .5) * .55 + S_ * (vnoise(vec3(vUv * 12., id)) - .5) * .25) * close); base *= 1. + .55 * smoothstep(.22, .0, al); ao = mix(1., .28, smoothstep(.50, .80, al)); rough = .82 - .14 * fib;
+    float moss = smoothstep(.55, .75, fbm3(vP * .9 + 7.) + .12 * (1. - al)) * smoothstep(9., 2., vUv.y); base = mix(base, vec3(.050, .068, .018) * (.6 + .8 * fib), moss * .75); float snow = smoothstep(.50, .70, fbm3(vP * .85) + .16 * smoothstep(.35, .80, al) + .10 * Rn.y - .10); base = mix(base, vec3(.34, .37, .42), snow * .80); rough = mix(rough, .8, snow);
+    ${heart} ${fade}`, { extra: `${extra} uniform float uDye;`, ...single })
+  // Boards and planks, laid one by one: silver where the sun gets at them, black where the
+  // rain runs down, with cracks along the grain. flat_: they lie along the wall.
+  kit.timber = (flat_ = false, u = outside) => piece(u, /* glsl */ `bool inner_ = ${u === inside}; vec3 Rn = N; float id = vOwn.x, lv = vOwn.y, id2 = fract(id * 17.31); vec2 g_ = ${flat_ ? 'vUv.yx' : 'vUv.xy'}; vec3 A = ${flat_ ? 'normalize(cross(vec3(0., 1., 0.), Rn) + 1e-5)' : 'vec3(0., 1., 0.)'}; float fib = vnoise(vec3(g_.x * 52., g_.y * 2.1, id * 90.)), far_ = smoothstep(46., 7., dist * uMetre);
+    if (id > 1.5) { base = vec3(.012, .009, .007); rough = 1.; ao = .3; }
+    else { oak(vec3(${flat_ ? 'vUv.x, vUv.y' : 'vUv.x, vUv.y'}, id * 9.) * .82, ${flat_ ? 'vec3(1., 0., 0.)' : 'vec3(0., 1., 0.)'}, close, N, base, rough); base *= .50 + .82 * id2;
+      float sun = smoothstep(.40, .70, fbm3(vec3(vUv * .22, uWhich + 2.)) + .22 * (id - .5)); base = mix(base, vec3(.165, .158, .144) * (.42 + .85 * fib), sun * .62);
+      float crack = smoothstep(.030, .0, abs(vnoise(vec3(g_.x * 8., g_.y * .42, id * 40.)) - .5)); base *= 1. - .70 * crack; N = normalize(N + cross(A, Rn) * (fib - .5) * .50 * far_);
+      vec2 knot = vec2(g_.x * 1.9 + id * 7., g_.y * .52 + id2 * 5.), kc = fract(knot) - .5; float kr = length(kc * vec2(.9, 2.6)), has = step(.80, hash(vec3(floor(knot), id * 9.))); base *= 1. - has * smoothstep(.16, .05, kr) * .72; base *= 1. - has * .3 * smoothstep(.10, .0, abs(kr - .22));
+      ao = mix(.14, 1., smoothstep(.0, .70, lv)); base = mix(base, base * 1.5 + .006, smoothstep(.40, .60, lv) * smoothstep(1., .75, lv) * .5); }
+    float rain = fbm3(vec3(vUv.x * 1.7 + vP.z * .3, vUv.y * .13, 8.)); base *= mix(1., .42, smoothstep(.50, .72, rain)); rough = mix(rough, .92, .5);
+    float moss = smoothstep(.54, .74, fbm3(vP * .55 + 7.) + .22 * smoothstep(3.6, .0, vUv.y)) * (1. - .6 * float(${flat_})); base = mix(base, vec3(.044, .058, .018) * (.5 + .9 * fib), moss * .62); float snow = smoothstep(.45, .80, Rn.y + (fbm3(vP * 1.9) - .5) * .5); base = mix(base, vec3(.35, .38, .43), snow * .82); rough = mix(rough, .8, snow);
+    ${heart} ${fade}`, { extra, ...single })
+  kit.iron = () => piece(outside, `bool inner_ = false; iron(vO * 1.5, N, base, rough, metal); base *= 1.25; ${heart} ${fade}`, { extra })
   // Beams: [x, y, z, width, height, depth, way it runs, carved, bands, lean, tip, turn]
   kit.wood = (u, list) => {
     const open = u === outside
@@ -159,7 +201,7 @@ export function workshop(shared, carved, tint, index, low, own = null) {
   }
   // Windows of light in a bronze frame. list: [x, y, z, turn, half width, half height, how bright]
   kit.panes = (list) => {
-    const m = many(new PlaneGeometry(1, 1), piece(outside, `bool inner_ = false; if (dot(N, V) < 0.) discard; vec2 q = vO.xy * vS.xy; float d = slot(q, vT.x, vT.y); if (d > .12) discard; if (d < 0.) { float bar = min(abs(q.x), abs(mod(q.y + .3, .6) - .3)); glow = ${lit} * vT.w * (.75 + .6 * fbm3(vec3(q * 3. + vT.z * 9., uTime * .3))) * smoothstep(.0, -.06, d) * smoothstep(.012, .030, bar); base = vec3(.02); } else { bronze(vec3(q, vT.z) * 1.3, .5, N, base, rough, metal); } ${heart} ${fade}`, { extra }), list.length)
+    const m = many(new PlaneGeometry(1, 1), piece(outside, `bool inner_ = false; if (dot(N, V) < 0.) discard; vec2 q = vO.xy * vS.xy; float d = slot(q, vT.x, vT.y); if (d > .12) discard; if (d < 0.) { glow = ${lit} * vT.w * 1.5 * glass(q, vT.z * 31., smoothstep(46., 9., dist * uMetre)) * smoothstep(.0, -.06, d); base = vec3(.02); } else { bronze(vec3(q, vT.z) * 1.3, .5, N, base, rough, metal); } ${heart} ${fade}`, { extra }), list.length)
     list.forEach(([x, y, z, turn, w, h, light = 1], i) => { m.userData.size(i, 2 * w + 0.26, 2 * (w + h) + 0.26, 1); m.userData.tone(i, w, h, rnd(i, 3), light); m.userData.put(i, (o) => { o.position.set(x, y, z); o.rotation.y = turn; o.scale.set(2 * w + 0.26, 2 * (w + h) + 0.26, 1) }) })
     return m
   }

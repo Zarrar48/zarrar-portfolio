@@ -5,15 +5,48 @@ import { createFace } from './face'
 
 export const RUNE = '#8fd3ff'
 
+// How the raven is bent. uPart: -1 no bird at all, 0 body, 1 head, 2 a wing, 3 the tail.
+// root: where a feather grows, and how far it turns when the wing closes or the tail opens.
+export const flesh = /* glsl */ `attribute vec4 root; uniform mat4 uBody, uNeck, uLegs, uJoint[4]; uniform vec4 uLift; uniform vec3 uOpen; uniform vec2 uTwist, uTail; uniform float uPart, uPuff, uLoad, uSlot, uSide;
+  void pose(inout vec3 p, inout vec3 n, vec4 how) {
+    if (uPart < -.5) return;
+    float kind = floor(how.y * 255. + .5), t = how.w;
+    if (uPart > 2.5) { // round its own root, away from the middle
+      float a = root.w * uTail.x * .62, c = cos(a), s = sin(a); vec3 k = vec3(0., .886, -.463), q = p - root.xyz; p = root.xyz + q * c + cross(k, q) * s + k * dot(k, q) * (1. - c); n = n * c + cross(k, n) * s + k * dot(k, n) * (1. - c);
+    } else if (uPart > 1.5) {
+      float along = p.x * uSide; if (root.w > 5.) { along = root.x * uSide;
+      float bone = floor((root.w + 5.) * .1) - 1., a = (root.w - 10. * (bone + 1.)) * (1. - (bone < .5 ? uOpen.x : bone < 1.5 ? uOpen.y : uOpen.z)), c = cos(a), s = sin(a), soft = bone < .5 ? .35 : bone < 1.5 ? .55 : 1.;
+      vec3 q = p - root.xyz; q.x *= uSide; n.x *= uSide; q.xz = vec2(q.x * c - q.z * s, q.x * s + q.z * c); n.xz = vec2(n.x * c - n.z * s, n.x * s + n.z * c);
+      q.y += uLoad * soft * t * t + (how.z - .5) * uSlot * .030 * soft * smoothstep(0., .35, t); n.z += uLoad * soft * t * 5. * sign(n.y); n = normalize(n); q.x *= uSide; n.x *= uSide; p = root.xyz + q; }
+      // Body, upper arm, forearm and hand share the skin around every joint.
+      float w = mix(.008, .036, uOpen.x), e0 = smoothstep(-.034, .062, along), e1 = smoothstep(.088 - w, .088 + w, along), e2 = smoothstep(.196 - w, .196 + w, along); mat4 M = uJoint[0] * (1. - e0) + uJoint[1] * (e0 * (1. - e1)) + uJoint[2] * (e1 * (1. - e2)) + uJoint[3] * e2; p = (M * vec4(p, 1.)).xyz; n = normalize(mat3(M) * n); return;
+    }
+    if (kind < .5) p += n * t * (.4 + .6 * t) * uPuff * (.021 + .010 * sin(p.y * 83. + p.x * 97.));
+    if (uPart > .5 && uPart < 2.5) return;
+    if (uPart < .5) { // the shoulder lifts with the wing, and the folded feathers slide in under it
+      float right = step(0., p.x), s = right * 2. - 1.; vec2 up = mix(uLift.xz, uLift.yw, right); vec3 q = p - vec3(s * .046, .258, .026); float w = smoothstep(.105, .010, length(q * vec3(.9, 1., .72))), a = s * up.x * w * .62, c = cos(a), sn = sin(a);
+      q.xy = vec2(q.x * c - q.y * sn, q.x * sn + q.y * c); n.xy = vec2(n.x * c - n.y * sn, n.x * sn + n.y * c); q.x += s * .010 * w * up.y; q.y += .008 * w * up.x; p = q + vec3(s * .046, .258, .026); if (kind > 1.5) p.x -= s * .040 * smoothstep(.06, .34, up.y);
+    }
+    if (kind < 1.5) { float al = clamp((-.062 - p.z) / .22, 0., 1.3) * (uPart > 2.5 ? 1. : smoothstep(.235, .19, p.y)); float a = uTail.y * smoothstep(.0, .22, al), c = cos(a), s = sin(a); vec2 q = p.yz - vec2(.172, -.10); p.yz = vec2(q.x * c - q.y * s, q.x * s + q.y * c) + vec2(.172, -.10); n.yz = vec2(n.y * c - n.z * s, n.y * s + n.z * c); }
+    float legs = uPart > 2.5 ? 1. : smoothstep(.028, .118, p.y), neck = uPart > 2.5 ? 0. : smoothstep(.285, .392, p.y + (p.z - .05) * .30);
+    // A shake runs down the body as a wave.
+    if (abs(uTwist.x) > .0001) { float a = uTwist.x * sin(uTwist.y - p.y * 6.) * legs, c = cos(a), s = sin(a); vec3 k = vec3(0., .5, .866), q = p - vec3(0., .20, -.01); p = q * c + cross(k, q) * s + k * dot(k, q) * (1. - c) + vec3(0., .20, -.01); n = n * c + cross(k, n) * s + k * dot(k, n) * (1. - c); }
+    vec4 q = vec4(p, 1.); p = mix(mix((uLegs * q).xyz, (uBody * q).xyz, legs), (uNeck * q).xyz, neck);
+    n = normalize(mix(mix(mat3(uLegs) * n, mat3(uBody) * n, legs), mat3(uNeck) * n, neck));
+  }`
+
 // One material for everything that was sculpted. The paint number says what it is:
 // 1 steel, 2 gold, 3 wool, 4 leather, 5 dark, 6 runes, 7 rock, 8 woven band, 9 fleece,
 // 10 wood, 11 feathers, 12 beak, 13 skin, 14 mail, 15 nail. cloth: seen from both sides.
-export const sculpted = (uniforms, { low, rock = false, sway = 0, cloth = false, instanced = false, gone = false } = {}) => new ShaderMaterial({
+export const sculpted = (uniforms, { low, rock = false, sway = 0, cloth = false, instanced = false, gone = false, bird = false, burns = false } = {}) => new ShaderMaterial({
   // Numbers and not separate programs: every program costs a new visitor time.
-  uniforms: { ...uniforms, uSway: { value: sway }, ...(gone ? null : { uGone: { value: 0 } }) }, side: cloth ? DoubleSide : FrontSide, defines: { ROCK: rock ? 1 : 0, FINE: low ? 0 : 1, CLOTH: cloth ? 1 : 0, MANY: instanced ? 1 : 0 },
-  vertexShader: /* glsl */ `attribute vec4 extra; uniform float uTime, uSway; varying vec3 vP, vN, vO; varying float vA, vI; varying vec2 vE; flat varying float vM; ${turn}
+  uniforms: { ...uniforms, uSway: { value: sway }, ...(gone ? null : { uGone: { value: 0 } }) }, side: cloth ? DoubleSide : FrontSide, defines: { ROCK: rock ? 1 : 0, FINE: low ? 0 : 1, CLOTH: cloth ? 1 : 0, MANY: instanced ? 1 : 0, ...(bird ? { BIRD: 1 } : {}), ...(burns ? { BURNS: 1 } : {}) },
+  vertexShader: /* glsl */ `${bird ? flesh : ''} attribute vec4 extra; uniform float uTime, uSway; varying vec3 vP, vN, vO; varying float vA, vI; varying vec2 vE; flat varying float vM; ${turn}
     void main() {
       vec3 p = position, n = normal; vA = extra.x; vE = extra.zw; vI = extra.y * 255. / 16.; vM = floor(vI + .5); vO = position;
+      #ifdef BIRD
+        pose(p, n, extra);
+      #endif
       #ifdef USE_INSTANCING
         p = (instanceMatrix * vec4(p, 1.)).xyz; n = mat3(instanceMatrix) * n; vO += instanceMatrix[3].xyz * step(length(instanceMatrix[3].xyz), 1e4);
       #endif
@@ -28,7 +61,7 @@ export const sculpted = (uniforms, { low, rock = false, sway = 0, cloth = false,
       #endif
       vec4 w = modelMatrix * vec4(p, 1.); vP = w.xyz; vN = mat3(modelMatrix) * n; gl_Position = projectionMatrix * viewMatrix * w;
     }`,
-  fragmentShader: /* glsl */ `varying vec3 vP, vN, vO; varying float vA, vI; varying vec2 vE; flat varying float vM; uniform float uTime, uRunes, uPalm, uHeat; uniform vec4 uFireAt; uniform vec3 uPalmAt, uPalmCol, uRuneCol, uCloth; uniform float uGone; ${noise} ${light}
+  fragmentShader: /* glsl */ `varying vec3 vP, vN, vO; varying float vA, vI; varying vec2 vE; flat varying float vM; uniform float uTime, uRunes, uPalm, uHeat; uniform vec4 uFireAt; uniform vec3 uPalmAt, uPalmCol, uRuneCol, uCloth; uniform float uGone; ${burns ? 'uniform vec4 uWave;' : ''} ${noise} ${light}
     // Three cords that run over and under each other, between two edges of cord.
     float weave(vec2 p) {
       float h = .10 + .10 * sin(p.x * 50.3) * sin(p.y * 18.), a = abs(p.y); h = max(h, sqrt(max(0., 1. - pow((a - .86) / .13, 2.))) * (.62 + .10 * sin(p.x * 75.4 + p.y * 20.)));
@@ -42,7 +75,12 @@ export const sculpted = (uniforms, { low, rock = false, sway = 0, cloth = false,
         if (!gl_FrontFacing) { N = -N; if (m != 8.) ao = vE.y; } { float nv = dot(N, V); if (nv < .04) N = normalize(N + V * (.04 - nv)); }
       #endif
       #if ROCK == 0
+        #ifdef BURNS
+          // Glowing metal: a ragged edge of embers that runs over the piece
+          float part = clamp((dot(vP, uWave.xyz) - uWave.w) * .72 + fbm3(vO * 16.) * .52 - .12, 0., 1.), gone = part - uGone * 1.12 + .06; if (gone < 0.) discard; float hot = step(.001, uGone); glow += (vec3(3.2, 1.05, .22) * smoothstep(.055, .0, gone) + vec3(1.1, .22, .03) * smoothstep(.22, .0, gone) * (.5 + .5 * vnoise(vO * 60. + uTime))) * hot;
+        #else
         float gone = fbm3(vP * 9.) - uGone * 1.02 + .02; if (gone < 0.) discard; glow += uRuneCol * smoothstep(.06, .0, gone) * step(.001, uGone) * 2.;
+        #endif
       #endif
       #if ROCK == 1
         float a = fbm3(vO * 2.3), b = vnoise(vO * 13.), c = vnoise(vO * vec3(3., 16., 3.));
@@ -84,8 +122,11 @@ export const sculpted = (uniforms, { low, rock = false, sway = 0, cloth = false,
         else if (m == 0.) { // a feather: barbs that run out from the quill, and a cold shine at the edge
           float u = vE.x * 2. - 1., t = vE.y, s = t * 30. + abs(u) * 9., barb = abs(fract(s) - .5) * 2.; vec3 side = normalize(cross(N, vec3(.31, .9, .3)));
           N = normalize(N + side * (barb - .5) * .30 * close + (vec3(vnoise(vO * 420.), vnoise(vO * 380. + 3.), vnoise(vO * 400. + 7.)) - .5) * .22 * close);
-          float nv = max(dot(N, V), 0.), edge = pow(1. - nv, 1.7), quill = smoothstep(.11, .02, abs(u)) * step(.02, t);
+          float nv = max(dot(N, V), 0.), edge = pow(1. - nv, 1.7), big = step(.5, vI * 16.), quill = smoothstep(.11, .02, abs(u)) * step(.02, t);
           base = mix(vec3(.0050, .0056, .0080), mix(vec3(.016, .036, .085), vec3(.050, .018, .075), vnoise(vO * 22.)), clamp(edge + .10, 0., 1.)) * (.65 + .55 * barb); base = mix(base, vec3(.030, .028, .026), quill * .55); rough = .30 + .20 * (1. - barb); ao *= .34 + .66 * smoothstep(.0, .55, t);
+          // Wing and tail: a horn shaft that stands out, and shade where one feather goes under the next
+          float rib = smoothstep(.13, .05, abs(u)) * smoothstep(1., .55, t) * big; base = mix(base * (1. - .28 * big), vec3(.052, .044, .038), rib * .75); rough = mix(rough + .14 + .06 * big, .40, rib); metal = .58 + .16 * big; // black swallows the lamplight
+           ao *= 1. - big * .62 * smoothstep(.50, 1., abs(u)) * (.6 + .4 * vnoise(vec3(t * 9., u * 3., vO.x * 40.)));
         }
         else if (m == 12.) { base = vec3(.010, .010, .012) * (.7 + .6 * wear); rough = .30 + .2 * grain; if (abs(vO.x) > .028) { float s = fract(vO.y * 210. + vO.z * 170.) - .5; N = normalize(N + vec3(0., s * .5, s * .4) * close); base *= .7 + .9 * smoothstep(.5, .1, abs(s)); rough = .42; } }
         else { base = vec3(.008); rough = 1.; }
@@ -94,6 +135,7 @@ export const sculpted = (uniforms, { low, rock = false, sway = 0, cloth = false,
       vec3 c0 = shade(N, V, base, rough, metal, ao * ao);
       if (uFireAt.w > .001) { vec3 L = uFireAt.xyz - vP; float d2 = dot(L, L); vec3 l = L / sqrt(d2); c0 += lamp(N, V, l, vec3(9., 3.9, 1.25) * uFireAt.w / (d2 + .35), base * (1. - metal), mix(vec3(.04), base, metal), max(rough * rough, .06)) * mix(.25, 1., ao); }
       #if ROCK == 0
+        if (m == 0. || m == 11.) { float lit = dot(c0, vec3(.3, .5, .2)); c0 = mix(c0, lit * vec3(.74, .80, 1.10), .82 * smoothstep(.004, .08, lit)) / (1. + 13. * lit); } // a raven stays black, and shines blue
         if (m == 13.) { float kd = dot(N, uKeyDir), rd = dot(N, uRimDir); c0 += base * ao * (uKeyCol * vec3(.115, .030, .014) * smoothstep(-.42, .20, kd) * smoothstep(.75, .0, kd) + uRimCol * vec3(.060, .016, .008) * smoothstep(-.42, .25, rd) * smoothstep(.75, .0, rd)); }
         if (m == 3.) c0 += uRimCol * pow(1. - max(dot(N, V), 0.), 3.) * max(dot(N, uRimDir) + .35, 0.) * vec3(.022, .034, .042) * ao * ao;
         // light from the open hand
@@ -161,13 +203,15 @@ export function createCitadel(models, shared, low) {
   group.add(king, ledge, hammer)
 
   // His outline in light, while the armour is off.
-  const outline = new ShaderMaterial({
-    uniforms: { ...uniforms, uGhost: { value: 0 } }, transparent: true, blending: AdditiveBlending, premultipliedAlpha: true,
-    vertexShader: 'varying vec3 vP, vN; void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `varying vec3 vP, vN; uniform vec3 uRuneCol; uniform float uGhost, uTime; ${noise} void main() { float f = 1. - max(dot(normalize(vN), normalize(cameraPosition - vP)), 0.); float n = fbm3(vP * 7. - vec3(0., uTime * .5, 0.)), run = smoothstep(.06, .0, abs(fract(vP.y * .5 - uTime * .16) - .5)); gl_FragColor = vec4(uRuneCol * (pow(f, 3.) * (.35 + .9 * n) + .010 + run * f * .35) * uGhost, 0.); }`,
+  const ghost_ = { ...uniforms, uGhost: { value: 0 } }, outlined = (stone_) => new ShaderMaterial({
+    uniforms: { ...ghost_, uStone: { value: stone_ } }, transparent: true, blending: AdditiveBlending, premultipliedAlpha: true,
+    vertexShader: 'varying vec3 vP, vN, vO; void main() { vO = position; vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `varying vec3 vP, vN, vO; uniform vec3 uRuneCol; uniform float uGhost, uTime, uStone; ${noise} void main() { float f = 1. - max(dot(normalize(vN), normalize(cameraPosition - vP)), 0.); float n = fbm3(vP * 7. - vec3(0., uTime * .5, 0.)), run = smoothstep(.06, .0, abs(fract(vP.y * .5 - uTime * .16) - .5)); gl_FragColor = vec4(uRuneCol * (pow(f, 3.) * (.35 + .9 * n) + .010 + run * f * .35) * uGhost, 0.); if (uStone > .5 && vO.y > 1.95 && vO.y < 2.142 && length(vO.xz) < .039) { vec3 n_ = normalize(cross(dFdx(vP), dFdy(vP))); float facet = abs(dot(n_, normalize(cameraPosition - vP))); gl_FragColor.rgb += uRuneCol * (.10 + .34 * facet * facet + .22 * n * n) * (.88 + .12 * sin(uTime * 1.5)) * uGhost; } }`,
   })
+  // The crystal in his staff goes on shining.
+  const outline = outlined(0), shining = outlined(1)
   const solid = [...parts, staff, ...left.meshes, ...right.meshes]
-  const ghosts = [...solid.filter((m) => m.material !== cloth), face.wear[0]].map((m) => { const g = new Mesh(m.geometry, outline); g.position.copy(m.position); g.scale.copy(m.scale); g.frustumCulled = false; g.visible = false; g.userData.bare = true; m.parent.add(g); return g })
+  const ghosts = [...solid.filter((m) => m.material !== cloth), face.wear[0]].map((m) => { const g = new Mesh(m.geometry, m === staff ? shining : outline); g.position.copy(m.position); g.scale.copy(m.scale); g.frustumCulled = false; g.visible = false; g.userData.bare = true; m.parent.add(g); return g })
 
   const caster = new Raycaster()
   const p = new Vector3()
@@ -176,6 +220,8 @@ export function createCitadel(models, shared, low) {
     group, king, uniforms, face, hammer, steel, stone, left, right,
     // How high the rock is at a place on the ledge.
     ground(x, z) { ledge.updateMatrixWorld(); caster.set(p.set(x, 6, z), s.set(0, -1, 0)); return caster.intersectObject(ledge)[0]?.point.y ?? 0 },
+    // The same, or null where the ledge has already ended.
+    solid(x, z) { ledge.updateMatrixWorld(); caster.set(p.set(x, 6, z), s.set(0, -1, 0)); return caster.intersectObject(ledge)[0]?.point.y ?? null },
     // 0 is the man, 1 is only his outline in light.
     fade(k) {
       uniforms.uGone.value = k

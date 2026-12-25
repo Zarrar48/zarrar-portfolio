@@ -6,7 +6,7 @@ import { place, places } from '../data/route'
 import { sound, useQuiet } from '../sound'
 import { flyTo, setBack, stopY, travel, useBack } from '../hooks'
 
-export default function Nav({ stop, seen, world, onEnter, onScroll }) {
+export default function Nav({ stop, seen, world, onEnter, onScroll, onFly }) {
   const [map, setMap] = useState(false)
   const back = useBack()
   const quiet = useQuiet()
@@ -16,20 +16,23 @@ export default function Nav({ stop, seen, world, onEnter, onScroll }) {
   return (
     <>
       <header className="nav">
-        <a className="me" href="#top" onClick={(e) => go(e, 'top')}><img src="/logo.webp" width="96" height="96" alt="" />Zarrar</a>
+        <a className="me" href="#top" onClick={(e) => go(e, 'top')}><img src="/logo.webp" width="96" height="96" alt="" /><span className="named">Zarrar</span></a>
         <button type="button" className="link scroll" onClick={onScroll} aria-haspopup="dialog" aria-label="Resume"><Mark of="scroll" size={22} /><span className="called">Resume</span></button>
         <a className="link" href="#guide" onClick={(e) => go(e, 'guide')} aria-label="Ask the raven"><Mark of="guide" size={22} /><span className="called">Ask<span className="long"> the raven</span></span></a>
         <button type="button" className={`link sound${quiet ? ' off' : ''}`} aria-pressed={!quiet} aria-label="Sound" title={quiet ? 'Turn the sound on' : 'Turn the sound off'} onClick={() => sound.toggle()}><Mark of="horn" size={24} /><svg className="waves" viewBox="0 0 12 24" aria-hidden="true">{quiet ? <path d="M2 8l8 8M10 8l-8 8" /> : <path d="M2 9c1.500 2 1.500 4 0 6M6 6c3 4 3 8 0 12" />}</svg></button>
+        {onFly && <button type="button" className="link fly" onClick={onFly} aria-label="Fly over everything" title="Fly over everything"><Mark of="wing" size={24} /><span className="called">Fly</span></button>}
         <button type="button" className="btn small" onClick={() => setMap(true)} aria-haspopup="dialog" aria-label="Map"><Mark of="tree" size={22} /><span className="chart">Map</span></button>
       </header>
       <Rail stop={stop} />
       {back && (
-        <div className="back" style={{ '--tint': place[back.from].tint }}>
-          <button type="button" onClick={() => { const { y } = back; setBack(null); travel(y) }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8" /></svg><Mark of={back.from} size={22} />Back to {place[back.from].myth}</button>
+        <div className="back" style={{ '--tint': place[back.from]?.tint ?? '#9fd8c4' }}>
+          {back.from === 'sky'
+            ? <button type="button" onClick={onFly}><Mark of="wing" size={24} />Fly on</button>
+            : <button type="button" onClick={() => { const { y } = back; setBack(null); travel(y) }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8" /></svg><Mark of={back.from} size={22} />Back to {place[back.from].myth}</button>}
           <button type="button" aria-label="Stay here" onClick={() => setBack(null)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
         </div>
       )}
-      <Atlas open={map} stop={stop} seen={seen} world={world} onClose={close} onEnter={onEnter} />
+      <Atlas open={map} stop={stop} seen={seen} world={world} onClose={close} onEnter={onEnter} onFly={onFly} />
     </>
   )
 }

@@ -80,6 +80,8 @@ void oak(vec3 p, vec3 along, float close, inout vec3 N, out vec3 base, out float
   vec3 g = vec3(vnoise(q * 58. + vec3(.45, 0., 0.)), vnoise(q * 58. + vec3(0., .45, 0.)), vnoise(q * 58. + vec3(0., 0., .45))) - fibre; N = bend(N, g * close + slope(q * 9., .3) * .8, .95);
   base = mix(vec3(.050, .032, .021), vec3(.205, .137, .088), ring * .7 + fibre * .3); base = mix(base, vec3(dot(base, vec3(.33))) * vec3(1.25, 1.2, 1.12), .42); base *= 1. - .75 * split; rough = .80 - .10 * fibre;
 }
+// Stone from a chisel: grain, small pits, and the marks of the tool.
+void hewn(vec3 p, float near_, inout vec3 N, out vec3 base, out float rough) { float a = fbm3(p * 1.1), b = fbm3(p * 6.5 + 3.), c = vnoise(p * 38.), m = vnoise(vec3((p.x + p.y * .6) * 13., (p.y - p.x * .6) * 2.2, p.z)); N = bend(N, slope(p * 2.2, .24) * 1.0 + slope(p * 9.5, .24) * .95 * near_, 1.5); N = normalize(N + (vec3(c, vnoise(p * 38. + 9.), m) - .5) * vec3(.34, .34, .22) * near_); base = mix(vec3(.052, .051, .050), vec3(.172, .164, .152), a * .45 + b * .55) * (.74 + .34 * c + .16 * m); rough = .84 + .12 * b; }
 // Hammered iron, brown where it rusts.
 void iron(vec3 p, inout vec3 N, out vec3 base, out float rough, out float metal) {
   float a = fbm3(p * 6.), b = vnoise(p * 60.); N = bend(N, slope(p * 9., .28), .55); float rust = smoothstep(.50, .72, a); base = mix(vec3(.16, .16, .165), vec3(.105, .052, .028), rust); rough = mix(.42, .85, rust) + .1 * b; metal = 1. - rust * .85;

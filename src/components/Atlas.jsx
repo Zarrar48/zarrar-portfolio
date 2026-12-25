@@ -17,9 +17,9 @@ const about = {
   ...Object.fromEntries(projects.map((p) => [p.id, { text: p.summary, project: true }])),
 }
 
-// The map: the World Tree in 3D. Its names are ordinary buttons that the running
-// world moves along with the tree.
-export default function Atlas({ open, stop, seen, world, onClose, onEnter }) {
+// The map: the World Tree in 3D. Every place has a small sign, an ordinary button that
+// the running world moves along with the tree. Its name shows when the pointer is on it.
+export default function Atlas({ open, stop, seen, world, onClose, onEnter, onFly }) {
   const dialog = useRef(null)
   const field = useRef(null)
   const pins = useRef({})
@@ -28,6 +28,8 @@ export default function Atlas({ open, stop, seen, world, onClose, onEnter }) {
   const go = useRef(null)
   const [tour, setTour] = useState(-1) // the raven shows the way: which place it is at
   const [pick, setPick] = useState(null)
+  const [over, setOver] = useState(null) // the place under the pointer, sign or building
+  const hover = (id) => { if (id === over) return; setOver(id); world.current?.overMap(id) }
   const [leaving, setLeaving] = useState(false)
   const here = places.find((p) => stop >= p.from && stop <= p.to) ?? places[0]
   const flat = open && !world.current
@@ -63,6 +65,10 @@ export default function Atlas({ open, stop, seen, world, onClose, onEnter }) {
         p.el.style.transform = `translate(${(p.x + p.dx - p.w / 2).toFixed(1)}px, ${(p.y + p.dy).toFixed(1)}px)`
         p.el.style.opacity = p.near < -4.5 ? 0.8 : 1
         p.el.style.zIndex = Math.round(p.near * 10) + 200
+        // The name stays on the screen.
+        const c = p.x + p.dx, shift = Math.round(Math.max(0, 128 - c) - Math.max(0, c + 128 - W)), low = p.y + p.dy < top + 58
+        if (shift !== p.shift) { p.shift = shift; p.el.style.setProperty('--shift', `${shift}px`) }
+        if (low !== p.low) { p.low = low; p.el.classList.toggle('low', low) }
       }
     })
   }, [open, world])
@@ -123,7 +129,7 @@ export default function Atlas({ open, stop, seen, world, onClose, onEnter }) {
   const down = (e) => { if (!fingers.current.size) Object.assign(spin.current, { far: 0, speed: 0, t: e.timeStamp }); fingers.current.set(e.pointerId, [e.clientX, e.clientY]) }
   const move = (e) => {
     const all = fingers.current, was = all.get(e.pointerId)
-    if (!was) return
+    if (!was) { if (e.pointerType !== 'touch' && e.target === field.current && !pick) hover(world.current?.underMap(e.clientX, e.clientY) ?? null); return }
     const dx = e.clientX - was[0], dy = e.clientY - was[1], s = spin.current
     s.far += Math.hypot(dx, dy)
     if (s.far > 6 && !field.current.hasPointerCapture(e.pointerId)) field.current.setPointerCapture(e.pointerId)
@@ -141,7 +147,7 @@ export default function Atlas({ open, stop, seen, world, onClose, onEnter }) {
   const up = (e) => {
     if (!fingers.current.delete(e.pointerId) || fingers.current.size) return
     const s = spin.current
-    if (s.far <= 6) { if (e.target !== field.current) return; if (pick) free(); else world.current?.shakeMap() } else world.current?.turnMap(e.timeStamp - s.t < 80 ? s.speed : 0, 0, true)
+    if (s.far <= 6) { if (e.target !== field.current) return; if (pick) { free(); return } const id = world.current?.underMap(e.clientX, e.clientY); if (id) choose(id); else world.current?.shakeMap() } else world.current?.turnMap(e.timeStamp - s.t < 80 ? s.speed : 0, 0, true)
   }
   const keys = (e) => {
     if (e.key === 'Enter' || e.key === ' ') spin.current.far = 0
@@ -156,16 +162,16 @@ export default function Atlas({ open, stop, seen, world, onClose, onEnter }) {
     <dialog ref={dialog} className={`atlas${flat ? ' flat' : ''}${leaving ? ' leaving' : ''}${pick ? ' picked' : ''}`} aria-label="Map of the portfolio" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={keys} onCancel={(e) => { e.preventDefault(); if (pick) free(); else leave() }}>
       {open && (
         <>
-          <div ref={field} className="atlas-field" />
+          <div ref={field} className={`atlas-field${over && !pick ? ' found' : ''}`} />
           <div className="atlas-bar">
-            <p><Mark of="tree" size={34} /><b>The World Tree</b><span>{flat ? 'Pick a place to go there.' : 'Turn the tree, come closer, pick a place. A tap shakes the leaves.'}</span></p>
+            <p><Mark of="tree" size={34} /><b>The World Tree</b><span>{flat ? 'Pick a place to go there.' : 'Turn the tree, come closer, pick a place.'}</span></p>
             <button type="button" className="round" onClick={() => leave()} aria-label="Close the map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg></button>
           </div>
           <ul className="pins">
             {places.map((p) => (
               <li key={p.id} ref={(el) => { pins.current[p.id] = el }} style={{ '--tint': p.tint }}>
-                <button type="button" className={`pin${p.id === here.id ? ' here' : ''}${seen.includes(p.id) ? ' been' : ''}${p.id === pick ? ' on' : ''}`} aria-current={p.id === here.id ? 'location' : undefined} aria-description={seen.includes(p.id) ? 'visited' : undefined} onClick={() => choose(p.id)} onPointerEnter={() => world.current?.overMap(p.id)} onPointerLeave={() => world.current?.overMap(null)}>
-                  <Mark of={p.id} size={24} /><b>{p.myth}</b><span>{p.name}</span>
+                <button type="button" className={`pin${p.id === here.id ? ' here' : ''}${seen.includes(p.id) ? ' been' : ''}${p.id === pick ? ' on' : ''}${p.id === over && !pick ? ' over' : ''}`} aria-current={p.id === here.id ? 'location' : undefined} aria-description={seen.includes(p.id) ? 'visited' : undefined} onClick={() => choose(p.id)} onPointerEnter={(e) => e.pointerType !== 'touch' && hover(p.id)} onPointerLeave={() => hover(null)}>
+                  <Mark of={p.id} size={24} /><span className="tag"><b>{p.myth}</b><span>{p.name}</span></span>
                 </button>
               </li>
             ))}
@@ -188,6 +194,7 @@ export default function Atlas({ open, stop, seen, world, onClose, onEnter }) {
               <button type="button" className="round" aria-label="Closer" onClick={() => zoom(0.75)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" /></svg></button>
               <button type="button" className="round" aria-label="Further away" onClick={() => zoom(1.33)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16" /></svg></button>
               <button type="button" className="btn small" aria-pressed={tour >= 0} onClick={() => (tour >= 0 ? free() : setTour(0))}><Mark of="guide" size={22} />{tour >= 0 ? 'Stop here' : 'Follow the raven'}</button>
+              {onFly && !pick && <button type="button" className="btn small fly" onClick={() => leave(null, () => setTimeout(onFly, 1700))}><Mark of="wing" size={22} />Fly yourself</button>}
             </div>
           )}
           {!pick && (

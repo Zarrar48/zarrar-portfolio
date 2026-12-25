@@ -31,7 +31,7 @@ export function createVoices(ctx, dry, wet, shared = null) {
 
   return {
     noise, gain, filter, osc, hiss,
-    wings(t, beats = 6, level = 0.5) { for (let i = 0; i < beats; i++) { const at = t + i * 0.155; puff(at, level * (1 - i / beats * 0.6), 0.13, 'lowpass', rnd(620, 900), 0.8, 0.2, 0.045) } },
+    wings(t, beats = 6, level = 0.5, every = 0.217) { for (let i = 0; i < beats; i++) { const at = t + i * every * rnd(0.97, 1.03); puff(at, level * (1 - i / beats * 0.6), 0.13, 'lowpass', rnd(620, 900), 0.8, 0.2, 0.045) } },
     anvil(t) {
       bell(t, 612, 0.13, 1.5, [[1, 1], [1.51, 0.5], [2.76, 0.75], [4.07, 0.45], [5.40, 0.4], [8.93, 0.2]])
       puff(t, 0.35, 0.05, 'highpass', 2600, 0.7, 0.5, 0.002)
@@ -116,6 +116,9 @@ const watchers = new Set()
 const t0 = () => performance.now() / 1000
 const grab = (url) => { if (!files.has(url)) files.set(url, fetch(url).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)); return files.get(url) }
 const load = async (url) => { const bytes = await grab(url); files.delete(url); try { return bytes && await ctx.decodeAudioData(bytes) } catch { return null } }
+// The voice that is heard right now, so that a beak can follow it.
+let heard = null
+const hear = (b, at = 0) => { const d = b.getChannelData(0); let top = 0.01; for (let i = 0; i < d.length; i += 97) top = Math.max(top, Math.abs(d[i])); heard = { d, top, rate: b.sampleRate, from: ctx.currentTime + at } }
 // Plays a recording: how loud, how much of the hall, and through what.
 const roll = (buffer, level, send, at = 0, low = 0) => {
   const s = ctx.createBufferSource(), g = voices.gain(level, master)
@@ -225,7 +228,7 @@ export const sound = {
   // The raven calls: close by, or with the mountains answering.
   caw(times = 1, far = false) {
     if (!ctx || quiet || ctx.state !== 'running') return
-    for (let i = 0, at = 0.01; i < times; i++, at += far ? rnd(0.75, 1.05) : rnd(0.42, 0.60)) { const b = calls[`${far ? 'far' : 'near'}-${1 + Math.floor(rnd(4))}`]; if (b) roll(b, far ? 0.30 : 0.34, far ? 0.12 : 0.08, at).s.playbackRate.value = rnd(0.94, 1.04) }
+    for (let i = 0, at = 0.01; i < times; i++, at += far ? rnd(0.75, 1.05) : rnd(0.42, 0.60)) { const b = calls[`${far ? 'far' : 'near'}-${1 + Math.floor(rnd(4))}`]; if (b) { roll(b, far ? 0.30 : 0.34, far ? 0.12 : 0.08, at).s.playbackRate.value = rnd(0.94, 1.04); if (!far && !i) hear(b, at) } }
   },
   fetch(url) { if (!quiet) grab(url) },
   // A spoken line. Gives back its length, how far it is, and a way to stop it.
@@ -233,8 +236,19 @@ export const sound = {
     const b = ctx && !quiet ? await load(url) : null
     if (!b || quiet || ctx.state !== 'running') return null
     const { s, g } = roll(b, level, send), began = ctx.currentTime
+    hear(b)
     s.onended = over
     return { long: b.duration, time: () => ctx.currentTime - began, stop() { s.onended = null; g.gain.setTargetAtTime(0, ctx.currentTime, 0.05); s.stop(ctx.currentTime + 0.3) } }
+  },
+  // How loud the last voice is at this moment, 0 to 1. null: nothing can be heard.
+  loud() {
+    if (!ctx || quiet || ctx.state !== 'running') return null
+    if (!heard) return 0
+    const from = Math.floor((ctx.currentTime - (ctx.outputLatency || 0) - heard.from) * heard.rate)
+    if (from < 0 || from + 900 > heard.d.length) return 0
+    let sum = 0
+    for (let i = 0; i < 900; i += 6) sum += heard.d[from + i] ** 2
+    return Math.min(1, Math.sqrt(sum / 150) / (heard.top * 0.42))
   },
   place(id) { mood = moods[id] ? id : 'project'; tune() },
   inside(on) { inside = on; tune() },

@@ -3,8 +3,8 @@ import { answer, starters } from '../guide/brain'
 import { flyTo, isStill } from '../hooks'
 import Mark, { Sign } from './Mark'
 
-const tricks = [['Spread your wings', 'flap'], ['Ruffle', 'ruffle'], ['Hop', 'hop'], ['Bow', 'bow'], ['Wink', 'wink']]
-const asked = [[/\b(wings?|flap|fly)\b/i, 'flap'], [/\b(hop|jump|dance)\b/i, 'hop'], [/\bbow\b/i, 'bow'], [/\bwink\b/i, 'wink'], [/\b(ruffle|shake|stroke|pet|trick)\b/i, 'ruffle']]
+const tricks = [['Spread your wings', 'flap'], ['Ruffle', 'ruffle'], ['Hop', 'hop'], ['Bow', 'bow']]
+const asked = [[/\b(wings?|flap|fly)\b/i, 'flap'], [/\b(hop|jump|dance)\b/i, 'hop'], [/\bbow\b/i, 'bow'], [/\b(ruffle|shake|stroke|pet|trick)\b/i, 'ruffle']]
 // As much as a raven says out loud: the first sentence or two.
 const aloud = (text) => { const parts = text.match(/[^.!?]+[.!?]+(?=\s|$)/g) ?? [text]; return parts[0].length < 70 && parts[1] ? parts[0] + parts[1] : parts[0] }
 

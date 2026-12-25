@@ -6,6 +6,7 @@ import Nav from './components/Nav'
 import Journey from './components/Journey'
 import Stage from './components/Stage'
 import Crossing from './components/Crossing'
+import Flight from './components/Flight'
 import Herald from './components/Herald'
 import Viewer from './components/Viewer'
 import Scroll, { Landed } from './components/Scroll'
@@ -13,7 +14,7 @@ import { links } from './data/profile'
 import { projects } from './data/projects'
 import { getItems } from './data/shots'
 import { placeAt } from './data/route'
-import { flyTo, useGlide, useHeader } from './hooks'
+import { flyTo, isStill, setBack, useGlide, useHeader } from './hooks'
 import { sound } from './sound'
 import { expect, lasts, speak } from './voice'
 
@@ -27,22 +28,23 @@ export default function App() {
   const hot = useRef(null)
   const [progress, setProgress] = useState({ part: 0, name: '' })
   const [lit, setLit] = useState(false) // the king is on screen
+  const [crowned, setCrowned] = useState(0) // how many points of the crown are home
   const [stage, setStage] = useState('loading') // loading, ready, inside
   const [stop, setStop] = useState(0)
   const [viewer, setViewer] = useState(null)
   const [visit, setVisit] = useState(null)
   const [scroll, setScroll] = useState(false) // the resume is open
+  const [flight, setFlight] = useState(false) // up in the air, over everything
+  const [near, setNear] = useState(null) // the place under the raven
   const [landed, setLanded] = useState(false) // the raven has brought it
   const [layers, setLayers] = useState({})
   const [tools, setTools] = useState({})
   const inside = stage === 'inside'
-  useGlide(inside && !visit && !viewer && !scroll)
+  useGlide(inside && !visit && !viewer && !scroll && !flight)
   useHeader()
 
-  useEffect(() => {
-    if (!location.hash) scrollTo(0, 0)
-    document.documentElement.classList.toggle('locked', !inside)
-  }, [inside])
+  useEffect(() => { if (!location.hash) scrollTo(0, 0) }, [inside])
+  useEffect(() => { document.documentElement.classList.toggle('locked', !inside || flight) }, [inside, flight])
 
   const enter = useCallback(() => {
     setStage('inside')
@@ -58,7 +60,7 @@ export default function App() {
   const here = placeAt(stop).id
   if (stage === 'inside' && !seen.includes(here)) setSeen([...seen, here])
   useEffect(() => { try { sessionStorage.setItem('seen', JSON.stringify(seen)) } catch { /* private window */ } }, [seen])
-  useEffect(() => { sound.place(here) }, [here])
+  useEffect(() => { if (!flight) sound.place(here) }, [here, flight])
   useEffect(() => { sound.inside(Boolean(visit)) }, [visit])
 
   const unroll = useCallback(() => { setLanded(false); setScroll(true) }, [])
@@ -79,6 +81,8 @@ export default function App() {
     world.current.deliver(land)
   }, [])
   const quietly = useCallback(() => setLanded(false), [])
+  const takeOff = useCallback(() => { setBack(null); setNear(null); setFlight(true) }, [])
+  const touchDown = useCallback((id) => { setFlight(false); if (id) { setBack({ from: 'sky' }); const el = document.getElementById(id); el.tabIndex = -1; el.focus({ preventScroll: true }) } }, [])
 
   const openItems = useCallback((id, name) => {
     const project = find(id)
@@ -104,6 +108,7 @@ export default function App() {
         api={world}
         onProgress={setProgress}
         onLit={() => setLit(true)}
+        onLand={setCrowned}
         onReady={() => setStage((s) => (s === 'loading' ? 'ready' : s))}
         onStop={setStop}
         onLayer={chooseLayer}
@@ -111,12 +116,13 @@ export default function App() {
         onSkill={chooseTool}
         onHot={(x, y) => hot.current?.(x, y)}
         onStep={enterProject}
+        onAir={setNear}
       />
       <Crossing />
-      <Herald here={here} active={inside && !visit && !viewer && !scroll} />
-      <Welcome stage={stage} lit={lit} progress={progress} onEnter={enter} onScroll={unroll} />
-      <div className={`page${visit ? ' away' : ''}`} inert={!inside}>
-        <Nav stop={stop} seen={seen} world={world} onEnter={enterProject} onScroll={unroll} />
+      <Herald here={here} active={inside && !visit && !viewer && !scroll && !flight} />
+      <Welcome stage={stage} lit={lit} progress={progress} crowned={crowned} onEnter={enter} onScroll={unroll} />
+      <div className={`page${visit ? ' away' : ''}`} inert={!inside || flight}>
+        <Nav stop={stop} seen={seen} world={world} onEnter={enterProject} onScroll={unroll} onFly={lit && !isStill() ? takeOff : null} />
         <Journey
           stop={stop}
           layers={layers} onLayer={chooseLayer}
@@ -128,6 +134,7 @@ export default function App() {
           onScroll={unroll}
         />
       </div>
+      {flight && <Flight world={world} near={near} onClose={touchDown} onEnter={enterProject} />}
       {visit && <Stage key={visit.id} project={visit} world={world} hot={hot} covered={Boolean(viewer)} onOpen={openItems} onClose={() => setVisit(null)} />}
       <Viewer viewer={viewer} onMove={(index) => setViewer((v) => ({ ...v, index }))} onClose={() => setViewer(null)} />
       {scroll && <Scroll onClose={() => setScroll(false)} onSend={send} onReady={() => world.current?.readyCourier()} />}

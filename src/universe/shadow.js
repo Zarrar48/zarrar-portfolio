@@ -1,4 +1,6 @@
-import { DepthTexture, DoubleSide, LessEqualCompare, LinearFilter, Matrix4, Object3D, OrthographicCamera, RedFormat, ShaderMaterial, UnsignedShortType, Vector3, Vector4, WebGLRenderTarget } from 'three'
+import { DepthTexture, DoubleSide, LessEqualCompare, LinearFilter, Matrix4, Object3D, OrthographicCamera, RedFormat, ShaderMaterial, UnsignedShortType, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three'
+
+import { flesh } from './citadel'
 
 export const CASTS = 1 // the layer of everything that throws a shadow
 
@@ -15,7 +17,9 @@ export class Shadow {
     this.camera.layers.set(CASTS)
     this.material = new ShaderMaterial({
       side: DoubleSide, colorWrite: false,
-      vertexShader: 'void main() { vec4 p = vec4(position, 1.);\n#ifdef USE_INSTANCING\n p = instanceMatrix * p;\n#endif\n gl_Position = projectionMatrix * modelViewMatrix * p; }',
+      // The raven tells how it is bent just before its own shadow is drawn.
+      uniforms: { uPart: { value: -1 }, uBody: { value: new Matrix4() }, uNeck: { value: new Matrix4() }, uLegs: { value: new Matrix4() }, uOpen: { value: new Vector3() }, uJoint: { value: Array.from({ length: 4 }, () => new Matrix4()) }, uLift: { value: new Vector4() }, uTwist: { value: new Vector2() }, uTail: { value: new Vector2() }, uPuff: { value: 0 }, uLoad: { value: 0 }, uSlot: { value: 0 }, uSide: { value: 1 } },
+      vertexShader: flesh + ' attribute vec4 extra; void main() { vec3 at = position, n = normal; pose(at, n, extra); vec4 p = vec4(at, 1.);\n#ifdef USE_INSTANCING\n p = instanceMatrix * p;\n#endif\n gl_Position = projectionMatrix * modelViewMatrix * p; }',
       fragmentShader: 'void main() { gl_FragColor = vec4(1.); }',
     })
     // Touched once, so it is a depth map before anything reads it.

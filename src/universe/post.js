@@ -51,8 +51,8 @@ export class Post {
         c += 2. * (texture2D(map, vUv + px * vec2(-.5, .5)).rgb + texture2D(map, vUv + px * vec2(.5)).rgb + texture2D(map, vUv + px * vec2(.5, -.5)).rgb + texture2D(map, vUv + px * vec2(-.5)).rgb);
         gl_FragColor = vec4(texture2D(base, vUv).rgb + c / 12. * .92, 1.);
       }`)
-    this.last = pass({ map: { value: null }, bloom: { value: null }, time: { value: 0 }, rush: { value: 0 }, dark: { value: 0 }, ride: { value: 0 }, out_: { value: 0 }, uNoise, tint: { value: new Vector3() }, glow: { value: 0.2 }, aspect: { value: 1 }, px: { value: new Vector2() } }, `
-      varying vec2 vUv; uniform sampler2D map, bloom; uniform float time, rush, dark, glow, aspect, ride, out_; uniform vec2 px; uniform vec3 tint;
+    this.last = pass({ map: { value: null }, bloom: { value: null }, time: { value: 0 }, rush: { value: 0 }, dark: { value: 0 }, ride: { value: 0 }, wing: { value: 0 }, out_: { value: 0 }, uNoise, tint: { value: new Vector3() }, glow: { value: 0.2 }, aspect: { value: 1 }, px: { value: new Vector2() } }, `
+      varying vec2 vUv; uniform sampler2D map, bloom; uniform float time, rush, dark, glow, aspect, ride, out_, wing; uniform vec2 px; uniform vec3 tint;
       ${noise}
       // Mist that rolls towards the visitor. Two layers grow and take turns, so it
       // never stops moving. x: how thick it is, y: the light in it.
@@ -63,6 +63,17 @@ export class Post {
           float n = fbm(vec3(q * vec2(.9, 1.35), time * .07 + float(i) * 5.)); m += vec2(n, smoothstep(.42, .72, n)) * w;
         }
         return m;
+      }
+      // One row of long feathers, seen from the shoulder of the wing. p: the angle and the
+      // way out from there. rgb is the light on it, a how much it covers.
+      vec4 plume(float a, float r, float n, float seed, float lead, float wide) {
+        float u = r * n + seed, id = floor(u), x = fract(u) - .5, h = hash(vec3(id, seed, 3.)), own = (h - .5) * .16;
+        float front = lead + own - x * x * .30, back = lead - wide + own * .6 + x * x * .22, k = smoothstep(.0, .016, front - a) * smoothstep(.0, .05, a - back);
+        float vane = abs(x), barb = .5 + .5 * sin((a * 60. + vane * 26. + h * 40.) * 2.6), shaft = smoothstep(.045, .012, vane), round_ = cos(x * 3.0);
+        float gloss = pow(max(0., round_ * .62 + .38 * sin(a * 3.2 + h * 6. + 1.)), 5.), near = smoothstep(.0, .10, front - a);
+        vec3 c = vec3(.0040, .0050, .0075) * (.5 + barb) + mix(vec3(.020, .040, .085), vec3(.052, .030, .080), h) * gloss * (.55 + .75 * barb) + vec3(.030, .034, .042) * shaft;
+        c *= (.35 + .65 * near) * (.55 + .45 * smoothstep(.5, .34, vane)); c += vec3(.20, .11, .040) * smoothstep(.030, .0, front - a) * k * .35;
+        return vec4(c, k);
       }
       float lum(vec3 c) { c = min(c, vec3(1.)); return sqrt(dot(c, vec3(.3, .59, .11))); }
       vec3 tone(vec3 c) { // keeps mid colours, rolls off the lights
@@ -103,6 +114,12 @@ export class Post {
           }
           c = mix(c, fog, in_); mid.a = max(mid.a, in_);
         }
+        // Into the air and down again: the wing of the raven sweeps over the view.
+        if (wing > .001) {
+          vec2 q = (vUv - vec2(-.10, -.34)) * vec2(aspect, 1.) / max(1., aspect * .62); float r = length(q), a = atan(q.x, q.y), go = wing * 5.6 - 2.05;
+          a -= r * .30; // the hand bends forward
+          for (int i = 0; i < 4; i++) { float f = float(i); vec4 w = plume(-a, r, 5.2 + f * 1.7, f * 7.3, go - f * .24 - .10 * sin(r * 3. + f), 2.35 - f * .30); c = mix(c, w.rgb * (1. - f * .10), w.a); mid.a = max(mid.a, w.a); }
+        }
         c = tone(max(c, 0.));
         c *= 1. - smoothstep(.10, .60, r) * .55;
         c = mix(mid.rgb, c, mid.a);
@@ -122,7 +139,7 @@ export class Post {
   }
 
   // leaving: the second half of a trip, when the next world comes into view.
-  finish(time, rush, dark, ride = 0, tint = null, leaving = false) {
+  finish(time, rush, dark, ride = 0, tint = null, leaving = false, wing = 0) {
     const { screen, down, up } = this
     const run = (m, from, to, k = 1) => { m.uniforms.map.value = from.texture; m.uniforms.px.value.set(k / from.width, k / from.height); screen.draw(m, to) }
     run(this.bright, this.picture, down[0])
@@ -131,7 +148,7 @@ export class Post {
     for (let i = LEVELS - 2; i >= 0; i--) { this.grow.uniforms.base.value = down[i].texture; run(this.grow, from, up[i]); from = up[i] }
     const u = this.last.uniforms
     u.map.value = this.picture.texture; u.bloom.value = from.texture
-    u.time.value = time; u.rush.value = rush; u.dark.value = dark; u.ride.value = ride; u.out_.value = leaving ? 1 : 0
+    u.time.value = time; u.rush.value = rush; u.dark.value = dark; u.ride.value = ride; u.wing.value = wing; u.out_.value = leaving ? 1 : 0
     if (tint) u.tint.value.set(tint.r, tint.g, tint.b)
     screen.draw(this.last, null)
   }

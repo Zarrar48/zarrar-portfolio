@@ -1,7 +1,7 @@
 export const projects = [
   {
-    id: 'loralaiops', myth: 'The Trading Post', kind: 'Orders and stock',
-    opens: 'Crates leave the store, ride along the rope, and the ship carries them out.',
+    id: 'loralaiops', myth: 'The Oil Mill', kind: 'Orders and stock',
+    opens: 'Olives go under the stones, the press brings out the oil, and the hoist takes the crates away.',
     scene: ['dashboard-light', 'new-order', 'production', 'dashboard', 'reports'],
     name: 'LoralaiOps',
     color: '#e2ab4a',

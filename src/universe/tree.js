@@ -145,21 +145,23 @@ export function foliage(shared, stems, { green = 0.5 } = {}) {
 // they are always around the visitor.
 export function falling(shared, count, middle, reach, drop, round = false) {
   const g = new InstancedBufferGeometry(), at = new Float32Array(count * 4)
-  g.setAttribute('position', new BufferAttribute(new Float32Array([0, 0, 0, -0.17, 0.42, 0.10, 0, 0.46, -0.02, 0.17, 0.42, 0.10, 0, 1, 0.14]), 3))
-  g.setIndex([0, 2, 1, 0, 3, 2, 1, 2, 4, 2, 3, 4])
+  const blade = [], quads = [] // a curled blade; the shader cuts the outline out of it
+  for (let j = 0; j <= 3; j++) for (let i = -1; i <= 1; i++) { const y = j / 3; blade.push(i * 0.21, y, 0.20 * y * y - 0.05 * y + Math.abs(i) * 0.075); if (j < 3 && i < 1) { const a = j * 3 + i + 1; quads.push(a, a + 1, a + 3, a + 1, a + 4, a + 3) } }
+  g.setAttribute('position', new BufferAttribute(new Float32Array(blade), 3))
+  g.setIndex(quads)
   for (let i = 0; i < count; i++) { const a = rnd(i, 1) * 6.283, r = Math.sqrt(rnd(i, 2)); at.set([middle.x + Math.cos(a) * r * reach.x, middle.y + (rnd(i, 3) - 0.5) * reach.y, middle.z + Math.sin(a) * r * reach.z, rnd(i, 4)], i * 4) }
   g.setAttribute('at', new InstancedBufferAttribute(at, 4))
   g.instanceCount = count
   const mesh = new Mesh(g, new ShaderMaterial({
     uniforms: { ...shared, uMuch: { value: 0.12 }, uDrop: { value: drop }, uEye: { value: v(0, 0, 0) }, uBox: { value: reach } }, defines: round ? { ROUND: 1 } : {}, side: DoubleSide,
-    vertexShader: `attribute vec4 at; uniform float uTime, uMuch, uDrop; uniform vec3 uEye, uBox; varying vec3 vP, vN; varying float vR; mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
-      void main() { float r = at.w, k = fract(uTime * (.035 + .03 * fract(r * 7.)) + r * 13.), t = uTime * (1.1 + fract(r * 5.)) + r * 40.; float big = .20 * smoothstep(0., .06, k) * smoothstep(1., .90, k) * smoothstep(-.10, .02, uMuch - r); vec3 p = position * big, n = vec3(0., 0., 1.); p.yz = rot(t * 1.3) * p.yz; n.yz = rot(t * 1.3) * n.yz; p.xz = rot(t * .8) * p.xz; n.xz = rot(t * .8) * n.xz;
+    vertexShader: `attribute vec4 at; uniform float uTime, uMuch, uDrop; uniform vec3 uEye, uBox; varying vec3 vP, vN; varying vec2 vL; varying float vR; mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
+      void main() { float r = at.w, k = fract(uTime * (.035 + .03 * fract(r * 7.)) + r * 13.), t = uTime * (1.1 + fract(r * 5.)) + r * 40.; float big = .20 * smoothstep(0., .06, k) * smoothstep(1., .90, k) * smoothstep(-.10, .02, uMuch - r); vL = position.xy; vec3 p = position * big, n = normalize(vec3(position.x * -2.4, .1 - position.y * .4, 1.)); p.yz = rot(t * 1.3) * p.yz; n.yz = rot(t * 1.3) * n.yz; p.xz = rot(t * .8) * p.xz; n.xz = rot(t * .8) * n.xz;
         vec3 c = at.xyz; c.y -= k * uDrop; c.x += sin(t * .9) * .55 + k * 1.4; c.z += cos(t * .7) * .45;
         #ifdef ROUND
           c = mod(c - uEye + uBox * .5, uBox) - uBox * .5; big = smoothstep(0., .25, .5 - max(abs(c.x / uBox.x), max(abs(c.y / uBox.y), abs(c.z / uBox.z)))) * smoothstep(1.2, 2.6, length(c)); p *= big; c += uEye;
         #endif
         vec4 w = modelMatrix * vec4(c + p, 1.); vP = w.xyz; vN = mat3(modelMatrix) * n; vR = r; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `varying vec3 vP, vN; varying float vR; ${noise} ${light} void main() { vec3 V = cameraPosition - vP, N = normalize(vN); float dist = length(V); V /= dist; if (dot(N, V) < 0.) N = -N; vec3 base = mix(vec3(.12, .14, .03), vec3(.44, .24, .05), fract(vR * 9.)); gl_FragColor = vec4(haze(shade(N, V, base, .5, 0., 1.) + base * uRimCol * .35, dist, -V), 1.); }`,
+    fragmentShader: `varying vec3 vP, vN; varying vec2 vL; varying float vR; ${noise} ${light} void main() { float y_ = clamp(vL.y, 0., 1.), w_ = .185 * sin(3.1416 * pow(y_, .72)) * (1. - .10 * abs(sin(y_ * 34.))) + .008; if (abs(vL.x) > w_) discard; vec3 V = cameraPosition - vP, N = normalize(vN); float dist = length(V); V /= dist; if (dot(N, V) < 0.) N = -N; vec3 base = mix(vec3(.12, .14, .03), vec3(.44, .24, .05), fract(vR * 9.)) * (.62 + .5 * vnoise(vec3(vL * 22., vR * 9.))) * (1. - .45 * smoothstep(.016, .004, abs(vL.x))) * (.8 + .2 * smoothstep(.02, .05, abs(fract((y_ - abs(vL.x) * 1.2) * 7.) - .5))); gl_FragColor = vec4(haze(shade(N, V, base, .5, 0., 1.) + base * uRimCol * .35, dist, -V), 1.); }`,
   }))
   mesh.frustumCulled = false
   return mesh

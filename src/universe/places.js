@@ -15,9 +15,13 @@ const dusk = () => ({ top: new Color('#0a1016'), low: new Color('#1a2430'), glow
 
 export const HERO_HOLE = { at: v(-20, 15, 110), size: 7.4, x: 0.13, z: 0.16 }
 
-// The realms hang on the tree far away from the king. Each one lies lower than the
-// one before, left and right of the trunk, so the way always leads down.
-export const realmAt = (n) => Array.from({ length: n }, (_, i) => v((i % 2) * 26 - 13, 70 - i * 10.5, 190 + i * 58))
+// The realms hang on the tree in front of the king. A hanging way leads down to them
+// from his ledge. Each one lies lower than the one before, left and right of the trunk.
+export const realmAt = (n) => Array.from({ length: n }, (_, i) => v((i % 2) * 26 - 15.6, -7.16 - i * 10.5, 63.8 + i * 58))
+
+// How far the stone of each place reaches from its middle, so that all of it stands on
+// solid ground.
+export const stoneOf = { loralaiops: 5.55, 'kaamlo-web': 5.8, 'kaamlo-android': 6.15, inkrush: 5.55, nafaflow: 5.75, 'campus-connect': 5.75, 'fusion-trail': 6.1 }
 
 // How each project is seen, on arrival and from close by: how far round it, how high,
 // how much of it, and the middle of the picture (right and up).
@@ -54,7 +58,7 @@ export function createPlaces({ projects, jobs, forge, eyes }) {
     }
     if (kind === 'skill') {
       const p = pieces[n]
-      return { ...base, c: v(...p.at).add(v(0, p.r * 0.20, 0)), dist: fit(p.r * 1.42, 0.80), az: p.az, el: p.el, ox: wide ? -0.035 : 0, oy: wide ? 0.0 : low, sky: skyFor(RUNE, 0.05), key: v(Math.sin(p.az - 0.9), 0.62, Math.cos(p.az - 0.9)).normalize(), keyCol: new Color(2.7, 2.6, 2.5), rim: v(Math.sin(p.az + 2.4), 0.3, Math.cos(p.az + 2.4)).normalize(), rimCol: new Color(0.9, 2.1, 3.2), amb: 0.30, veins: 0.8 }
+      return { ...base, c: v(...p.at).add(v(0, p.r * 0.20, 0)), dist: fit(p.r * 1.42, 0.80), az: p.az, el: p.el, ox: wide ? (n ? -0.035 : -0.085) : 0, oy: wide ? 0.0 : low, sky: skyFor(RUNE, 0.05), key: v(Math.sin(p.az - 0.9), 0.62, Math.cos(p.az - 0.9)).normalize(), keyCol: new Color(2.7, 2.6, 2.5), rim: v(Math.sin(p.az + 2.4), 0.3, Math.cos(p.az + 2.4)).normalize(), rimCol: new Color(0.9, 2.1, 3.2), amb: 0.30, veins: 0.8 }
     }
     if (kind === 'job' || kind === 'hall') { // on the bridge: before a station, and inside it
       const q = stationAt[n], hall = kind === 'hall', tint = jobs[n].tint, track = q.s - (hall ? (wide ? 9.6 : 10.4) : wide ? 57 : 62)
