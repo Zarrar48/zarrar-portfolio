@@ -27,7 +27,7 @@ export function beat(u) {
 }
 // The shoulder leads the stroke. The forearm comes a little later and the hand last, so
 // the wing bends like a whip. How far they are behind, for a stroke this strong.
-export const lag = (u, strong) => { const [a, b, c] = [0, 0.050, 0.115].map((d) => beat(Math.max(0, u - d)).lift); return [(b - a) * strong * 1.1, (c - b) * strong * 1.25] }
+export const lag = (u, strong) => { const [a, b, c] = [0, 0.050, 0.115].map((d) => beat(Math.max(0, u - d)).lift); return [(b - a) * strong * 0.95, (c - b) * strong * 1.15] }
 // The stroke down lifts the body, a little late: where it is, up and down, -1 to 1.
 export const heave = (u) => -Math.cos(6.2832 * (u - DOWN / 2 - 0.05))
 
@@ -112,8 +112,8 @@ export function createBird(models, uniforms, feathers, low) {
       armQ.copy(q).slerp(q3, o).multiply(q2.setFromAxisAngle(Y, -s * a))
       J[0].compose(base, still_.multiply(q2), one)
       J[1].compose(base, armQ, one)
-      joint(J[2], J[1], s * BONES[0], q.setFromAxisAngle(Y, -s * (b - a)).multiply(q2.setFromAxisAngle(Z, s * o * (-bend * 0.30 + (late ? late[0] : -speed * 0.035)))))
-      joint(J[3], J[2], s * (BONES[0] + BONES[1]), q.setFromAxisAngle(Y, -s * (c - b)).multiply(q2.setFromAxisAngle(Z, s * o * (-bend * 0.22 + (late ? late[1] : -speed * 0.12)))))
+      joint(J[2], J[1], s * BONES[0], q.setFromAxisAngle(Y, -s * (b - a)).multiply(q2.setFromAxisAngle(Z, s * o * (-bend * 0.13 + (late ? late[0] : -speed * 0.035)))))
+      joint(J[3], J[2], s * (BONES[0] + BONES[1]), q.setFromAxisAngle(Y, -s * (c - b)).multiply(q2.setFromAxisAngle(Z, s * o * (-bend * 0.10 + (late ? late[1] : -speed * 0.12)))))
       own.uOpen.value.set(o, o * (1 - 0.22 * bend), o * (1 - 0.46 * bend))
       own.uLoad.value = -speed * 0.036 * o + 0.012 * o
       own.uSlot.value = Math.max(0, speed) * 0.42 * o

@@ -14,6 +14,9 @@ import { bake } from './cube'
 import { Easel } from './easel'
 import { createFlight } from './flight'
 import { createFilms } from './films'
+import { createClouds } from './clouds'
+import { ABOVE, createOcean } from './ocean'
+import { createWorldTree, FOOT, PERCH } from './worldtree'
 import { createWilds, GATE, HORN, WELL, WYRM } from './wilds'
 import { views } from '../data/views'
 import { createForge, FORGE } from './forge'
@@ -31,6 +34,7 @@ import { createRoad, eyeOn, stationAt } from './road'
 import { casts, Shadow } from './shadow'
 import { createSignal } from './signal'
 import { createDust, createSky, loadSky } from './sky'
+import { paced, rest } from './pace'
 import { createStage } from './stage'
 import { createPath, legsOf } from './path'
 import { createTree } from './tree'
@@ -100,8 +104,16 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     done(map)
   }
 
+  // Waits until the graphics card has made the shaders of these materials.
+  const built = async (materials) => {
+    for (const material of materials) {
+      // One for every kind of thing it is on: single, many, with a surface direction or without
+      for (const program of renderer.properties.get(material).programs?.values() ?? []) while (!dead && !program.isReady()) await new Promise((r) => { setTimeout(r, 24) })
+    }
+    if (dead) throw new Error('closed')
+  }
   const modelsLoading = loadModels(fresh('/models.bin'))
-  const skyLoading = loadSky(renderer, low)
+  const skyLoading = loadSky(renderer, low, built)
   for (const p of [modelsLoading, skyLoading]) p.catch(() => {}) // what went wrong is said where they are used
 
   const screen = new Screen(renderer)
@@ -112,9 +124,9 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
   const sky = createSky(await skyLoading, low)
   scene.add(sky.dome)
   await step('')
-  const block = grain(renderer, low)
+  const block = await grain(renderer, low, built)
   const shared = {
-    uNoise, uGrain, uTime: { value: 0 }, uEnv: { value: bake(renderer, 128, ENV, {}, true).texture }, uKeyDir: { value: v(0, 0, 1) }, uKeyCol: { value: new Color() }, uRimDir: { value: v(0, 0, -1) }, uRimCol: { value: new Color() },
+    uNoise, uGrain, uTime: { value: 0 }, uEnv: { value: (await bake(renderer, 128, ENV, {}, true, built)).texture }, uKeyDir: { value: v(0, 0, 1) }, uKeyCol: { value: new Color() }, uRimDir: { value: v(0, 0, -1) }, uRimCol: { value: new Color() },
     uAmb: { value: new Color(0.6, 0.6, 0.6) }, uHaze: { value: new Color() }, uDense: { value: 0.02 },
   }
   const shade = new Shadow(renderer, shared, low)
@@ -128,6 +140,30 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
   hole.uniforms.uWarm.value.set(EMBER[1])
   hole.uniforms.uCold.value.set(EMBER[2])
   scene.add(hole.quad, hole.far)
+  // What the first picture needs is handed to the graphics card at once, so it can work on
+  // it while the models are still on their way: the sky, the black hole, the shadows of
+  // single and of many things, and the last pass. early() waits for one and tries it out.
+  const alone = (mesh) => { mesh.frustumCulled = false; return new Scene().add(mesh) }
+  const soon = (what, eye_, onto) => { renderer.setRenderTarget(onto); renderer.compile(what, eye_); renderer.setRenderTarget(null); return [what, eye_, onto] }
+  const early = async (what, eye_, onto) => {
+    renderer.setRenderTarget(onto)
+    const made = renderer.compile(what, eye_)
+    renderer.setRenderTarget(null)
+    await built(made)
+    renderer.setRenderTarget(onto)
+    renderer.setScissorTest(!onto) // on the page itself, one dot is enough
+    renderer.setScissor(0, 0, 1, 1)
+    renderer.render(what, eye_)
+    renderer.setScissorTest(false)
+    renderer.setRenderTarget(null)
+    await rest()
+  }
+  const plain = () => new BoxGeometry().deleteAttribute('normal')
+  const opening = [
+    soon(alone(new Mesh(screen.mesh.geometry, hole.trace)), screen.camera, hole.target), soon(scene, camera, post.picture),
+    ...[post.bright, post.shrink, post.grow, post.last].map((m) => soon(alone(new Mesh(screen.mesh.geometry, m)), screen.camera, m === post.last ? null : post.down[0])),
+    ...[new Mesh(new BoxGeometry(), shade.material), new InstancedMesh(new BoxGeometry(), shade.material, 1), new Mesh(plain(), shade.material), new InstancedMesh(plain(), shade.material, 1)].map((m) => { m.scale.setScalar(0); casts(m); return soon(alone(m), shade.camera, shade.target) }),
+  ]
 
   tell('sky')
   const models = await modelsLoading
@@ -159,6 +195,9 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
   let path = null // the hanging way between the realms
   let flight = null
   let wilds = null // what stands between the places, only seen from the air
+  let ocean = null
+  let clouds = null
+  let yggdrasil = null
   const forgeAt = v(FORGE.x, citadel.ground(FORGE.x, FORGE.z), FORGE.z)
   const BOWL = 0.84
   const bowlOf = (wide) => (wide ? [-1.48, -11.95, 0.78, 0.86] : [-1.18, -11.75, 0.66, 0.68]) // the fire at his right hand: x, z, how high the picture stands over the coals, how big it is
@@ -190,21 +229,10 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
   let line = Promise.resolve()
   const begin = (object, paced = true) => (line = line.then(() => feed(object, paced)))
   // Asking is slow while the card is busy, so only the next one is asked for.
-  const built = async (materials) => {
-    for (const material of materials) {
-      const { currentProgram } = renderer.properties.get(material)
-      while (currentProgram && !currentProgram.isReady()) { await new Promise((r) => { setTimeout(r, 24) }); if (dead) break }
-    }
-    if (dead) throw new Error('closed')
-  }
+  const onSpare = (object) => () => { renderer.setRenderTarget(spare); renderer.render(object, camera); renderer.setRenderTarget(null) }
   const prepare = async (object, making = begin(object)) => {
     await built(await making)
-    const hidden = []
-    object.traverse((o) => { hidden.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false })
-    renderer.setRenderTarget(spare)
-    levels.each(object, () => renderer.render(object, camera))
-    renderer.setRenderTarget(null)
-    for (const [o, visible, culled] of hidden) { o.visible = visible; o.frustumCulled = culled }
+    await levels.each(object, onSpare(object), rest)
     await pause()
   }
   // Shapes that never change again: the graphics card has them, so the page can
@@ -224,8 +252,10 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
   const queue = (object, name, then) => waiting.push({ object, name, then, made: begin(object) })
   // Simpler shapes for afar: not for what moves by itself, and never while the shapes are being measured.
   const add = (object, name, then, simple = true) => {
-    if (simple && !bakes) { casts(object); levels.take(object) }
+    if (simple && !bakes) casts(object)
+    const taken = simple && !bakes ? paced(levels.take(object)) : null
     queue(object, name, () => { object.visible = false; scene.add(object); then?.() })
+    waiting.at(-1).taken = taken
   }
   // Where everything is: worked out once a picture, and only for what is there.
   const settleAll = (o, moved_) => {
@@ -523,7 +553,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
   const ahead = v(0, 0, 0)
   const UP = v(0, 1, 0)
   const speed = v(0, 0, 0)
-  const spot = v(0, 0, 0), MIST = new Color(0.034, 0.055, 0.070), ABOVE = v(0.06, 0.34, -1).normalize() // where the hole stands in the sky: behind the throne, over the peaks
+  const spot = v(0, 0, 0), MIST = new Color(0.034, 0.055, 0.070)
   const lag = new Vector2()
   let firm = false // the camera leaves the pointer alone
   const fit = (has) => { if ('shadows' in has) shade.off = !has.shadows; if ('glow' in has) post.plain = !has.glow; if ('sway' in has) firm = !has.sway }
@@ -871,15 +901,15 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
       const closing = film && (!film.on || film.over)
       roam.veil = clamp(roam.veil + (closing ? dt / 0.55 : -dt / 0.9))
       if (closing && roam.veil >= 1) {
-        if (!film.on) { Object.assign(film, { on: true, t: 0, back: flight.pos.clone(), head: flight.me.head }); const fly = films.flight(film.id); flight.me.act = fly && ((_, o) => fly(film.t, o)); flight.cut(); film.began?.() } else { flight.me.act = null; flight.put(film.back, film.head, 0.2); flight.cut(); film.done?.(); film = roam.film = null }
+        if (!film.on) { Object.assign(film, { on: true, t: 0, back: flight.pos.clone(), head: flight.me.head }); const fly = films.flight(film.id); flight.me.act = fly && ((_, o) => fly(film.t, o)); film.began?.() } else { flight.me.act = null; flight.put(film.back, film.head, 0.2); film.done?.(); film = roam.film = null }
       } else if (film?.on && !film.over) { film.t += dt; if (film.t > films.films[film.id].long - 0.5) film.over = true }
-      if (film?.on) { taken = films.look(film.id, film.t, filmEye, filmAt); if (taken.n !== film.n) { film.n = taken.n; flight.cut() } }
+      if (film?.on) { taken = films.look(film.id, film.t, filmEye, filmAt); if (taken.n !== film.n) { film.n = taken.n } }
       flight.bird.visible = !taken || Boolean(flight.me.act)
       // Through the painting of a project, and out of it again
       if (roam.into && visit && !visit.on && dive < 0.5 && !roam.into.back) { roam.into.back = true; const { at, n } = roam.into; flight.put(spot.copy(at).addScaledVector(n, flight.me.far * 1.25), Math.atan2(n.x, n.z), 0.9) }
       flight.me.into = roam.into && dive > 0 ? { at: roam.into.at, k: clamp(dive * 2), out: roam.into.back } : null
       if (!visit) roam.into = null
-      const beat = flight.tick(dt, time, roam.mist ? Number(aloft) * smooth(0.5, 0.95, roam.k) : high, roam.on, roam.mist ? null : eye, centre, W < H ? 1 + 0.75 * (1 - W / H) : 1, taken && filmEye, film?.on && films.films[film.id].lights)
+      const beat = flight.tick(dt, time, roam.mist ? Number(aloft) * smooth(0.5, 0.95, roam.k) : high, roam.on, roam.mist ? null : eye, centre, W < H ? 1 + 0.75 * (1 - W / H) : 1, taken && filmEye, film?.on && films.films[film.id].lights, still)
       if (beat && roam.on && !taken) play('wings', 1, 0.05)
       const w = roam.mist ? (aloft ? 1 - 0.14 * (1 - smooth(0.5, 1, roam.k)) : 0.10 * smooth(0, 0.5, roam.k)) : high
       if (roam.mist) wing = roam.on ? roam.k : 1 - roam.k
@@ -969,7 +999,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     camera.setViewOffset(W, H, -ox * W, -oy * H, W, H)
     camera.updateMatrixWorld()
     const reach = eye.distanceTo(centre)
-    shared.uDense.value = aloft ? lerp(Math.min(0.02, 0.12 / Math.max(4, reach)), 0.0052 * Math.min(1.2, 25 / (flight.me.far * flight.me.zoom)), high) : Math.min(0.02, 0.12 / Math.max(4, reach))
+    shared.uDense.value = aloft ? lerp(Math.min(0.02, 0.12 / Math.max(4, reach)), 0.0019, high) : Math.min(0.02, 0.12 / Math.max(4, reach))
 
     // Up here the air is bright with mist: what is far away fades into it, and never turns black.
     if (aloft) shared.uHaze.value.lerp(MIST, high * 0.85)
@@ -1087,7 +1117,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     }
 
     // The wilds, once the visitor is up there
-    if (wilds) { wilds.group.visible = aloft; if (aloft) { wilds.tick(time, eye, flight.under, (x, z) => flight.floor(x, z) - 13); const s = flight.spots.find((q) => q.id === 'view-ship'); s.x = wilds.sail.p.x; s.z = wilds.sail.p.z; s.floor = wilds.sail.p.y + 7 } }
+    if (wilds) { wilds.group.visible = aloft; if (aloft) { wilds.tick(time, eye); ocean.tick(eye, wilds.sail); clouds.tick(time, eye, still); const s = flight.spots.find((q) => q.id === 'view-ship'); s.x = wilds.sail.p.x; s.z = wilds.sail.p.z; s.floor = wilds.sail.p.y + 7 } }
 
     // The tree
     const among = view.world >= 0 || aloft
@@ -1108,6 +1138,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
       planet.arm.visible = among
       if (!planet.group.visible) continue
       planet.group.position.copy(spot)
+      planet.group.scale.setScalar(1) // the map shows them small
       // The scene builds itself when you arrive, and rests again once you are gone.
       const by = aloft && spot.distanceTo(roam.by ?? flight.pos) < (roam.by ? 110 : 62), here = !among || by || (mine && (stops[near].world === w.i || dive > 0))
       w.built = still || !among ? 1 : clamp(w.built + (here ? dt / 1.9 : -dt / 1.1))
@@ -1131,7 +1162,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     else if (aloft && road && flight.me.inside >= 0 && roam.on && !roam.film && dive === 0 && !crossing) for (const [text, p, on] of road.names(flight.me.inside)) if (text) label(used++, text, p, Boolean(on), 0)
     unlabel(used)
     if (roam.pin && roam.k > 0) {
-      const at_ = flight.me.near && flight.me.inside >= 0 ? `${flight.me.near}/in` : flight.me.near
+      const at_ = flight.me.near && flight.me.inside >= 0 ? `${flight.me.near}/in` : flight.me.perch?.id === flight.me.near && flight.me.near ? `${flight.me.near}/sit` : flight.me.near
       if (at_ !== roam.near) { roam.near = at_; onAir?.(at_) }
       for (const s of flight.spots) {
         project2.set(s.x, s.floor + s.top + s.far * 0.10, s.z)
@@ -1174,6 +1205,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     if (import.meta.env.DEV) window.meter?.(null, renderer)
   }
 
+  for (const one of opening) await early(...one)
   // From here on the king is on screen, asleep. Every realm that is ready sends
   // one point of his crown back to its place.
   tell('king')
@@ -1190,7 +1222,8 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
   })
   for (const [i, project] of projects.entries()) {
     const step0 = stories[project.id][0]
-    const planet = new Realm(shared, project, { low, wide: stoneOf[project.id], loadMap, carved, side: i % 2 ? -1 : 1, index: i, step: step0, shot: getShots(project.id).find((x) => x.name === step0.shot) })
+    const planet = new Realm()
+    await paced(planet.make(shared, project, { low, wide: stoneOf[project.id], loadMap, carved, side: i % 2 ? -1 : 1, index: i, step: step0, shot: getShots(project.id).find((x) => x.name === step0.shot) }))
     if (import.meta.env.DEV) window.weigh?.(planet, project.id)
     add(planet.group, project.name, () => {
       shed(planet.group)
@@ -1200,31 +1233,42 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     await step('')
   }
   const legs = legsOf(realmAt(projects.length), projects.map((p) => stoneOf[p.id]))
-  tree = createTree(shared, realmAt(projects.length), legs, low)
-  path = createPath(shared, legs, low)
+  tree = await paced(createTree(shared, realmAt(projects.length), legs, low))
+  path = await paced(createPath(shared, legs, low))
   add(path.group, '', () => { path.group.visible = true })
   add(tree.group, 'the tree', () => shed(tree.group))
   await step('')
-  forge = createForge(models, citadel, shared, low)
+  forge = await paced(createForge(models, citadel, shared, low))
   add(forge.group, 'the forge')
   await step('')
-  armour = createArmour(models, citadel, shared, skills, icons, low)
+  armour = await paced(createArmour(models, citadel, shared, skills, icons, low))
   armour.onLand = (k) => { if (entered) { play('tink', k); play('knock', 0.10) } }
   add(armour.group, 'the armour')
   await step('')
-  road = createRoad(shared, jobs, carved, icons, low)
+  road = await paced(createRoad(shared, jobs, carved, icons, low))
   if (import.meta.env.DEV) Object.assign(window, { road, scene, camera, renderer })
-  raven = createRaven(models, citadel, shared, low)
+  raven = await paced(createRaven(models, citadel, shared, low))
   raven.hears(() => sound.loud('raven'))
   add(road.group, 'the road', () => shed(road.group))
   await step('')
   add(raven.group, 'the raven', null, false)
+  await rest()
   court = createCourt(models, citadel, shared, carved, low)
   add(court.group, 'the court', () => shed(court.group))
-  beacon = createBeacon(shared, sky, carved, low)
+  beacon = await paced(createBeacon(shared, sky, carved, low))
   add(beacon.group, 'the beacon', () => shed(beacon.group))
-  wilds = createWilds(models, shared, sky, carved, low)
+  wilds = await paced(createWilds(models, shared, sky, carved, low))
   if (import.meta.env.DEV) window.wilds = wilds
+  loadMap(fresh('/pines.webp'), wilds.wear)
+  ocean = await paced(createOcean(renderer, shared, sky, low))
+  yggdrasil = await paced(createWorldTree(shared, sky, realmAt(projects.length), low))
+  loadMap(fresh('/leaves.webp'), yggdrasil.wear)
+  wilds.group.add(yggdrasil.group)
+  await paced(ocean.coast.draw([wilds.group, beacon.group, citadel.group, court.group, road.group], built))
+  await rest()
+  clouds = createClouds(shared, sky, low)
+  loadMap(fresh('/clouds.webp'), clouds.wear)
+  wilds.group.add(ocean.group, clouds.mesh)
   add(wilds.group, 'the wilds', () => shed(wilds.group))
   await step('')
   // From the air: what is where, how high the raven flies there and how much it sees.
@@ -1239,11 +1283,12 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
   landing.push(
     spy('view-court', v(-3.4, eyeY + 1.4, -3.4), { high: 1.2, far: 4.6, reach: 1.5 }), spy('view-horn', HORN.at.clone().add(v(0, HORN.size * 2.94, 0)), { high: 5, far: 15, reach: 8 }), spy('view-gate', GATE.at.clone(), { high: 6, reach: 11 }),
     spy('view-ship', v(-60, -40, 262), { loose: true, high: 5, reach: 14 }), spy('view-wyrm', WYRM.at.clone().add(v(-6, -7, 10)), { high: 8, far: 22, reach: 15 }), spy('view-well', WELL.at.clone(), { high: 6, reach: 11 }),
+    spy('view-crown', PERCH, { loose: true, high: 4, far: 7.6, reach: 17, front: Math.PI, perch: () => ({ at: yggdrasil.seat, away: v(0, 0, -1) }) }),
   )
   const ships = [{ p: wilds.sail.p, get turn() { return wilds.sail.turn }, parts: [[0, 1.9, 0, 2.6, 2.1, 11.5], [0, 7.6, 0.8, 4.8, 4.3, 1.5], [0, 6.0, 12.3, 0.7, 3.4, 1.2]] }]
   films = createFilms({ gate: GATE, horn: HORN, well: WELL, wyrm: WYRM, stations: stationAt, realms: realmAt(projects.length), ship: ships[0] })
   const pins_ = [v(0, 0, 0), ...realmAt(projects.length), WELL.at], halls_ = [v(0, 0, 0), ...stationAt.map((q) => q.p)]
-  flight = createFlight(models, citadel, low, raven, landing, [...pins_.slice(1).map((p, i) => [pins_[i], p]), ...halls_.slice(1).map((p, i) => [halls_[i], p])], stationAt.map((q, i) => ({ ...q, core: [[1.8, 1.8], [1.0, 5], [2.0, 1.5], [0.5, 1.2]][i] })), () => ships)
+  flight = await paced(createFlight(models, citadel, low, raven, landing, [...pins_.slice(1).map((p, i) => [pins_[i], p]), ...halls_.slice(1).map((p, i) => [halls_[i], p]), [WELL.at, FOOT]], stationAt.map((q, i) => ({ ...q, core: [[1.8, 1.8], [1.0, 5], [2.0, 1.5], [0.5, 1.2]][i] })), () => ships, yggdrasil))
   add(flight.group, 'the sky')
   if (import.meta.env.DEV) window.flight = flight
   if (bakes) window.bake = async (save = true) => { // see solid.js
@@ -1251,7 +1296,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     if (save) Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([made.zip])), download: 'solid.bin' }).click()
     return made
   }
-  const stage = createStage(renderer, shared, carved, sky.dome.clone(), loadMap, low, still)
+  const stage = await paced(createStage(renderer, shared, carved, sky.dome.clone(), loadMap, low, still))
   queue(stage.scene)
   queue(hole.quad, 'the way in')
   queue(hole.far)
@@ -1259,29 +1304,15 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
   await painted
   await sound.prepare()
   tell('carved')
-  for (const { object, name, then, made } of waiting) {
+  for (const { object, name, then, made, taken } of waiting) {
+    await taken
+    await levels.ready(object)
     await prepare(object, made)
     tell(name || 'more')
     then?.()
     if (name) await step(name)
   }
-  if (!bakes) { levels.take(citadel.group); renderer.setRenderTarget(spare); levels.each(citadel.group, () => renderer.render(citadel.group, camera)); renderer.setRenderTarget(null) }
-  // What draws into its own picture is tried out too, or it would halt the first step inside:
-  // the shadows of single and of many things, the black hole and the brush.
-  const early = async (what, eye_, onto) => {
-    renderer.setRenderTarget(onto)
-    const made = renderer.compile(what, eye_)
-    renderer.setRenderTarget(null)
-    await built(made)
-    renderer.setRenderTarget(onto)
-    renderer.render(what, eye_)
-    renderer.setRenderTarget(null)
-  }
-  const plain = () => new BoxGeometry().deleteAttribute('normal')
-  for (const m of [new Mesh(new BoxGeometry(), shade.material), new InstancedMesh(new BoxGeometry(), shade.material, 1), new Mesh(plain(), shade.material), new InstancedMesh(plain(), shade.material, 1)]) { const alone = new Scene(); m.scale.setScalar(0); m.frustumCulled = false; casts(m); alone.add(m); await early(alone, shade.camera, shade.target); m.geometry.dispose() }
-  const lone = new Scene().add(new Mesh(screen.mesh.geometry, hole.trace))
-  lone.children[0].frustumCulled = false
-  await early(lone, screen.camera, hole.target)
+  if (!bakes) { await paced(levels.take(citadel.group)); await levels.ready(citadel.group); await levels.each(citadel.group, onSpare(citadel.group), rest) }
   if (easels[0]) { easels[0].geometry.instanceCount = 0; await early(easels[0].scene, easels[0].camera, easels[0].target) }
   waiting.length = 0
   if (import.meta.env.DEV) window.levels = levels
@@ -1404,6 +1435,9 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     zoomAir(by) { flight?.zoom(by) },
     lightAir(id) { flight?.light(id) },
     flyTo(id) { flight?.goTo(id) },
+    // Onto the perch of a viewpoint, and off again.
+    sitAir(id) { return Boolean(roam.on && !roam.film && !roam.jump && flight?.sit(id)) },
+    riseAir() { flight?.rise() },
     // Through the open doors of the hall nearby, in or out.
     flyIn(id) { const i = flight.spots.filter((s) => s.id.startsWith('experience')).findIndex((s) => s.id === id); if (i >= 0) flight.through(i) },
     // The film of a viewpoint. began: the screen may become a cinema. done: the raven is back.

@@ -20,7 +20,7 @@ const jobOf = (id) => (id.startsWith('experience') ? jobs[Number(id.split('-')[1
 // the left side, the halls up the right.
 const realms = landings.filter((l) => l.project), halls = landings.filter((l) => l.mark === 'experience')
 const spotOn = { skills: [50, 76], services: [59, 84], guide: [41, 84], contact: [50, 91], ...Object.fromEntries(realms.map((l, i) => [l.id, [42 - i * 3.9 + (i % 2 ? 6 : -6), 66 - i * 9.4]])), ...Object.fromEntries(halls.map((l, i) => [l.id, [63 + i * 8, 62 - i * 16]])) }
-Object.assign(spotOn, { 'view-court': [41, 76], 'view-horn': [56, 68], 'view-gate': [53, 53], 'view-ship': [12, 40], 'view-wyrm': [86, 43], 'view-well': [22, 5.5] })
+Object.assign(spotOn, { 'view-court': [41, 76], 'view-horn': [56, 68], 'view-gate': [53, 53], 'view-ship': [12, 40], 'view-wyrm': [86, 43], 'view-well': [22, 5.5], 'view-crown': [38, 6] })
 const line = (ids) => ids.map((id) => spotOn[id].join(',')).join(' ')
 
 // The whole land on one sheet. A press on a place brings the raven there at once.
@@ -53,7 +53,7 @@ function Chart({ world, lit, near, touch, onGo, onClose }) {
           {sights.map((w) => (
             <li key={w.id} className="sightseeing" style={{ left: `${spotOn[w.id][0]}%`, top: `${spotOn[w.id][1]}%`, '--tint': w.tint, '--shift': `${spotOn[w.id][0] < 30 ? 46 : spotOn[w.id][0] > 76 ? -46 : 0}px` }}>
               <button type="button" className={`pin${watched.includes(w.id) ? ' been' : ''}${w.id === near ? ' on' : ''}${picked === w.id ? ' over' : ''}`} aria-label={`Go to ${w.name}`} onClick={() => (touch && picked !== w.id ? setPicked(w.id) : onGo(w.id))}>
-                <Mark of="view" size={20} /><span className="tag"><b>{w.name}</b><span>Something to watch</span></span>
+                <Mark of="view" size={20} /><span className="tag"><b>{w.name}</b><span>{w.sit ? 'A place to sit' : 'Something to watch'}</span></span>
               </button>
             </li>
           ))}
@@ -116,7 +116,7 @@ function drawRadar(g, size, air, { spots, ways }, lit, near) {
 // it, lights a fire at every place, and lands to read what is there.
 // away: the visitor is inside of a project, and comes back to the air afterwards.
 export default function Flight({ world, near: at, away, onClose, onEnter }) {
-  const [near, within] = at?.split('/') ?? [null]
+  const [near, how] = at?.split('/') ?? [null], within = how === 'in', sits = how === 'sit'
   const touch = useMedia('(pointer: coarse)')
   const box = useRef(null)
   const pins = useRef({})
@@ -262,10 +262,13 @@ export default function Flight({ world, near: at, away, onClose, onEnter }) {
     const began = () => setFilm({ id, on: true }), done = () => { if (!watched.includes(id)) watched = [...watched, id]; setFilm(null) }
     if (world.current?.film(id, began, done)) setFilm({ id, on: false })
   }
+  // Onto a perch, and off again
+  const sit = (id) => { held.current.clear(); setMoved(true); if (sits) world.current?.riseAir(); else if (world.current?.sitAir(id) && !watched.includes(id)) watched = [...watched, id] }
+  const see = (id) => (viewing[id].sit ? sit : watch)(id)
   const open = () => { if (document.pointerLockElement) document.exitPointerLock(); setChart(true) }
   const shut = () => { setChart(false); box.current.focus({ preventScroll: true }); grab() }
   const go = (id) => { shut(); setMoved(true); world.current?.jumpAir(id) }
-  const choose = (id) => { setMoved(true); if (id === near) (viewing[id] ? watch : land)(id); else world.current?.flyTo(id) }
+  const choose = (id) => { setMoved(true); if (id === near) (viewing[id] ? see : land)(id); else world.current?.flyTo(id) }
 
   // Keys: every direction that is held counts.
   useEffect(() => {
@@ -289,7 +292,7 @@ export default function Flight({ world, near: at, away, onClose, onEnter }) {
       else if (k === 'Escape') land(null)
       else if (k === 'Equal' || k === 'NumpadAdd') world.current?.zoomAir(0.85)
       else if (k === 'Minus' || k === 'NumpadSubtract') world.current?.zoomAir(1.18)
-      else if ((k === 'Enter' || k === 'KeyE') && sight) watch(near)
+      else if ((k === 'Enter' || k === 'KeyE') && sight) see(near)
       else if ((k === 'Enter' || k === 'KeyE') && near) land(near)
       else if (k === 'KeyF' && here?.project) enter(near)
       else if (k === 'KeyF' && job) fly(near)
@@ -401,7 +404,7 @@ export default function Flight({ world, near: at, away, onClose, onEnter }) {
         {sights.map((w) => (
           <li key={w.id} ref={(el) => { pins.current[w.id] = el }} className="sightseeing" style={{ '--tint': w.tint }}>
             <button type="button" className={`pin${watched.includes(w.id) ? ' been' : ''}${w.id === near ? ' on' : ''}`} aria-label={`Fly to ${w.name}`} onClick={back(() => choose(w.id))}>
-              <Mark of="view" size={20} /><span className="tag"><b>{w.name}</b><span>Something to watch</span></span>
+              <Mark of="view" size={20} /><span className="tag"><b>{w.name}</b><span>{w.sit ? 'A place to sit' : 'Something to watch'}</span></span>
             </button>
           </li>
         ))}
@@ -450,8 +453,8 @@ export default function Flight({ world, near: at, away, onClose, onEnter }) {
         ) : sight ? (
           <div className="flight-card" key={near} style={{ '--tint': sight.tint }}>
             <Mark of="view" size={42} />
-            <div><h2>{sight.name}</h2><p>{sight.text}</p></div>
-            <div className="actions"><button type="button" className="btn solid" onClick={back(() => watch(near))}>Watch{!touch && <kbd>E</kbd>}</button></div>
+            <div><h2>{sight.name}</h2><p>{sits ? (touch ? 'Look around as long as you like. The left thumb flies on.' : 'Look around as long as you like. Any key that flies takes off again.') : sight.text}</p></div>
+            <div className="actions"><button type="button" className={sits ? 'btn' : 'btn solid'} onClick={back(() => see(near))}>{sits ? 'Fly on' : sight.sit ? 'Sit down' : 'Watch'}{!touch && <kbd>E</kbd>}</button></div>
           </div>
         ) : null}
       </div>

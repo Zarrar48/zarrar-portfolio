@@ -11,7 +11,7 @@ import { cottage, disc, ENDS, heads, sign, surround, throwAt, wisps, yard } from
    falls out, the next one waiting in the tower takes its place. */
 const CY = 11.7, R = 9.1, N = 18, Z = -2.8, W = 12.6, H = 7.3, HALF = 0.62
 
-export function wheel({ kit, low, hang, shared }) {
+export function* wheel({ kit, low, hang, shared }) {
   const group = new Group(), y = yard(kit), tower = yard(kit), wheel_ = new Group(), out = kit.outside
   /* The wheel: two rims of oak, planks between them, spokes, and an axle in iron */
   const n = low ? 72 : 144, bar = (r, w, d, z) => lathe([[r - w, z - d], [r + w, z - d], [r + w, z + d], [r - w, z + d], [r - w, z - d]], n).rotateX(Math.PI / 2)
@@ -37,6 +37,7 @@ export function wheel({ kit, low, hang, shared }) {
     y.from([k * 6.6, 0.8, z], [k * 0.42, CY + 0.3, z], 0.62, 0.62, z > Z ? 1 : 0, 1)
     y.geo('iron', new RoundedBoxGeometry(0.95, 0.42, 0.80, 1, 0.03).rotateZ(k * 0.55).translate(k * 6.35, 1.14, z))
   }
+  yield
   for (const k of ENDS) y.from([k * 6.2, 1.5, Z - 1.6], [k * 4.2, 5.2, Z + 1.6], 0.24, 0.28).from([k * 6.2, 1.5, Z + 1.6], [k * 4.2, 5.2, Z - 1.6], 0.24, 0.28).beam(k * 4.1, 5.3, Z, 0.34, 0.34, 3.9, 2)
   for (const z of [Z - 1.75, Z + 1.75]) { y.beam(0, 4.6, z, 9.0, 0.46, 0.44, 0, 0, 1).beam(0, CY - 0.62, z, 2.0, 0.5, 0.62, 0, 0, 1).beam(0, CY + 0.62, z, 1.7, 0.36, 0.60, 0, 0, 1); for (const k of ENDS) y.from([k * 0.3, 4.8, z], [k * 2.0, 8.2, z], 0.22, 0.26) }
 
@@ -51,6 +52,7 @@ export function wheel({ kit, low, hang, shared }) {
   y.beam(0, 16.5, F - 0.08, 15.4, 0.42, 0.46, 0, 2, 1).roof(cap, -7.9, 7.9, { turn: Math.PI / 2, z: F - 0.08 }).beam(0, 18.52, F - 0.08, 16.0, 0.24, 0.26, 0, 1)
   for (const k of ENDS) { y.lay('board', (m) => m.boards(k > 0 ? (u, q, d) => [7.35 + d, q, F - 0.08 - u] : (u, q, d) => [-7.35 - d, q, F - 0.08 + u], -0.95, 0.95, 16.6, (u) => 18.4 - Math.abs(u) * 1.5, { wide: 0.3 })); for (const e of ENDS) for (let i = 0; i < 2; i++) y.from([k * 7.95, cap[i][1], F - 0.08 + e * cap[i][0]], [k * 7.95, cap[i + 1][1], F - 0.08 + e * cap[i + 1][0]], 0.12, 0.34, 1) }
   heads(y, 7.8, 18.5, F - 0.08, 0.50, low)
+  yield
 
   /* The bath house beside it, where people wait */
   y.at(-8.0, 0, 3.4, 0.55, () => {
@@ -64,6 +66,7 @@ export function wheel({ kit, low, hang, shared }) {
   /* The tower where the next ones wait: four posts, braces, a ladder, and the chute on top */
   const chan = [v(12.2, 23.3, Z), v(8.6, 22.3, Z), v(4.6, 21.6, Z), v(1.6, 21.25, Z)], flume = new CatmullRomCurve3(chan), T = [[8.4, 21.6], [10.6, 22.2]]
   for (const [x, h] of T) for (const e of ENDS) tower.beam(x, h / 2 + 0.3, Z + e * 0.95, 0.40, h, 0.40, 1, e > 0 ? 1 : 0, 1).lay('cut', (m) => m.block([x - 0.45, x + 0.45], [-0.6, 0.6], [Z + e * 0.95 - 0.45, Z + e * 0.95 + 0.45], { bevel: 0.05, ledge: 0.25 }))
+  yield
   for (let q = 1.2; q < 19; q += 4.5) {
     for (const e of ENDS) { tower.from([8.4, q, Z + e * 0.95], [10.6, q + 4.1, Z + e * 0.95], 0.17, 0.22).from([10.6, q, Z + e * 0.95], [8.4, q + 4.1, Z + e * 0.95], 0.17, 0.22).beam(9.5, q + 4.3, Z + e * 0.98, 2.8, 0.28, 0.26, 0) }
     for (const [x] of T) tower.beam(x, q + 4.3, Z, 0.26, 0.28, 2.3, 2)

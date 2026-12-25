@@ -124,7 +124,7 @@ const FALL = 0.82 // and until it lands
 // An anvil in the middle of the rock, before the throne. Every blow of the hammer melts the last shape
 // and throws sparks that gather into the next one.
 export const FORGE = v(0, 0, -4.4)
-export function createForge(models, citadel, shared, low) {
+export function* createForge(models, citadel, shared, low) {
   const group = new Group()
   const place = FORGE.clone()
   place.y = citadel.ground(place.x, place.z)
@@ -148,6 +148,7 @@ export function createForge(models, citadel, shared, low) {
   const g = new BufferGeometry()
   const first = shape(0)
   const buffers = { position: new BufferAttribute(first.at.slice(), 3), go: new BufferAttribute(first.go.slice(), 4), hue: new BufferAttribute(first.hue.slice(), 1), from: new BufferAttribute(first.at.slice(), 3), fromGo: new BufferAttribute(first.go.slice(), 4), seed: new BufferAttribute(Float32Array.from({ length: count * 4 }, () => Math.random()), 4) }
+  yield
   for (const [k, b] of Object.entries(buffers)) g.setAttribute(k, b)
   const uniforms = { uTime: shared.uTime, uSince: { value: 9 }, uPx: { value: 1 }, uShow: { value: 0 }, uTop: { value: v(0, top + 0.08, 0) }, uAt: { value: v(0, 2.42, 0) }, uSize: { value: 0.86 }, uFace: { value: 0 } }
   const sparks = new Points(g, new ShaderMaterial({

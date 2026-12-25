@@ -1,7 +1,7 @@
 import { BackSide, CubeCamera, HalfFloatType, IcosahedronGeometry, LinearMipmapLinearFilter, Mesh, Scene, ShaderMaterial, UnsignedByteType, WebGLCubeRenderTarget } from 'three'
 
 // Renders a shader once into a cube map, so the detail costs nothing later.
-export function bake(renderer, size, fragment, uniforms = {}, half = false) {
+export async function bake(renderer, size, fragment, uniforms = {}, half = false, built = null) {
   const target = new WebGLCubeRenderTarget(size, { depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, type: half ? HalfFloatType : UnsignedByteType })
   const scene = new Scene()
   const ball = new Mesh(new IcosahedronGeometry(5, 3), new ShaderMaterial({
@@ -10,7 +10,14 @@ export function bake(renderer, size, fragment, uniforms = {}, half = false) {
     fragmentShader: `varying vec3 vDir; ${fragment}`,
   }))
   scene.add(ball)
-  new CubeCamera(0.1, 10, target).update(renderer, scene)
+  const eyes = new CubeCamera(0.1, 10, target)
+  if (built) {
+    renderer.setRenderTarget(target)
+    const made = renderer.compile(scene, eyes.children[0])
+    renderer.setRenderTarget(null)
+    await built(made)
+  }
+  eyes.update(renderer, scene)
   ball.geometry.dispose()
   ball.material.dispose()
   return target

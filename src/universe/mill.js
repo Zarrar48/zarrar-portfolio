@@ -17,14 +17,16 @@ const EAVE = [[8.7, 13.75], [7.5, 14.85], [3.8, 18.0], [0.02, 21.5]], GABLE = sl
 const roofAt = (u) => { const a = Math.abs(u); for (let i = 1; i < EAVE.length; i++) if (a >= EAVE[i][0]) { const [p, q] = [EAVE[i], EAVE[i - 1]]; return p[1] + ((q[1] - p[1]) * (a - p[0])) / (q[0] - p[0]) } return EAVE.at(-1)[1] }
 const GEAR = [-3.4, 2.3], PRESS = [2.7, 1.5], SCREW = 6.7
 
-export function mill({ kit, low, hang, shared }) {
+export function* mill({ kit, low, hang, shared }) {
   const group = new Group(), house = yard(kit), store = yard(kit), lift = yard(kit), works = yard(kit), row = low ? 0.98 : 0.74, out = kit.outside
   const own = (body, more = {}) => piece(out, `bool inner_ = false; ${body} ${kit.heart} ${kit.fade}`, { extra: kit.extra, ...more })
 
   /* The mill house. Below: stone, with an arch where the shaft of the gear comes out, and a door. */
   const gates = [[GEAR[0], 2.35, 2.55, 0.80], [3.5, 1.25, 2.2, 0.62]], rows = [...courses(-0.3, FLOOR - 0.42, row, 5), [FLOOR - 0.42, FLOOR, 0.26]]
   house.lay('cut', (m) => vaulted(m, (u, y, d) => [u, y, FRONT + d], -X, X, rows, gates, low))
+  yield
   for (const [face, a, b] of [[(u, y, d) => [X + d, y, -u], -FRONT, -BACK], [(u, y, d) => [-X - d, y, u], BACK, FRONT], [(u, y, d) => [-u, y, BACK - d], -X, X]]) house.lay('cut', (m) => m.sheet(face, a, b, -0.3, FLOOR, 2, 4).wall(face, a, b, rows))
+  yield
   for (const g of gates) house.lay('cut', (m) => lining(m, g, FRONT - 0.85, FRONT, low))
   // The room behind the arch, dark, with the fire that keeps the paste warm
   const den = room(kit, [-X + 0.3, 1.0], [-0.3, FLOOR - 0.1], [BACK + 0.7, FRONT], [-5.1, 0.9, -6.2])
@@ -35,6 +37,7 @@ export function mill({ kit, low, hang, shared }) {
   const up = FLOOR + 0.6, z = FRONT + 0.22
   house.lay('board', (m) => m.boards((u, y, d) => [u, y, z + d], -X, X, up, (u) => roofAt(u) - 0.05, { holes: [[0, CY, W / 2 - 0.2, H / 2 - 0.2]] }))
   for (const k of ENDS) house.lay('board', (m) => { const face = k > 0 ? (u, y, d) => [X + d, y, -u] : (u, y, d) => [-X - d, y, u]; m.boards(face, k > 0 ? -z : BACK, k > 0 ? -BACK : z, FLOOR, 14.7) })
+  yield
   house.lay('board', (m) => m.boards((u, y, d) => [-u, y, BACK - d], -X, X, FLOOR, (u) => roofAt(u) - 0.05, { wide: 0.9 }))
   for (const k of ENDS) {
     house.beam(k * (X - 0.05), 10.4, z + 0.12, 0.62, 8.6, 0.62, 1).beam(k * (X + 0.02), 10.4, BACK - 0.05, 0.5, 8.6, 0.5, 1, 1)
@@ -50,9 +53,11 @@ export function mill({ kit, low, hang, shared }) {
     // rafters under the eaves
     for (let i = 0; i < 6; i++) house.beam(k * 8.1, 14.12, BACK + 0.3 + i * 0.95, 1.5, 0.22, 0.18, 0, 0, 0, k * -0.75)
   }
+  yield
   for (const [q, w] of [[14.98, 7.4], [18.0, 3.7]]) house.beam(0, q, z + 0.16, 2 * w, 0.40, 0.34, 0, 1, 0)
   for (const k of ENDS) house.from([k * 0.5, 20.4, z + 0.14], [k * 0.5, 18.2, z + 0.14], 0.24, 0.28).pane(k * 2.6, 16.4, z + 0.14, 0, 0.28, 0.44).pane(k * 4.4, 15.95, z + 0.14, 0, 0.22, 0.30)
   house.roof(EAVE, BACK - 0.8, FRONT + 1.35).beam(0, 21.62, (BACK + FRONT) / 2 + 0.2, 0.34, 0.32, 7.0, 2, 1)
+  yield
   surround(house, W, H, CY, z + 0.42, 0.46)
   // The mark of the mill: an olive branch of gilded bronze on a round shield
   house.geo('iron', new TorusGeometry(1.06, 0.07, 8, low ? 24 : 48).translate(0, 16.55, z + 0.28)).geo('wall', new CylinderGeometry(1.05, 1.05, 0.14, low ? 24 : 48).rotateX(Math.PI / 2).translate(0, 16.55, z + 0.20))
@@ -62,6 +67,7 @@ export function mill({ kit, low, hang, shared }) {
   // The door on the right, ajar, on iron straps
   house.at(3.5 + 1.2, 0, FRONT - 0.15, 0.62, () => { house.lay('board', (m) => { for (const s of ENDS) m.boards((u, y, d) => [u * s - 1.2, y, s * (0.05 + d)], -1.18, 1.18, 0.05, (u) => 2.2 + Math.sqrt(Math.max(0, 1.25 ** 2 - u * u)) - 0.05, { wide: 0.34, deep: 0.05 }) }); for (const q of [0.6, 2.1]) house.geo('iron', new RoundedBoxGeometry(2.0, 0.14, 0.24, 1, 0.02).translate(-1.1, q, 0)) })
   house.lamp(5.5, 3.1, FRONT + 0.75).lamp(-6.6, 3.1, FRONT + 0.75).geo('iron', new RoundedBoxGeometry(0.07, 0.09, 0.95, 1, 0.02).translate(5.5, 5.42, FRONT + 0.42)).geo('iron', new RoundedBoxGeometry(0.07, 0.09, 0.95, 1, 0.02).translate(-6.6, 5.42, FRONT + 0.42))
+  yield
 
   /* The store on the left, under a roof of its own: what is kept at home, whatever the road is like */
   const S = [-X - 0.15, -10.3], sz = [-5.2, -2.0], mid = (S[0] + S[1]) / 2
@@ -79,6 +85,7 @@ export function mill({ kit, low, hang, shared }) {
   lift.lay('cut', (m) => { for (const [face, a, b] of [[(u, y, d) => [u, y, tz[1] + d], T[0], T[1]], [(u, y, d) => [T[1] + d, y, -u], -tz[1], -tz[0]], [(u, y, d) => [-u, y, tz[0] - d], -T[1], -T[0]]]) m.sheet(face, a, b, -0.6, 3.1, 1, 2).wall(face, a, b, [...courses(-0.6, 2.75, row, 9), [2.75, 3.1, 0.16]]) })
   const ridge = (u) => peak - Math.abs(u - tm) * 1.62
   lift.lay('board', (m) => m.boards((u, y, d) => [u, y, tz[1] + d], T[0], T[1], 3.1, ridge, { wide: 0.42 }).boards((u, y, d) => [T[1] + d, y, -u], -tz[1], -tz[0], 3.1, 11.9).boards((u, y, d) => [-u, y, tz[0] - d], -T[1], -T[0], 3.1, (u) => ridge(-u)))
+  yield
   for (const x of [T[0] + 0.12, T[1] - 0.05]) lift.beam(x, 7.5, tz[1] + 0.10, 0.34, 8.9, 0.34, 1, 1, 1)
   for (const q of [3.25, 6.1, 8.15, 11.75]) lift.beam(tm, q, tz[1] + 0.12, 2.7, 0.30, 0.30, 0, q > 11 || q < 4 ? 1 : 0)
   lift.from([T[0] + 0.3, 3.45, tz[1] + 0.1], [tm, 6.0, tz[1] + 0.1], 0.20, 0.24).from([T[1] - 0.2, 3.45, tz[1] + 0.1], [tm, 6.0, tz[1] + 0.1], 0.20, 0.24)
@@ -104,6 +111,7 @@ export function mill({ kit, low, hang, shared }) {
   for (const k of ENDS) works.beam(gx + k * 2.75, 2.6, gz, 0.42, 5.4, 0.42, 1, 1, 1).from([gx + k * 2.7, 4.0, gz], [gx + k * 1.7, 5.15, gz], 0.24, 0.28).lay('cut', (m) => m.block([gx + k * 2.75 - 0.42, gx + k * 2.75 + 0.42], [-0.3, 0.42], [gz - 0.42, gz + 0.42], { bevel: 0.05, ledge: 0.35 }))
   works.beam(gx, 5.32, gz, 6.6, 0.46, 0.46, 0, 1, 1)
   works.lay('cut', (m) => { const R = 2.12, face = (u, y, d) => { const a = u / R; return [gx + Math.sin(a) * (R + d), y, gz + Math.cos(a) * (R + d)] }; m.sheet(face, -Math.PI * R, Math.PI * R, -0.3, 0.72, 30, 1).wall(face, -Math.PI * R, Math.PI * R, courses(-0.3, 0.72, 0.5, 4), { loop: true, size: 0.9 }) })
+  yield
   // The press: two pairs of posts that hold the beam, a bed of stone under the mats
   const [px, pz] = PRESS, hinge = [0.55, 3.15]
   for (const k of ENDS) { works.beam(hinge[0], 2.2, pz + k * 0.62, 0.44, 4.8, 0.36, 1, 1, 1).beam(SCREW - 1.35, 2.3, pz + k * 0.62, 0.32, 4.8, 0.30, 1, 0, 1).from([hinge[0], 0.05, pz + k * 1.55], [hinge[0], 1.75, pz + k * 0.72], 0.2) }
@@ -147,6 +155,7 @@ export function mill({ kit, low, hang, shared }) {
   const lever = new Group(), arm = yard(kit), reach = SCREW - hinge[0]
   arm.beam(reach / 2 + 0.2, 0, 0, reach + 1.5, 0.66, 0.60, 0, 0, 1).beam(reach / 2 - 0.6, 0.44, 0, reach - 1.6, 0.26, 0.46, 0, 0, 0)
   for (const x of [1.1, 2.9, 4.4]) arm.geo('iron', new RoundedBoxGeometry(0.16, 1.02, 0.66, 1, 0.03).translate(x, 0.12, 0))
+  yield
   arm.beam(px - hinge[0], -0.52, 0, 0.72, 0.42, 0.72, 1)
   lever.add(...arm.done().list)
   lever.position.set(hinge[0], hinge[1], pz)
@@ -192,12 +201,14 @@ export function mill({ kit, low, hang, shared }) {
     const pts = a.map(([x, y, z_]) => v(x, y, z_).add(root)); trunk.push(limb(pts, j ? 0.20 : 0.42, 0.05, { along: low ? 16 : 34, around: low ? 7 : 12, seed: 40 + j, ribs: j ? 3 : 5 }))
     const c = new CatmullRomCurve3(pts); for (let i = 0; i < (low ? 26 : 62); i++) { const t = 0.55 + 0.45 * rnd(i, 50 + j), p = c.getPoint(t), d = v(rnd(i, 51 + j) - 0.5, rnd(i, 52 + j) - 0.35, rnd(i, 53 + j) - 0.5).multiplyScalar(1.5); leaves.push({ at: p.add(d.clone().multiplyScalar(0.62)), way: d.add(v(0, 0.2, 0)), size: 0.40 + 0.22 * rnd(i, 54 + j) }) }
   })
+  yield
   const tree = [new Mesh(mergeGeometries(trunk), barkMaterial(shared, low, v(0.36, 0.95, 1.55))), foliage(shared, leaves, { green: 0.55 })]
   // Loose stones at the foot of the walls
   const loose = mason(low, 23); for (let i = 0; i < (low ? 12 : 26); i++) { const s = 0.09 + 0.20 * rnd(i, 32) ** 2; loose.rock(-X + rnd(i, 33) * 2 * X, s * 0.3, FRONT + 0.35 + rnd(i, 34) * 0.4, s) }
   works.geo('cut', loose.done())
 
   const a = house.done(), b = store.done({ more: 1.2 }), c = lift.done(), d = works.done(), e = vat.done()
+  yield
   const screen = hang({ w: W, h: H })
   screen.group.position.set(0, CY, z + 0.40)
   const fire = createFire(shared, [...a.candles, ...b.candles, [-5.1, 0.62, BACK + 1.3, 1.1]])

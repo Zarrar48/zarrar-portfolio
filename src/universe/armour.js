@@ -48,7 +48,7 @@ function atlasOf(skills, icons) {
   return t
 }
 
-export function createArmour(models, citadel, shared, skills, icons, low) {
+export function* createArmour(models, citadel, shared, skills, icons, low) {
   const group = new Group()
   const uniforms = { ...citadel.uniforms, uHeat: { value: 0 }, uGone: { value: 0 } }
   // Two of each: one that hangs before the visitor, and one that he wears. A piece never
@@ -131,6 +131,7 @@ export function createArmour(models, citadel, shared, skills, icons, low) {
       points.set([corner.x - p.mid.x, corner.y - p.mid.y, corner.z - p.mid.z], a * 3)
     }
   })
+  yield
   const cloud = new BufferGeometry()
   cloud.setAttribute('position', new BufferAttribute(points, 3))
   cloud.setAttribute('rand', new BufferAttribute(rand, 4))

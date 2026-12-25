@@ -238,7 +238,7 @@ function porch(out, e, by, far = 3.7, braid = 1) {
 }
 const ARCADE = [-6.2, -4.9, -3.6, 3.6, 4.9, 6.2] // the high windows over the gate
 // Everything carved on the council hall, and what stands around it.
-function dress(kit, group, by, candles) {
+function* dress(kit, group, by, candles) {
   const { outside, low, extra, heart, fade, snowy } = kit, carved = [], gate = (e, x, y, d) => (u, h, q) => front(e)(x + u, y + h, d + q)
   for (const e of ENDS) {
     // Serpents on both posts of the gate, on the beam over it, and up all the gables
@@ -248,14 +248,17 @@ function dress(kit, group, by, candles) {
       const l = walk(line), up_ = (u, h, q) => { const [x, y, nx, ny] = l.at(0.2 + h); return front(e, z + 0.10)(k * (x + nx * u * k), y + 0.02 + ny * u * k, q) }
       carved.push(...serpents(up_, w, l.long - 0.5, { loops: Math.round(l.long / (w * 2.1)), body, thick: body * 0.7, low, heads: false }))
     }
+    yield
     for (const k of ENDS) carved.push(...serpents(gate(e, k * 4.45, 0.72, 3.7 - 0.35 + 0.27), 0.46, 5.2, { loops: 7, body: 0.062, thick: 0.05, low }))
   }
   const wood = carvedWood(kit, outside, { dye: 0.6 })
   group.add(new Mesh(flat(carved), wood))
+  yield
   // Dragons where the boards of the gables cross
   const big = dragon(Math.atan2(2.6, 2.2), low), small = dragon(Math.PI / 4, low).scale(0.50, 0.50, 0.50), heads = []
   for (const [g, y, z] of [[big, 20.7, R + 2.1], [small, 10.75, R + 4.1]]) for (const e of ENDS) for (const k of ENDS) heads.push((k > 0 ? g.clone() : mirror(g)).translate(0, y, e * z + k * e * 0.12))
   group.add(new Mesh(flat(heads), wood))
+  yield
   // A pierced comb along the ridges
   const links = []; for (let z = -14.7; z < 14.8; z += 0.62) if (Math.abs(z) > 3.4) links.push([20.98, z, 1]); for (const e of ENDS) for (let i = 0; i < 6; i++) links.push([11.30, e * (R + 0.9 + i * 0.5), 0.8])
   const crest = many(comb(low).rotateY(Math.PI / 2), piece(outside, `bool inner_ = false; iron(vO * 2.4 + vT.x, N, base, rough, metal); base *= .9; if (vO.y > .5) bronze(vO * 3., .6, N, base, rough, metal); if (N.y > .5) { ${snowy} } ${fade}`, { extra }), links.length)
@@ -265,6 +268,7 @@ function dress(kit, group, by, candles) {
   const post = many(lathe([[0, 3.12], [0.24, 3.12], [0.24, 3.00], [0.17, 2.90], [0.12, 2.72], [0.15, 2.68], [0.12, 2.62], [0.13, 1.62], [0.18, 1.56], [0.18, 1.44], [0.13, 1.38], [0.12, 0.34], [0.17, 0.28], [0.15, 0.20], [0.23, 0.10], [0.23, 0], [0, 0]], low ? 10 : 18), piece(outside, `bool inner_ = false; oak(vO * 1.4 + vT.x * 9., vec3(0., 1., 0.), close, N, base, rough); base *= .85 + .5 * vT.x; float tw_ = sin(atan(vO.x, vO.z) * 4. + vO.y * 11.); if (vO.y > .36 && vO.y < 2.6 && abs(vO.y - 1.5) > .14) { base *= .62 + .5 * smoothstep(-.6, .5, tw_); ao = .6 + .4 * smoothstep(-.8, .2, tw_); } if (abs(vO.y - 1.5) < .075) bronze(vO * 3., .6, N, base, rough, metal); ${fade}`, { extra }), posts.length)
   posts.forEach(([x, z], i) => { post.userData.tone(i, rnd(i, 3), 0, 0, 0); post.userData.put(i, (o) => o.position.set(x, 7.18, z)) })
   group.add(crest, post)
+  yield
   // Rune stones at the gate, firewood along the wall, barrels, and boulders in the snow
   const { slab, snake } = runeStone(low), stones = ENDS.map((k) => [k * 9.9, -(R + 3.0), k * 0.34])
   const at = (g, m) => { const q = many(g, m, 2); stones.forEach(([x, z, a], i) => { q.userData.tone(i, i, 0, 0, 0); q.userData.put(i, (o) => { o.position.set(x, -0.42, z); o.rotation.set(0.03 * (i ? 1 : -1), a, 0.04, 'YXZ') }) }); return q }
@@ -278,10 +282,11 @@ function dress(kit, group, by, candles) {
   group.add(shields(kit, ENDS.flatMap((e) => ENDS.flatMap((k) => [[8.55, 2.35], [10.55, 2.35], [6.55, 4.75]].map(([x, y]) => [k * x, y, e * (Z + 0.30), 0, e > 0 ? 0 : Math.PI, 0.82]))), outside))
   group.add(lanterns(kit, outside, ENDS.flatMap((e) => ENDS.map((k) => [k * 3.55, 4.75, e * (R + 3.65)])), candles))
 }
-function council(kit, group, candles) {
+function* council(kit, group, candles) {
   const { inside, extra, heart, low, lit } = kit, out = [], within = [], NAVE = 6.6, SIDE = 11.6, by = builders(kit)
   const tiles = kit.tiles(), top = [[3.7, 20.0], [3.0, 20.9], [2.1, 22.4], [1.35, 24.2], [0.92, 26.0], [0.58, 28.6], [0.05, 33.4]]
   by.roofs([['gabled', MAIN, -R - 2.1, R + 2.1], ['gabled', AISLE, -R - 1.4, R + 1.4], ...ENDS.map((e) => ['gabled', HOOD, Math.min(e * (R + 0.3), e * (R + 4.1)), Math.max(e * (R + 0.3), e * (R + 4.1))])])
+  yield
   by.roofs([['hipped', top, 0]], { row: low ? 0.8 : 0.46, col: low ? 0.7 : 0.40, fat: 1 })
   for (const e of ENDS) {
     by.wall(front(e), -7.6, 7.6, (u) => 20.3 - Math.abs(u) * 1.145, { door: true, windows: ARCADE.map((u) => [u, 9.1, 0.33, 0.80]), holes: [[0, 14.6, 1.98, 1.98, true]] })
@@ -292,8 +297,10 @@ function council(kit, group, candles) {
     const hoop = (u, w, d) => { const a = u / 2.1; return [e * Math.sin(a) * w, 14.6 + Math.cos(a) * w, e * (Z + d)] }, N = low ? 14 : 20, step = (TAU * 2.1) / N
     for (let i = 0; i < N; i++) by.rock.stone(hoop, i * step, (i + 1) * step, 1.84, 2.36 + (i % 5 ? 0 : 0.14), { push: i % 5 ? 0.30 : 0.38, deep: 0.02, bevel: 0.05 })
   }
+  yield
   for (const k of ENDS) { by.wall(flank(k, SIDE), -13.7, 13.7, 5.75, { windows: [-7.8, -3.9, 0, 3.9, 7.8].map((u) => [u, 3.55, 0.24, 0.46, 1]) }); by.wall(flank(k, 7.55), -13.7, 13.7, 11.8, { v0: 8.8, foot: 0, windows: every(3.7, 12).map((u) => [u, 10.35, 0.30, 0.36]) }) }
   group.add(new Mesh(gabled(MAIN, -R - 2.1, R + 2.1), tiles), new Mesh(gabled(AISLE, -R - 1.4, R + 1.4), tiles), new Mesh(flat(ENDS.map((e) => hood(e, R + 0.3, R + 4.1))), tiles), new Mesh(hipped(top), tiles), ...by.done())
+  yield
   const rose = /* glsl */ `{ vec2 q = vec2(vUv.x, vUv.y - 14.6); float r = length(q), an = atan(q.x, q.y); if (r < 1.95) { float petal = cos(an * 3.) * .5 + .5, hole = max(r - 1.42 + .12 * (1. - petal), .16 - r + .22 * (1. - petal)), bar = abs(fract(an / 6.28318 * 6. + .5) - .5) * r * 1.05; hole = max(hole, .10 - bar); N = F; if (hole < 0.) { glow = ${lit} * (inner_ ? .12 : 1.35) * smoothstep(.0, -.10, hole) * (.8 + .5 * fbm3(vec3(q * 1.6, uTime * .25))); base *= .1; metal = 0.; } else { bronze(vec3(vUv, 0.), .75, N, base, rough, metal); ao = 1.; if (r > 1.51) { vec4 b = relief(uBraid, vec2((r - 1.50) / .42, an * 2.2), normalize(H * q.x + vec3(0., q.y, 0.)), normalize(H * q.y - vec3(0., q.x, 0.)), 1.8, N); base *= .3 + b.b; ao = .4 + .6 * b.b; } } } }`
   group.add(new Mesh(flat(bothEnds(shape([[-SIDE, -0.4], [-SIDE, 5.7], [-7.6, 9.2], [-7.6, 11.6], [0, 20.3], [7.6, 11.6], [7.6, 9.2], [SIDE, 5.7], [SIDE, -0.4]]))), kit.staves(`${kit.band(6.75, 0.62)} ${kit.band(11.9, 0.60)} ${rose} ${kit.window_('vec2(abs(vUv.x) - 4.9 - 1.3 * clamp(floor((abs(vUv.x) - 4.9) / 1.3 + .5), -1., 1.), vUv.y - 9.1)', 0.33, 0.80, 1.05)} ${kit.window_('vec2(abs(vUv.x) - 9.6, vUv.y - 4.15)', 0.26, 0.42, 0.95)}`)))
   group.add(new Mesh(flat(ENDS.flatMap((k) => [wallOf(2 * R + 0.7, -0.4, 5.9).rotateY((k * Math.PI) / 2).translate(k * SIDE, 0, 0), wallOf(2 * R + 0.7, 8.8, 11.8).rotateY((k * Math.PI) / 2).translate(k * 7.55, 0, 0)]).concat([0, 1, 2, 3].map((k) => wallOf(5, 16, 21).translate(0, 0, 2.5).rotateY((k * TAU) / 4)))), kit.staves(`if (vUv.y < 6.5) { ${kit.band(1.5, 0.62)} ${kit.window_('vec2(mod(vUv.x + 1.95, 3.9) - 1.95, vUv.y - 3.55)', 0.24, 0.46, 0.95)} } else if (vUv.y < 14.) ${kit.window_('vec2(mod(vUv.x + 1.85, 3.7) - 1.85, vUv.y - 10.35)', 0.30, 0.36)} else ${kit.window_('vec2(mod(vUv.x + .75, 1.5) - .75, vUv.y - 19.1)', 0.26, 0.42, 1.1)}`)))
@@ -305,7 +312,8 @@ function council(kit, group, candles) {
   }
   for (const k of ENDS) for (let i = 0; i < 6; i++) out.push([k * (SIDE + 0.22), 3.32, -9.75 + i * 3.9, 0.42, 4.56, 0.40, 1, 0, 0])
   out.push([0, 20.72, 0, 0.42, 0.52, 2 * R + 4.3, 2, 0, 0])
-  dress(kit, group, by, candles)
+  yield* dress(kit, group, by, candles)
+  yield
   // Inside: two rows of columns, plates, cross beams, rafters, long benches
   const zs = [-11, -7.4, -3.7, 0, 3.7, 7.4, 11]
   for (const k of ENDS) {
@@ -338,11 +346,14 @@ function council(kit, group, candles) {
 }
 
 // ---------------------------------------- 2. The counting house: business systems
-function counting(kit, group, candles) {
+function* counting(kit, group, candles) {
   const { inside, outside, low } = kit, out = [], within = [], X = 11.0, by = builders(kit)
   const one = [[15.0, 12.2], [13.4, 13.0], [11.4, 14.8], [9.3, 17.3]], two = [[11.6, 20.6], [10.0, 21.4], [8.0, 23.2], [6.0, 25.8]], top = [[8.0, 28.0], [6.6, 28.8], [4.6, 31.0], [2.8, 34.2], [1.3, 38.0], [0.1, 42.6]]
   group.add(new Mesh(flat([hipped(one, 2.0), hipped(two, 1.4), hipped(top, 0.3)]), kit.tiles({ row: 0.62, col: 0.52, more: 1.5 })))
-  by.roofs([['hipped', one, 2.0], ['hipped', two, 1.4]]); by.roofs([['hipped', top, 0.3]], { row: low ? 1 : 0.58, col: low ? 0.9 : 0.50 })
+  by.roofs([['hipped', one, 2.0], ['hipped', two, 1.4]]);
+  yield
+  by.roofs([['hipped', top, 0.3]], { row: low ? 1 : 0.58, col: low ? 0.9 : 0.50 })
+  yield
   // The strong room below is laid in stone, the storeys above it are timber.
   const rows = courses(-0.5, 7.5, 0.80, 4), H_ = rows.map(([a, b], i) => [a, b, i < 2 ? 0.10 : 0]), slits = [[-7.6, 4.2, 0.30, 0.80], [7.6, 4.2, 0.30, 0.80]], at_ = (v0, v1) => slits.filter(([, v_, w, h]) => v1 > v_ - h - w && v0 < v_ + h + w).map(([u, , w]) => [u - w - 0.17, u + w + 0.17])
   for (const e of ENDS) {
@@ -354,7 +365,9 @@ function counting(kit, group, candles) {
     // Rails and studs that hold the boards
     for (const [x, z, a, b] of [[12.2, 14.5, 9.05, 12.35], [8.6, 10.3, 18.25, 20.95], [5.5, 6.7, 25.7, 28.25]]) for (const y of [a, b]) out.push([0, y, e * (z + 0.20), 2 * x, 0.24, 0.26, 0, y === a && x > 12 ? 2 : 0, 0], [e * (x + 0.20), y, 0, 0.26, 0.24, 2 * z, 2, 0, 0])
   }
+  yield
   group.add(...by.done(1.4))
+  yield
   // Two metres of stone walls below, timber that leans out over them above
   group.add(new Mesh(flat([...bothEnds(shape([[-X, -0.5], [-X, 7.6], [X, 7.6], [X, -0.5]])), ...ENDS.map((k) => wallOf(2 * Z, -0.5, 7.6).rotateY((k * Math.PI) / 2).translate(k * X, 0, 0))]), kit.blocks(`${kit.window_('vec2(abs(vUv.x) - 7.6, vUv.y - 4.2)', 0.30, 0.80, 0.95)}`)))
   const box = (x, z, y0, y1) => [...bothEnds(wallOf(2 * x, y0, y1), z), ...ENDS.map((k) => wallOf(2 * z, y0, y1).rotateY((k * Math.PI) / 2).translate(k * x, 0, 0))]
@@ -366,6 +379,7 @@ function counting(kit, group, candles) {
   // Corners of the roofs roll up
   const corners = []
   for (const [x, y, z, s] of [[15.0, 12.3, 17.0, 1], [11.6, 20.7, 13.0, 0.85], [8.0, 28.1, 8.3, 0.7]]) for (const k of ENDS) for (const e of ENDS) corners.push(curl(0.55, 0.9 * s, 0.62 * s, 0.26 * s, low, 1.6).rotateY(-Math.atan2(e, k)).translate(k * x, y, e * z))
+  yield
   group.add(kit.curls(flat(corners)))
   // A golden balance on the top
   const scale = new Group(), gold = kit.metal(outside, 1), arm = new Mesh(flat([new CylinderGeometry(0.10, 0.10, 5.2, 8).rotateZ(Math.PI / 2), new SphereGeometry(0.26, 14, 10), ...ENDS.flatMap((k) => [lathe([[0, -2.05], [0.62, -1.92], [0.92, -1.60], [0.98, -1.62], [0.66, -2.02], [0, -2.18]], 24).translate(k * 2.5, 0, 0), ...[0, 1, 2].map((i) => { const a = (i * TAU) / 3; return new CylinderGeometry(0.022, 0.022, 1.82, 4).rotateZ(-0.52).translate(0.46, -0.80, 0).rotateY(a).translate(k * 2.5, 0, 0) })])]), gold)
@@ -393,7 +407,7 @@ function counting(kit, group, candles) {
 }
 
 // ------------------------------------------------------ 3. The well house: backend
-function wellhouse(kit, group, candles) {
+function* wellhouse(kit, group, candles) {
   const { inside, outside, low } = kit, out = [], within = [], n = (x) => Math.round(x * (low ? 0.6 : 1)), gap = 0.325, by = builders(kit)
   const low_ = [[18.6, 4.5], [17.0, 5.2], [14.8, 6.7], [12.2, 8.9], [9.2, 11.6]], high = [[11.4, 13.3], [10.0, 14.1], [7.6, 16.2], [4.9, 19.4], [2.8, 22.6]], cap = [[4.3, 25.6], [3.3, 26.2], [1.9, 28.0], [0.75, 30.6], [0.05, 33.6]]
   const tiles = kit.tiles({ row: 0.56, col: 0.50 })
@@ -401,12 +415,16 @@ function wellhouse(kit, group, candles) {
   group.add(new Mesh(flat([0, 1].map((k) => round([[Z, -0.5], [Z, 7.6]], n(60), k * Math.PI + gap, Math.PI - 2 * gap)).concat([round([[9.3, 11.0], [9.3, 14.2]], n(84))])), kit.staves(`if (abs(vUv.y - 3.1) < 1.) { ${kit.band(3.6, 0.62)} } ${kit.window_('vec2(mod(vUv.x + 1.3, 2.6) - 1.3, vUv.y - 5.9)', 0.24, 0.40, 0.9)}`)))
   group.add(new Mesh(flat([...bothEnds(shape([[-4.5, -0.5], [-4.5, 6.4], [0, 10.9], [4.5, 6.4], [4.5, -0.5]])), ...ENDS.flatMap((k) => ENDS.map((e) => wallOf(1.6, -0.5, 6.8).rotateY((k * Math.PI) / 2).translate(k * 4.45, 0, e * 12.75)))]), kit.staves(kit.band(6.75, 0.5))))
   for (const e of ENDS) porch(out, e, by)
-  by.roofs([['round', low_], ['round', high]], { row: low ? 1.2 : 0.78, col: low ? 1.1 : 0.66 }); by.roofs([['round', cap]], { row: low ? 0.8 : 0.5, col: low ? 0.7 : 0.42, fat: 1 })
+  by.roofs([['round', low_], ['round', high]], { row: low ? 1.2 : 0.78, col: low ? 1.1 : 0.66 });
+  yield
+  by.roofs([['round', cap]], { row: low ? 0.8 : 0.5, col: low ? 0.7 : 0.42, fat: 1 })
   by.roofs(ENDS.map((e) => ['gabled', HOOD, Math.min(e * (R - 2.6), e * (R + 4.1)), Math.max(e * (R - 2.6), e * (R + 4.1))]))
   for (const k of [0, 1]) { const u0 = (k * Math.PI + gap) * Z, u1 = ((k + 1) * Math.PI - gap) * Z, at_ = []; for (let i = Math.ceil((u0 + 0.8) / 2.6); i * 2.6 < u1 - 0.8; i++) at_.push([i * 2.6, 5.9, 0.24, 0.40]); by.wall(bent(Z), u0, u1, 7.6, { windows: at_ }) }
+  yield
   by.wall(bent(9.3), 0, TAU * 9.3, 14.2, { v0: 11.0, foot: 0 })
   for (const e of ENDS) { by.wall(front(e), -4.5, 4.5, (u) => 10.9 - Math.abs(u), { door: true }); out.push([0, 6.98, e * (Z + 0.22), 8.9, 0.40, 0.36, 0, 2, 0]) }
   group.add(...by.done())
+  yield
   // Posts all the way round, that carry the lower roof, each on a stone
   for (let i = 0; i < 20; i++) { const a = ((i + 0.5) / 20) * TAU, s = Math.sin(a), c = Math.cos(a); if (Math.abs(s) * 17 >= 6) group.userData.stones = [...(group.userData.stones ?? []), [s * 17, c * 17]] }
   for (let i = 0; i < 20; i++) { const a = ((i + 0.5) / 20) * TAU, s = Math.sin(a), c = Math.cos(a); if (Math.abs(s) * 17 < 6) continue; out.push([s * 17, 2.2, c * 17, 0.46, 5.4, 0.46, 1, 1, 1, 0, 0, a]) }
@@ -429,7 +447,7 @@ function wellhouse(kit, group, candles) {
 }
 
 // ------------------------------------------------ 4. The weaving house: mobile apps
-function weaving(kit, group, candles) {
+function* weaving(kit, group, candles) {
   const { inside, outside, extra, fade, low, heart } = kit, out = [], L = 16.0, by = builders(kit)
   const hull = (z, b, k = 1) => { const t = Math.abs(z) / L, H = 14.2 + 7.6 * t ** 2.3, W = 13.0 - 1.4 * t * t, y0 = 0.3 + 1.0 * t * t, f = (b * Math.PI) / 2; return [W * k * Math.cos(f) ** 0.86 * (1 - 0.10 * Math.sin(2 * f)), y0 + (H * k - y0) * Math.sin(f) ** 1.08] }
   // The roof is a hull: long planks that lap over each other, with rivets
@@ -441,12 +459,15 @@ function weaving(kit, group, candles) {
     const shift = (r % 2) * 0.5, a = -L + (Math.max(0, c - shift) * 2 * L) / COLS, b = -L + (Math.min(COLS, c + 1 - shift) * 2 * L) / COLS
     by.plank.stone(skin, a, b, (r / ROWS) * 21 - 0.04, ((r + 1) / ROWS) * 21, { push: 0.09, lap: 0.055, gap: 0.006, bevel: 0.03, deep: 0.10, worn: 0.5 })
   }
+  yield
   // The front: a gable of staves under the hull, warp threads strung over it
   const roofAt = (u) => { let y = 0; for (let b = 0; b <= 1; b += 0.01) { const [x, h] = hull(Z, b, 0.985); if (x >= Math.abs(u)) y = h } return y }, side_ = hull(Z, 0, 0.985)[0] - 0.05
   for (const e of ENDS) { by.wall(front(e), -side_, side_, (u) => Math.max(1.2, roofAt(u) - 0.1), { door: true, windows: [[-8.9, 3.6, 0.28, 0.55, 1], [8.9, 3.6, 0.28, 0.55, 1]] }); out.push([0, 6.98, e * (Z + 0.22), 21.6, 0.40, 0.36, 0, 2, 0]) }
+  yield
   group.add(...by.done())
   const outline = (z, k) => { const pts = []; for (let i = 0; i <= 14; i++) { const [x, y] = hull(z, i / 14, k); pts.push([x, y]) } return [[pts[0][0], -0.5], ...pts, ...pts.slice(0, -1).reverse().map(([x, y]) => [-x, y]), [-pts[0][0], -0.5]].reverse() }
   group.add(new Mesh(flat(bothEnds(shape(outline(Z, 0.985)))), kit.staves(`${kit.band(6.75, 0.62)} ${kit.window_('vec2(abs(vUv.x) - 8.9, vUv.y - 3.6)', 0.28, 0.55, 0.9)}`)))
+  yield
   const threads = [], N = low ? 26 : 44
   for (const e of ENDS) for (let i = 0; i <= N; i++) { const x = (i / N) * 15.2 - 7.6, top = (() => { let y = 9.6; for (let b = 0; b < 1; b += 0.01) { const [hx, hy] = hull(L - 0.7, b, 0.97); if (hx >= Math.abs(x)) y = hy } return y })(); if (top > 10.2) threads.push(new CylinderGeometry(0.028, 0.028, top - 9.4, 4).translate(x, (top + 9.4) / 2, e * (L - 0.7))) }
   group.add(new Mesh(flat(threads), piece(outside, `bool inner_ = false; float id = floor(vO.x / ${(15.2 / N).toFixed(4)} + .5); base = vec3(.30, .26, .20) * (.6 + .5 * hash(vec3(id, 1., 1.))); rough = .9; float run_ = pow(.5 + .5 * sin(vO.y * .9 - uTime * 1.5 + abs(vO.x) * .55), 18.), woven = step(vO.y, 10.7 + .9 * sin(vO.x * .7)); glow = uTint * (.22 + 1.7 * run_ + uLive); if (woven > .5) { base = uTint * uTint * .2; } ${fade}`, { extra })))
@@ -462,6 +483,7 @@ function weaving(kit, group, candles) {
     stems.push(tapered(new CatmullRomCurve3(pts), low ? 60 : 120, 10, (t) => 0.52 * (1 - 0.60 * t) + (t > 0.97 ? 0.16 : 0)))
     for (const k of ENDS) { const rim = []; for (let i = 0; i <= 16; i++) { const [x, y] = hull(L, i / 16, 1.005); rim.push(v(k * x, i ? y : -0.4, e * (L + 0.05))) } stems.push(tapered(new CatmullRomCurve3(rim), low ? 40 : 80, 8, () => 0.36)) }
   }
+  yield
   const keel = []
   for (let i = 0; i <= 12; i++) { const z = -10 + (i / 12) * 20; keel.push(v(0, hull(z, 1)[1] + 0.10, z)) }
   group.add(kit.curls(flat([...stems, tapered(new CatmullRomCurve3(keel), 40, 8, () => 0.34)])))
@@ -471,6 +493,7 @@ function weaving(kit, group, candles) {
   const ribs = []
   for (let i = 0; i <= 8; i++) { const z = -12 + i * 3, pts = []; for (let j = 0; j <= 24; j++) { const b = j / 12, k = b <= 1 ? 1 : -1, [x, y] = hull(z, b <= 1 ? b : 2 - b, 0.965); pts.push(v(k * x, y, z)) } ribs.push(tapered(new CatmullRomCurve3(pts), low ? 40 : 80, 6, () => 0.26)) }
   const rib = new Mesh(flat(ribs), piece(inside, `bool inner_ = true; oak(vO * .9, vec3(.3, .9, 0.), close, N, base, rough); base *= .9; ${heart}`, { extra }))
+  yield
   const poles = [], skeins = []
   for (const k of ENDS) for (const z of [-7.5, -1.5, 4.5, 10.5]) { poles.push([k * 7.6, 7.2, z, 5.2, 0.14, 0.14, 0, 0, 0]); for (let i = 0; i < 6; i++) skeins.push([k * (5.5 + i * 0.84), 7.1, z, rnd(i + z, k + 3)]) }
   for (const z of [-9, -3, 3, 9]) poles.push([0, 11.2, z, 13.4, 0.42, 0.42, 0, 1, 0])
@@ -485,10 +508,11 @@ function weaving(kit, group, candles) {
 }
 
 // shared, carved: light and carvings. tint: the colour of the job. index: which house.
-export function createHouse(shared, carved, tint, index, low) {
+export function* createHouse(shared, carved, tint, index, low) {
   const group = new Group(), kit = workshop(shared, carved, tint, index, low), candles = []
-  const made = [council, counting, wellhouse, weaving][index % 4](kit, group, candles)
+  const made = yield* [council, counting, wellhouse, weaving][index % 4](kit, group, candles)
   const spots = ground(kit, group, { tint, wide: [1, 1.05, 1.08, 1.06][index % 4] })
+  yield
   const { doors, bowls } = doorways(kit, group, made.out, made.board)
   group.add(kit.wood(kit.outside, made.out))
   const [gx, gz] = made.gate ?? [7.4, R + 3.4], fires = made.fires.map(([x, z]) => v(x, 2.4, z)), gate = [v(-gx, 2.0, -gz), v(gx, 2.0, -gz)]

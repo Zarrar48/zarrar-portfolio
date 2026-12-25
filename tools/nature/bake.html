@@ -1,0 +1,101 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#345"><script>
+/* Works out two pictures for the free flight, once, so that no visitor has to:
+   clouds: 8 clouds, 512 x 256 each. r: light from above, g: from the right, b: from the left, a: how thick.
+   leaves: 4 twigs of an ash, 512 x 512 each. r: light and shade, g: which leaf, b: how far out, a: shape.
+   boughs: 2 boughs of a fir, 512 x 512 each, growing upwards. r: light and shade, g: which twig, b: snow, a: shape. */
+const NOISE = `float h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
+vec3 h33(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
+float n3(vec3 p){vec3 i=floor(p),f=p-i;f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float puff(vec3 p){vec3 i=floor(p),f=p-i;float d=1.;for(int z=-1;z<=1;z++)for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec3 o=vec3(x,y,z),q=o+h33(i+o)-f;d=min(d,dot(q,q));}return 1.-sqrt(d);}
+float soft(vec3 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n3(p);p=p*2.1+3.7;a*=.5;}return s;}`
+/* A cloud is a heap of round shapes on a flat floor. Round noise of three sizes gives it its
+   heads, and the rim is eaten away by finer noise, so it never ends in a hard line. */
+window.clouds = () => {
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 512
+  const gl = c.getContext('webgl2', { preserveDrawingBuffer: true, premultipliedAlpha: false, alpha: true })
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); return o }
+  const p = gl.createProgram()
+  gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){vec2 q=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(q,0.,1.);}'))
+  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float; out vec4 o; uniform float id; uniform vec2 at; ${NOISE}
+float heap(vec3 p){float s=0.;
+  for(int i=0;i<24;i++){float f=float(i);vec3 r=h33(vec3(id*3.1,f,1.)),q=h33(vec3(id*1.7,f,9.));float x=(r.x-.5)*1.42,up=max(0.,1.-1.25*abs(x+(h3(vec3(id,2.,2.))-.5)*.6));
+    float R=.105+.135*r.z*(.3+up);vec3 c=vec3(x,-.20+R*.5+.36*r.y*r.y*up,(q.x-.5)*.55),d=(p-c)/(R*vec3(1.30,.96,1.2));s+=exp(-dot(d,d)*1.5);}
+  return s;}
+// High thin clouds: threads that the wind has drawn out
+float thread(vec3 p){float w=soft(vec3(p.x*1.5,p.y*6.+soft(p*2.2+id)*3.,p.z*3.)+id*9.),f=soft(vec3(p.x*5.,p.y*30.+w*9.,p.z*8.)+id*3.);return max(0.,w*.75+f*.42-.56)*2.1*smoothstep(1.,.15,length(vec2(p.x*1.03,(p.y+.06*sin(p.x*3.+id))*2.7)))*smoothstep(.34,.0,abs(p.z));}
+float dens(vec3 p,float fine){if(id>5.5)return clamp(thread(p),0.,1.)*.42;
+  float s=heap(p+(vec3(n3(p*4.+id),n3(p*4.+id+9.),n3(p*4.+id+17.))-.5)*.10);if(s<.08)return 0.;
+  float a=puff(p*6.+id*7.)*.58+puff(p*13.+id*3.)*.27;if(fine>.5)a+=puff(p*29.+id)*.15;else a+=.08;
+  float d=s*.92-.30-(1.-a)*.98,rim=smoothstep(.9,.0,d);if(fine>.5)d-=rim*((1.-soft(p*vec3(11.,14.,11.)+id*5.))*.62-.27);
+  d*=smoothstep(-.27,-.13,p.y+(n3(p*7.)-.5)*.07)*smoothstep(.99,.74,abs(p.x))*smoothstep(.49,.38,abs(p.y));return clamp(d*1.15,0.,1.);}
+float reach(vec3 p,vec3 l){float s=0.;for(int i=0;i<6;i++){float t=.020*pow(1.55,float(i));s+=dens(p+l*t,0.)*t*1.3;}return exp(-s*7.)*.66+exp(-s*2.2)*.24+exp(-s*.6)*.10;}
+void main(){vec2 u=(gl_FragCoord.xy-at)/vec2(512.,256.);u.y=1.-u.y;vec3 p=vec3(u.x*2.-1.,u.y-.5,.62)*vec3(.94,.80,1.)-vec3(0.,.035,0.);float T=1.;vec3 L=vec3(0.);const float dz=1.24/92.;
+  p.z-=dz*h3(vec3(gl_FragCoord.xy,3.));
+  for(int i=0;i<92;i++){float d=dens(p,1.);if(d>.004){float a=1.-exp(-d*dz*19.);vec3 k=vec3(reach(p,normalize(vec3(.05,1.,.20))),reach(p,normalize(vec3(1.,.38,.40))),reach(p,normalize(vec3(-1.,.38,.40))));k*=1.-.45*exp(-d*3.2);L+=T*a*k;T*=1.-a;if(T<.01)break;}p.z-=dz;}
+  float A=1.-T;o=vec4(A>.004?L/A*1.45:vec3(.6),smoothstep(.0,.96,A));}`))
+  gl.linkProgram(p); gl.useProgram(p); gl.enable(gl.SCISSOR_TEST); gl.viewport(0, 0, 2048, 512)
+  const U = (n) => gl.getUniformLocation(p, n), px = new Uint8Array(4)
+  for (let i = 0; i < 8; i++) for (let k = 0; k < 32; k++) { const x = (i % 4) * 512, y = Math.floor(i / 4) * 256; gl.scissor(x + (k % 8) * 64, y + Math.floor(k / 8) * 64, 64, 64); gl.uniform1f(U('id'), i); gl.uniform2f(U('at'), x, y); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px) }
+  const all = new Uint8Array(2048 * 512 * 4); gl.readPixels(0, 0, 2048, 512, gl.RGBA, gl.UNSIGNED_BYTE, all)
+  let s = ''; for (let i = 0; i < all.length; i += 32768) s += String.fromCharCode(...all.subarray(i, i + 32768)); return btoa(s)
+}
+window.leaves = () => {
+  const c = document.createElement('canvas'); c.width = c.height = 1024
+  const g = c.getContext('2d'); let n = 5; const rnd = () => { n = (n * 16807) % 2147483647; return n / 2147483647 }
+  const col = (r, h, d) => `rgb(${Math.max(0, Math.min(255, r))},${h},${d})`
+  const leaflet = (x, y, a, long, hue, far, lit) => {
+    g.save(); g.translate(x, y); g.rotate(a); const w = long * .23, sh = 105 + 80 * lit
+    const half = (s, k) => { g.fillStyle = col(sh * k, hue, far); g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(s * w * 1.15, long * .22, s * w * .95, long * .66, 0, long); g.closePath(); g.fill() }
+    half(1, 1.12); half(-1, .80); g.strokeStyle = col(sh * 1.35, hue, far); g.lineWidth = 1.1; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, long * .95); g.stroke()
+    g.strokeStyle = col(sh * .62, hue, far); g.lineWidth = .6; for (let i = 1; i < 6; i++) for (const s of [-1, 1]) { g.beginPath(); g.moveTo(0, long * i * .14); g.lineTo(s * w * .7, long * (i * .14 + .13)); g.stroke() }
+    g.restore()
+  }
+  const stem = (x, y, a, long, far) => {
+    const hue = Math.floor(rnd() * 255), bend = (rnd() - .5) * .5, lit = .25 + .75 * rnd(); g.save(); g.translate(x, y); g.rotate(a)
+    g.strokeStyle = col(70, hue, far); g.lineWidth = 2.2; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(bend * long * .3, long * .5, bend * long, long * .9); g.stroke()
+    const at = (t) => [2 * (1 - t) * t * bend * long * .3 + t * t * bend * long, 2 * (1 - t) * t * long * .5 + t * t * long * .9]
+    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { const [px, py] = at(.26 + i * .21); leaflet(px, py, -s * (1.05 - i * .10) + (rnd() - .5) * .3, long * (.40 - i * .025), hue, far, lit * (.8 + .3 * rnd())) }
+    const [px, py] = at(1); leaflet(px, py, -bend * .8, long * .40, hue, far, lit); g.restore()
+  }
+  for (let k = 0; k < 4; k++) {
+    g.save(); g.beginPath(); g.rect((k % 2) * 512 + 2, Math.floor(k / 2) * 512 + 2, 508, 508); g.clip(); g.translate((k % 2) * 512 + 256, Math.floor(k / 2) * 512 + 256)
+    for (let ring = 0; ring < 4; ring++) { const N = [17, 15, 11, 6][ring]; for (let i = 0; i < N; i++) { const a = (i / N) * 6.283 + rnd() * .5 + ring, r = [118, 78, 38, 8][ring] * (.75 + .5 * rnd()), long = [122, 112, 104, 96][ring] * (.8 + .35 * rnd()); stem(-Math.sin(a) * r, Math.cos(a) * r, a + (rnd() - .5) * .8, long, 235 - ring * 0 - [0, 50, 100, 150][3 - ring]) } }
+    g.restore()
+  }
+  return c.toDataURL('image/png').split(',')[1]
+}
+window.boughs = () => {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512
+  const g = c.getContext('2d'); let n = 11; const rnd = () => { n = (n * 16807) % 2147483647; return n / 2147483647 }, some = (a, b) => a + (b - a) * rnd()
+  g.lineCap = 'round'
+  // A twig with needles on both sides, which lie flat and point forwards. Snow lies along its middle.
+  const twig = (x, y, a, long, lit, thick) => {
+    const hue = Math.floor(rnd() * 255), bow = some(-.16, .16), at = (t) => [x + Math.sin(a + bow * t) * long * t, y - Math.cos(a + bow * t) * long * t], N = Math.round(long * .62)
+    g.strokeStyle = `rgb(${50 + 40 * lit},${hue},0)`; g.lineWidth = thick; g.beginPath(); g.moveTo(x, y); for (let i = 1; i <= 6; i++) g.lineTo(...at(i / 6)); g.stroke()
+    for (const pass of [0, 1]) for (let i = 0; i < N; i++) for (const s of [-1, 1]) {
+      const t = (i + rnd()) / N, [px, py] = at(t), l = (21 - 8 * t) * some(.7, 1.15) * (pass ? .78 : 1), w = a + bow * t + s * some(.55, 1.05) * (1 - .45 * t), r = (pass ? 84 : 30) + 170 * lit * some(.1, 1) ** 1.6 * (pass ? 1 : .4)
+      g.strokeStyle = `rgb(${Math.min(255, r)},${hue},0)`; g.lineWidth = some(1.0, 1.9); g.beginPath(); g.moveTo(px, py); g.quadraticCurveTo(px + Math.sin(w) * l * .6, py - Math.cos(w) * l * .6, px + Math.sin(w - s * .22) * l, py - Math.cos(w - s * .22) * l); g.stroke()
+    }
+    return at
+  }
+  // Snow: small heaps that leave the ends of the needles free
+  const heap = (at, long, much) => { for (let i = 0; i < long * .34 * much; i++) { const t = .12 + .80 * rnd(), [x, y] = at(t), r = some(2, 5.6) * (1.15 - .6 * t), q = Math.floor(some(168, 255)); g.fillStyle = `rgba(${q},128,255,${some(.55, 1)})`; g.beginPath(); g.ellipse(x + some(-3, 3), y + some(-3, 3), r * some(.8, 1.5), r, rnd() * 3, 0, 7); g.fill() } }
+  for (let k = 0; k < 2; k++) {
+    g.save(); g.beginPath(); g.rect(k * 512 + 3, 3, 506, 506); g.clip()
+    const X = k * 512 + 256, main = (t) => [X + Math.sin(t * 2.6 + k * 2) * 9 * t, 506 - 470 * t], twigs = []
+    for (let i = 0; i < 11; i++) for (const s of [-1, 1]) { const t = .05 + .87 * ((i + .5 * (s > 0) + some(-.25, .25)) / 11), [x, y] = main(t), wide = Math.min(1, .42 + t * 2.6) * (1 - t * .96) ** .72, a = s * (.98 - .46 * t + some(-.12, .12)); twigs.push([x, y, a, 270 * wide * some(.76, 1.08) * (k ? .92 : 1), t]) }
+    // The ones near the stem lie under the ones further out.
+    for (const [x, y, a, long, t] of twigs) {
+      if (long < 16) continue
+      const lit = some(.35, 1), at = twig(x, y, a, long, lit, 3.2), side = Math.sign(a)
+      for (let j = 0; j < Math.floor(long / 44); j++) { const u = .26 + .56 * j / Math.max(1, Math.floor(long / 44) - 1), [px, py] = at(u); for (const z of [-1, 1]) twig(px, py, a + z * some(.52, .78), long * (.36 - .20 * u) * some(.8, 1.1), lit * some(.8, 1), 2) }
+      heap(at, long, (.35 + .9 * rnd() ** 1.5) * (1 - .35 * t) * (side ? 1 : 1))
+    }
+    g.strokeStyle = 'rgb(84,30,0)'; g.lineWidth = 7; g.beginPath(); g.moveTo(...main(0)); for (let i = 1; i <= 12; i++) { g.lineTo(...main(i / 12 * .96)) } g.stroke()
+    twig(...main(.90), .0, 46, .9, 3); heap(main, 470, .55)
+    g.restore()
+  }
+  return c.toDataURL('image/png').split(',')[1]
+}
+</script>

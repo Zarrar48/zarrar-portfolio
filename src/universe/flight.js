@@ -1,8 +1,9 @@
-import { AdditiveBlending, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Object3D, Quaternion, ShaderMaterial, Vector3 } from 'three'
+import { AdditiveBlending, Color, CylinderGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Object3D, Quaternion, ShaderMaterial, Vector3 } from 'three'
 import { fresh } from '../again'
-import { beat, createBird, heave, lag, spring } from './bird'
-import { light, noise } from './glsl'
-import { clamp, ease, v } from './kit'
+import { beat, createBird, heave, keys, lag, spring } from './bird'
+import { noise } from './glsl'
+import { clamp, ease, rnd, v } from './kit'
+import { brink, HIGH, LOW, seaAt } from './ocean'
 import { loadSolid } from './solid'
 
 // The flight: the visitor is the raven, and the whole world lies under it. The king's
@@ -12,7 +13,8 @@ const UP = v(0, 1, 0), Z = v(0, 0, 1), mix = (a, b, t) => a + (b - a) * t
 const clampTo = (x, a, b) => Math.min(b, Math.max(a, x))
 const damp = (a, b, rate, dt) => mix(a, b, 1 - Math.exp(-rate * dt))
 const turnBy = (d) => Math.atan2(Math.sin(d), Math.cos(d))
-const FREE = 78 // how far from the ways the raven may go
+const FREE = 105 // how far from the ways the raven may go
+const CEILING = 175 // and how high
 
 // Everything it can do is in its hands: forward where the visitor looks, to the sides, up
 // and down. Walls, planks, branches and rock hold it back.
@@ -20,16 +22,18 @@ const REST = 0.30 // how far the view looks down by itself
 
 // spots: { id, x, z, floor, high, far, reach, top, back, tint }. high: how far over the floor it
 // flies by itself. far: how far behind it the eye is. top: how high the house is. loose: it
-// moves, or hangs in the air, and says nothing about how high the land is.
+// moves, or hangs in the air, and says nothing about how high the land is. perch: () => { at,
+// away }, where it can sit down there, and the side it is free on.
 // houses: { p, dir, side, core }, the halls it can fly through. movers: () => boxes that move,
 // { p, turn, parts: [[x, y, z, wide, high, long], ...] }.
 const INSIDE = 8.2, WALL = 13, SIZE = 1.6 // how far the eye is in a hall, half a hall, how large the raven is drawn
-export function createFlight(models, citadel, low, { feathers }, spots, ways, houses = [], movers = () => []) {
+export function* createFlight(models, citadel, low, { feathers }, spots, ways, houses = [], movers = () => [], wood = null) {
   // The moon and the northern lights fall on it from all sides, so it stands out against
   // the dark land.
   // It is lit from behind the visitor, so that the side they see is never a black shape.
   const lit_ = { ...citadel.uniforms, uKeyDir: { value: v(0, 1, 0) }, uDense: { value: 0.0012 }, uKeyCol: { value: new Color(6.4, 6.3, 6.2) }, uRimCol: { value: new Color(11.5, 14.0, 17.0) }, uAmb: { value: new Color(1.7, 1.9, 2.2) }, uGone: { value: 0 } }
   const group = new Group(), bird = new Group(), frame = createBird(models, lit_, feathers, low)
+  yield
   frame.group.position.set(0, -0.22, 0)
   bird.add(frame.group)
   group.add(bird)
@@ -39,7 +43,7 @@ export function createFlight(models, citadel, low, { feathers }, spots, ways, ho
   const beams = new InstancedMesh(new CylinderGeometry(1, 1, 1, low ? 14 : 26, 1, true).translate(0, 0.5, 0), new ShaderMaterial({
     uniforms: { uTime: citadel.uniforms.uTime, uNoise: citadel.uniforms.uNoise, uGrain: citadel.uniforms.uGrain, uShow: { value: 0 } }, transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, premultipliedAlpha: true,
     vertexShader: 'attribute vec4 own; varying vec3 vN, vP; varying vec2 vUv; varying vec4 vT; void main() { vUv = uv; vT = own; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `varying vec3 vN, vP; varying vec2 vUv; varying vec4 vT; uniform float uTime, uShow; ${noise} void main() { vec3 V = cameraPosition - vP; V.y *= .2; float f = abs(dot(normalize(vN), normalize(V))), n = vnoise(vec3(vUv.x * 22., vUv.y * 5. - uTime * .7, vT.x * 9.)), core = pow(f, 5.) + .25 * pow(f, 2.); float a = core * pow(max(1. - vUv.y, 0.), 1.6) * smoothstep(0., .06, vUv.y) * (.35 + .9 * n); gl_FragColor = vec4(vT.rgb * a * uShow * (.32 + 1.5 * vT.w), 0.); }`,
+    fragmentShader: `varying vec3 vN, vP; varying vec2 vUv; varying vec4 vT; uniform float uTime, uShow; ${noise} void main() { vec3 V = cameraPosition - vP; V.y *= .2; float f = abs(dot(normalize(vN), normalize(V))), n = vnoise(vec3(vUv.x * 22., vUv.y * 5. - uTime * .7, vT.x * 9.)), core = pow(f, 5.) + .25 * pow(f, 2.); float a = core * pow(max(1. - vUv.y, 0.), 1.6) * smoothstep(0., .06, vUv.y) * (.35 + .9 * n); a *= smoothstep(10., 60., distance(cameraPosition, vP)); gl_FragColor = vec4(vT.rgb * a * uShow * (.32 + 1.5 * vT.w), 0.); }`,
   }), spots.length)
   beams.frustumCulled = false
   beams.renderOrder = 4
@@ -47,22 +51,6 @@ export function createFlight(models, citadel, low, { feathers }, spots, ways, ho
   beams.geometry.setAttribute('own', own)
   spots.forEach((s, i) => { put.position.set(s.x, s.floor, s.z); put.scale.set(s.far * 0.058, s.loose ? 0 : s.far + s.top, s.far * 0.058); put.updateMatrix(); beams.setMatrixAt(i, put.matrix) })
   group.add(beams)
-  // Under everything lies a sea of clouds.
-  const clouds = new Mesh(new CircleGeometry(1, 40).rotateX(-Math.PI / 2), new ShaderMaterial({
-    uniforms: citadel.uniforms, transparent: true, depthWrite: false,
-    vertexShader: 'varying vec3 vP; varying float vR; void main() { vR = length(position.xz); vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `varying vec3 vP; varying float vR; uniform float uTime; ${noise} ${light}
-      float bank_(vec2 p) { float t = uTime * .012; vec2 w = vec2(vnoise(vec3(p * .030, t * 3.)), vnoise(vec3(p * .030 + 40., t * 3.))) * 9.; return fbm3(vec3((p + w) * .034 + t, 2.)) * .62 + fbm3(vec3((p + w * 1.4) * .115 - t * 2., 5.)) * .30 + vnoise(vec3(p * .52, t * 9.)) * .08; }
-      void main() { vec2 p = vP.xz; vec3 V = normalize(cameraPosition - vP); float h = bank_(p), hx = bank_(p + vec2(1.6, 0.)), hz = bank_(p + vec2(0., 1.6)); vec3 N = normalize(vec3((h - hx) * 7., 1., (h - hz) * 7.));
-        float body = smoothstep(.34, .72, h), key = max(dot(N, uKeyDir), 0.), rim = pow(max(dot(N, normalize(uRimDir + vec3(0., .35, 0.))), 0.), 2.);
-        vec3 c = vec3(.030, .042, .060) * (.5 + body) + vec3(.050, .064, .086) * uKeyCol * .30 * key * body + vec3(.10, .052, .022) * uRimCol * .16 * rim * body; c *= .85 + 1.3 * smoothstep(.42, .8, h);
-        gl_FragColor = vec4(haze(c, length(cameraPosition - vP) * .8, -V), (.55 + .42 * body) * smoothstep(1., .55, vR) * max(smoothstep(4., 46., vP.z + (h - .5) * 50.) * smoothstep(150., 74., vP.x), smoothstep(-6., -40., vP.x))); }`,
-  }))
-  clouds.scale.setScalar(230)
-  clouds.renderOrder = -2
-  clouds.frustumCulled = false
-  group.add(clouds)
-  let under = null
   const lit = new Set(), warm = spots.map(() => 0)
 
   const pos = v(0, 0, 0), eye = v(0, 0, 0), centre = v(0, 0, 0), to = v(0, 0, 0), ahead = v(0, 0, 0), face = new Matrix4(), q = new Quaternion(), way = v(0, 0, 0)
@@ -70,7 +58,8 @@ export function createFlight(models, citadel, low, { feathers }, spots, ways, ho
   const bank = spring(1.1, 0.95), tilt = spring(1.3, 0.9)
   // el: how far the view looks down. input: right, forward, up. self: the view and the height
   // look after themselves, for a thumb on a phone.
-  const me = { az: 0, el: REST, head: 0, speed: 0, far: 12, zoom: 1, free: 0, input: [0, 0, 0], fast: false, self: false, goal: null, face: null, stuck: 0, near: null, n: 0, power: 1, climb: 0, show: 0, room: 1, hit: 0, inside: -1, path: null, act: null, into: null }
+  const me = { az: 0, el: REST, head: 0, speed: 0, far: 12, zoom: 1, free: 0, input: [0, 0, 0], fast: false, self: false, goal: null, face: null, stuck: 0, near: null, n: 0, power: 1, climb: 0, show: 0, room: 1, hit: 0, inside: -1, path: null, act: null, into: null, perch: null, fold: 0 }
+  const idle = { yaw: spring(5, 0.8), tilt: spring(5, 0.8), roll: spring(4, 0.8), to: [0, 0, 0], left: 0, n: 0, hop: null, ruffle: -1, wait: 9 } // what it does while it sits
   let solid = null
   let asked = false // the walls are only needed by those who fly
 
@@ -97,7 +86,7 @@ export function createFlight(models, citadel, low, { feathers }, spots, ways, ho
   // Things that move, and what stands in the middle of a hall, push it away too.
   const turned = v(0, 0, 0)
   const aside = (r, out) => {
-    let hit = false
+    let hit = Boolean(wood?.hold(pos, r, out))
     if (me.inside >= 0) { const h = houses[me.inside], dx = pos.x - h.p.x, dz = pos.z - h.p.z, d = Math.hypot(dx, dz) || 1e-4, deep = h.core[0] + r - d; if (deep > 0 && pos.y - h.p.y < h.core[1] + r) { out.x += (dx / d) * deep; out.z += (dz / d) * deep; hit = true } }
     for (const m of movers()) {
       const c = Math.cos(m.turn), s = Math.sin(m.turn), dx = pos.x - m.p.x, dz = pos.z - m.p.z
@@ -117,11 +106,9 @@ export function createFlight(models, citadel, low, { feathers }, spots, ways, ho
   return {
     group, eye, centre, pos, me, lit, spots, ways, height, floor,
     get solid() { return solid },
-    get under() { return under ?? floor(pos.x, pos.z) - 13 },
     // The two realms next to the raven: their pictures are painted.
     near2(id, from = pos) { const s = spotOf(id), d = Math.hypot(from.x - s.x, from.z - s.z); return spots.filter((o) => o.reach === s.reach && !o.view && Math.hypot(from.x - o.x, from.z - o.z) < d).length < 2 },
     bird,
-    cut() { under = null },
     // Takes off beside a place. az: from where it is looked at.
     start(id, az) {
       if (!asked) { asked = true; loadSolid(fresh('/solid.bin')).then((s) => { solid = s }, () => { asked = false }) }
@@ -131,14 +118,13 @@ export function createFlight(models, citadel, low, { feathers }, spots, ways, ho
       seen.copy(pos)
       last.set(0, 0, 0)
       vel.set(0, 0, 0)
-      Object.assign(me, { az, el: REST, head: az + Math.PI, speed: 0, far: land(pos.x, pos.z, (o) => o.far), zoom: 1, free: 0, input: [0, 0, 0], fast: false, goal: null, path: null, act: null, near: null, room: 1, hit: 0 })
+      Object.assign(me, { az, el: REST, head: az + Math.PI, speed: 0, far: land(pos.x, pos.z, (o) => o.far), zoom: 1, free: 0, input: [0, 0, 0], fast: false, goal: null, path: null, act: null, near: null, room: 1, hit: 0, perch: null, fold: 0 })
       bank.set(0); tilt.set(0)
-      under = null
     },
     // Puts it somewhere at once. head: where it flies to.
     put(at, head, speed = 0.6) {
       pos.copy(at); seen.copy(at); last.set(0, 0, 0)
-      Object.assign(me, { az: head + Math.PI, el: REST, head, free: 0, input: [0, 0, 0], goal: null, path: null, face: null, room: 1, hit: 0 })
+      Object.assign(me, { az: head + Math.PI, el: REST, head, free: 0, input: [0, 0, 0], goal: null, path: null, face: null, room: 1, hit: 0, perch: null, fold: 0 })
       vel.set(Math.sin(head), 0.1, Math.cos(head)).multiplyScalar(me.far * speed)
     },
     // Through the doors of a hall: in from the side it is on, or out on the other one. Past
@@ -175,21 +161,59 @@ export function createFlight(models, citadel, low, { feathers }, spots, ways, ho
       else me.path = [...this.lead(h, pos, at(-k * (WALL - 2.4), 0, 2.9)), at(-k * (WALL + 5), 0, 3.2), at(-k * (WALL + 26), 0, 9)]
       me.after = me.inside === i ? null : { x: h.p.x, z: h.p.z }
     },
-    steer(x, y, up, fast) { const m = Math.hypot(x, y); me.input = m > 1 ? [x / m, y / m, up] : [x, y, up]; me.fast = fast; if (m > 0.05 || up) { me.goal = null; me.path = null } },
+    // Down onto a perch: first to a point in the air before it, then with its legs ahead.
+    sit(id) {
+      const s = spotOf(id), p = s?.perch?.()
+      if (!p) return false
+      const n = v(pos.x - p.at.x, 0, pos.z - p.at.z)
+      if (n.lengthSq() < 0.01) n.set(-Math.sin(me.head), 0, -Math.cos(me.head))
+      n.normalize()
+      if (p.away) { const d = n.dot(p.away); if (d < 0.35) n.addScaledVector(p.away, 0.5 - d).normalize() }
+      me.goal = me.face = null; me.stuck = 0
+      me.path = [p.at.clone().addScaledVector(n, s.far * 1.25).add(v(0, s.far * 0.42, 0))]
+      me.perch = { id, s, n, phase: 'to', t: 0, from: v(0, 0, 0), vel: v(0, 0, 0) }
+      return true
+    },
+    // Off again: a push with the legs, and the wings open.
+    rise() {
+      if (!me.perch) return
+      if (me.perch.phase !== 'to') { const f = me.az + Math.PI; vel.set(Math.sin(f) * 0.55, 0.75, Math.cos(f) * 0.55).multiplyScalar(me.far); me.n = Math.floor(me.n) + 1; me.power = 1 }
+      me.perch = null; me.path = null; idle.hop = null
+    },
+    steer(x, y, up, fast) { const m = Math.hypot(x, y); me.input = m > 1 ? [x / m, y / m, up] : [x, y, up]; me.fast = fast; if (m > 0.05 || up) { me.goal = null; me.path = null; this.rise() } },
     self(on) { me.self = on },
     turn(dx, dy) { me.az -= dx; me.el = clampTo(me.el + dy, -1.05, 1.38); me.free = 2.6 },
     zoom(by) { me.zoom = clampTo(me.zoom * by, 0.5, 2.4) },
     // To a place, or to a point on the land.
-    goTo(id, x, z) { const s = spotOf(id); me.stuck = 0; me.face = null; me.path = null; if (!s) { me.goal = { x, z, id: null }; return } const a = s.front ?? Math.atan2(pos.x - s.x, pos.z - s.z), r = s.reach * 0.92; me.goal = { x: s.x + Math.sin(a) * r, z: s.z + Math.cos(a) * r, id, y: s.view ? s.floor + s.high * 0.7 : null } },
+    goTo(id, x, z) { const s = spotOf(id); if (me.perch) this.rise(); me.stuck = 0; me.face = null; me.path = null; if (!s) { me.goal = { x, z, id: null }; return } const a = s.front ?? Math.atan2(pos.x - s.x, pos.z - s.z), r = s.reach * 0.92; me.goal = { x: s.x + Math.sin(a) * r, z: s.z + Math.cos(a) * r, id, y: s.view ? s.floor + s.high * 0.7 : null } },
     light(id) { lit.add(id) },
+    // While it sits, it looks where the visitor looks, but the way birds do: the head jumps,
+    // then keeps still. When they look behind it, it hops round. Now and then it ruffles.
+    rest(dt, still) {
+      const to_ = turnBy(me.az + Math.PI - me.head), r = (k) => rnd(idle.n, k) - 0.5
+      if (!idle.hop && Math.abs(to_) > 1.75) idle.hop = { from: me.head, to: me.head + to_ * 0.92, t: 0 }
+      if ((idle.left -= dt) < 0 || Math.abs(clampTo(to_, -1.25, 1.25) - idle.to[0]) > 0.75) {
+        idle.n++
+        idle.left = r(1) > 0.2 ? 0.45 : 1.2 + 2.2 * rnd(idle.n, 2)
+        idle.to = [clampTo(to_, -1.25, 1.25) + 0.5 * r(3), clampTo((me.el - REST) * 0.5, -0.45, 0.5) + 0.16 * r(4), 0.4 * r(5) * Number(r(6) > 0.1)]
+      }
+      for (const [i, k] of ['yaw', 'tilt', 'roll'].entries()) if (still) idle[k].set(idle.to[i]); else idle[k].to(idle.to[i], dt)
+      if ((idle.wait -= dt) < 0 && !still) { idle.wait = 12 + 14 * rnd(idle.n, 7); idle.ruffle = 0 }
+      if (idle.ruffle < 0) return { puff: 0.06, twist: 0 }
+      const t = (idle.ruffle += dt)
+      if (t > 2.1) idle.ruffle = -1
+      return { puff: keys(t, [[0, 0.06], [0.42, 0.95], [1.30, 0.8], [2.05, 0.06]]), twist: 0.24 * keys(t, [[0.40, 0], [0.55, 1], [1.05, 0.85], [1.35, 0]]) }
+    },
     // room: on a tall screen the view stays further away.
     // from, look: where the page is seen from. The raven comes from behind the visitor, and
     // on the way down it flies on ahead.
     // watch: where the visitor is, when that is not behind the raven.
-    tick(dt, time, show, rising, from, look_, room = 1, watch = null, lamps = false) {
+    tick(dt, time, show, rising, from, look_, room = 1, watch = null, lamps = false, still = false) {
       me.show = show
       const room_ = within()
-      me.far = damp(me.far, mix(land(pos.x, pos.z, (s) => s.far), INSIDE, room_), 2.2 + 2.6 * room_, dt)
+      // Far over the land, or far under it, it sees more and is quicker.
+      const lofty = ease((Math.max(pos.y - floor(pos.x, pos.z) - land(pos.x, pos.z, (s) => s.top + s.high) * 1.3, floor(pos.x, pos.z) - 8 - pos.y) - 4) / 50), broad = land(pos.x, pos.z, (s) => s.far)
+      me.far = damp(me.far, me.perch ? me.perch.s.far : mix(broad + Math.max(0, 32 - broad) * lofty, INSIDE, room_), 2.2 + 2.6 * room_, dt)
       const size = me.far / 6.8, big = size * SIZE, body = size * 0.31, top = me.far * (me.fast ? 2.5 : 1.15) * Math.min(1.5, Math.sqrt(me.zoom))
       // Where to: right, forward and up count as the visitor sees them. Looking far up or
       // down takes the way there as well.
@@ -221,7 +245,17 @@ export function createFlight(models, citadel, low, { feathers }, spots, ways, ho
       // Small steps, so it never slips through a thin wall.
       const before = floor(pos.x, pos.z), wasX = pos.x, wasZ = pos.z, long = vel.length() * dt, steps = Math.min(14, Math.max(1, Math.ceil(long / (body * 0.5))))
       let hit = false
-      if (me.act) { // on a stage: it flies where it is told to
+      const seat = me.perch
+      if (seat?.phase === 'to' && (!me.path || pos.distanceTo(me.path[0]) < me.far * 0.45 || (seat.t += dt) > 14)) { Object.assign(seat, { phase: 'down', t: 0 }); seat.from.copy(pos); seat.vel.copy(vel).clampLength(0, me.far * 1.2); me.path = null; const { away } = seat.s.perch(); if (away) me.face = { az: Math.atan2(-away.x, -away.z), t: 5, slow: true } } // and the view opens to the free side
+      const led = Boolean(me.act) || (seat && seat.phase !== 'to')
+      if (seat && seat.phase !== 'to' && !me.act) {
+        const LONG = 1.55, t = (seat.t = Math.min(1, seat.t + dt / LONG)), a = t * t, b = a * t, p = seat.s.perch()
+        to.copy(p.at).y += 0.215 * big
+        way.copy(pos)
+        pos.set(0, 0, 0).addScaledVector(seat.from, 2 * b - 3 * a + 1).addScaledVector(seat.vel, (b - 2 * a + t) * LONG).addScaledVector(to, 3 * a - 2 * b)
+        pos.y += (b - a) * -0.22 * me.far // the last bit comes from above
+        if (t < 1) vel.copy(pos).sub(way).divideScalar(Math.max(dt, 0.001)); else { vel.set(0, 0, 0); seat.phase = 'sit' }
+      } else if (me.act) { // on a stage: it flies where it is told to
         me.act(time, to)
         vel.copy(to).sub(pos).divideScalar(Math.max(dt, 0.001))
         if (vel.length() > me.far * 9) vel.set(0, 0, 0)
@@ -242,25 +276,30 @@ export function createFlight(models, citadel, low, { feathers }, spots, ways, ho
       me.hit = damp(me.hit, 0, 4, dt)
       if (me.goal) me.stuck = clampTo(me.stuck + (hit && Math.hypot(pos.x - wasX, pos.z - wasZ) < me.far * dt * 0.5 ? dt * 3 : -dt), 0, 2.5)
       const out = nearest(pos, to)
-      if (out > FREE && !me.act) { pos.x += ((to.x - pos.x) / out) * (out - FREE) * Math.min(1, dt * 3); pos.z += ((to.z - pos.z) / out) * (out - FREE) * Math.min(1, dt * 3) }
+      if (out > FREE && !led) { pos.x += ((to.x - pos.x) / out) * (out - FREE) * Math.min(1, dt * 3); pos.z += ((to.z - pos.z) / out) * (out - FREE) * Math.min(1, dt * 3) }
       // It keeps its height over the land, which falls from place to place.
       const now_ = floor(pos.x, pos.z), roof = land(pos.x, pos.z, (s) => s.top + s.high)
-      if (!hit && !me.act && !me.path && me.inside < 0) pos.y += now_ - before
-      const low_ = now_ - me.far * 0.62, high_ = now_ + roof + me.far * 1.9
-      if (me.act) { /* it knows its way */ } else if (pos.y < low_) { pos.y = damp(pos.y, low_, 6, dt); vel.y = Math.max(0, vel.y) } else if (pos.y > high_) { pos.y = damp(pos.y, high_, 6, dt); vel.y = Math.min(0, vel.y) }
+      if (!hit && !led && !me.path && me.inside < 0) pos.y += (now_ - before) * (1 - clamp((Math.max(pos.y - now_ - roof, now_ - 6 - pos.y) - 2) / 24))
+      if (!led) { // over the sea, before the falls, and under the stars
+        const wing = body * 2.2, wall_ = brink(pos.x) + 2 + wing
+        if (pos.y < HIGH - 1.5 && pos.z < wall_ && pos.z > wall_ - 9) { pos.z = damp(pos.z, wall_, 14, dt); vel.z = Math.max(0, vel.z) }
+        const low_ = (pos.y < HIGH - 1.5 && pos.z > wall_ - 9 ? LOW : seaAt(pos.x, pos.z)) + wing
+        if (pos.y < low_) { pos.y = damp(pos.y, low_, 12, dt); vel.y = Math.max(0, vel.y) } else if (pos.y > CEILING) { pos.y = damp(pos.y, CEILING, 6, dt); vel.y = Math.min(0, vel.y) }
+      }
       const was = seen.y
       seen.x = damp(seen.x, pos.x, 22, dt); seen.y = damp(seen.y, pos.y, 14, dt); seen.z = damp(seen.z, pos.z, 22, dt)
       me.climb = damp(me.climb, (seen.y - was) / Math.max(dt, 0.001) / me.far, 6, dt)
       me.speed = Math.hypot(vel.x, vel.z)
       // It turns to where it flies.
       let turn = 0
-      if (me.speed > me.far * 0.07) { turn = clampTo(turnBy(Math.atan2(vel.x, vel.z) - me.head) * 6.5, -5.2, 5.2); me.head += turn * dt }
+      if (seat?.phase === 'sit' && idle.hop) { const h = idle.hop; h.t += dt / 0.46; me.head = h.from + turnBy(h.to - h.from) * ease(h.t); if (h.t >= 1) idle.hop = null } else if (seat?.phase === 'down') me.head += turnBy(Math.atan2(-seat.n.x, -seat.n.z) - me.head) * (1 - Math.exp(-dt * 5))
+      else if (me.speed > me.far * 0.07) { turn = clampTo(turnBy(Math.atan2(vel.x, vel.z) - me.head) * 6.5, -5.2, 5.2); me.head += turn * dt }
 
       // With a thumb, or on a flight by itself, the view follows slowly.
       me.free -= dt
       if ((me.self || me.goal || me.path) && me.free < 0 && me.speed > me.far * 0.12) { const d = turnBy(me.head - me.az - Math.PI); if (Math.abs(d) < 2.6) me.az += Math.sin(d) * dt * 1.15 * Math.min(1, me.speed / (me.far * 0.7)) * (me.path ? 2.2 : 1); me.el = damp(me.el, REST, 0.6, dt) }
       // There, it looks at the place it came for.
-      if (me.face) { me.az += turnBy(me.face.az - me.az) * (1 - Math.exp(-dt * 2)); me.el = damp(me.el, REST, 2, dt); me.face.t -= dt; if (me.face.t < 0 || me.free > 0 || me.input.some(Boolean)) me.face = null }
+      if (me.face) { const d = turnBy(me.face.az - me.az); me.az += me.face.slow ? Math.sign(d) * Math.min(Math.abs(d), 1.5 * dt * ease(Math.abs(d) * 1.2 + 0.08) * ease((5 - me.face.t) / 0.8 + 0.05)) : d * (1 - Math.exp(-dt * 2)); me.el = damp(me.el, REST, 2, dt); me.face.t -= dt; if (me.face.t < 0 || me.free > 0 || me.input.some(Boolean)) me.face = null }
       // The eye stays behind it, and comes closer when something stands between them.
       const D = me.far * me.zoom * room, a = me.az, el = me.el, flat = Math.cos(el)
       centre.set(seen.x, seen.y + D * 0.15, seen.z)
@@ -268,6 +307,10 @@ export function createFlight(models, citadel, low, { feathers }, spots, ways, ho
       const free = solid ? Math.max(0.16, solid.clear(centre, to)) : 1
       me.room = damp(me.room, free, free < me.room ? 16 : 2.4, dt)
       eye.lerpVectors(centre, to, me.room)
+      if (wood?.hold(eye, 0.05 * me.far, push.set(0, 0, 0))) eye.add(push)
+      // It never goes under water: it stops over the crests and looks further up instead.
+      const dip = (pos.y < HIGH - 1.5 ? LOW : seaAt(eye.x, eye.z)) + 1.9 - eye.y
+      if (dip > 0) { eye.y += dip; centre.y += dip * 0.9 }
 
       // The nearest place
       let best = null, close = 1
@@ -276,31 +319,36 @@ export function createFlight(models, citadel, low, { feathers }, spots, ways, ho
       spots.forEach((s, i) => { warm[i] = damp(warm[i], lit.has(s.id) ? 1 : 0, 1.6, dt); const [r, g, b] = s.tint, w = warm[i], glow = watch && s.view ? 0 : 0.05 + 0.75 * ease((Math.hypot(pos.x - s.x, pos.z - s.z) / s.reach - 0.9) / 3.2); own.setXYZW(i, mix(r * 0.7, 1.0, w) * glow, mix(g * 0.7, 0.60, w) * glow, mix(b * 0.7, 0.26, w) * glow, 0.20 + 0.30 * w) })
       own.needsUpdate = true
       beams.material.uniforms.uShow.value = watch && !lamps ? 0 : show
-      const over = watch ?? pos, deep = floor(over.x, over.z) - 13
-      under = under === null ? deep : damp(under, deep, 0.8, dt)
-      clouds.position.set(over.x, under, over.z)
 
       // The bird: strong beats to climb and to speed up, long glides on the level,
       // and on the spot it stands in the air.
-      const fly = clamp(me.speed / (me.far * 0.5)), hover = 1 - ease(fly * 1.3), go = clamp(0.30 + me.climb * 2.2 + (me.fast ? 0.5 : 0) + Math.abs(turn) * 0.10), glide = 0.5 + 0.5 * Math.sin(time * 0.62)
+      const fly = clamp(me.speed / (me.far * 0.5)), hover = seat?.phase === 'down' ? ease(seat.t * 2.2) : 1 - ease(fly * 1.3), go = clamp(0.30 + me.climb * 2.2 + (me.fast ? 0.5 : 0) + Math.abs(turn) * 0.10), glide = 0.5 + 0.5 * Math.sin(time * 0.62)
       me.power = damp(me.power, Math.max(hover, me.climb < -0.35 ? 0.15 : go > 0.45 ? go : ease((glide - 0.42) * 5)), 2.6, dt)
       const strong = clamp(me.power)
       me.n += dt * mix(2.7, 3.7, Math.max(hover, clamp(me.climb * 2)))
+      // Sitting: the wings lie on the body, and the legs carry it.
+      const down_ = seat && seat.phase !== 'to' ? seat.t : 0, sits = seat?.phase === 'sit'
+      me.fold = clamp(me.fold + (down_ > 0.9 ? dt / 0.55 : -dt / 0.28))
+      const fold = ease(me.fold), stands = Math.max(fold, ease((down_ - 0.35) / 0.4))
       const s = beat(me.n), lean = bank.to(clampTo(-turn * 0.22, -0.75, 0.75) * (1 - hover * 0.6), dt)
       ahead.set(Math.sin(me.head), clampTo(me.climb * 0.9, -0.9, 0.7) * (1 - hover), Math.cos(me.head)).normalize()
       face.lookAt(ahead, to.set(0, 0, 0), UP)
       bird.quaternion.setFromRotationMatrix(face).multiply(q.setFromAxisAngle(Z, lean))
-      const pitch = tilt.to(mix(0.56, -0.10, hover) + 0.05 * heave(me.n + 0.2) * strong, dt)
-      frame.body({ lean: pitch, sway: 0 }, { swing: 1.35, tuck: 1, y: 0.045 })
-      frame.look({ pitch: -0.05 + 0.22 * hover, yaw: clampTo(turn * 0.12, -0.5, 0.5), roll: -lean * 0.85, still: 0, y: -0.02 * (1 - hover), z: 0.02 * (1 - hover) })
-      frame.feathers({ puff: 0.02, ruff: 0.04, fan: 0.12 + 0.6 * hover + Math.abs(lean) * 0.5, tail: mix(-0.12, 0.30, hover) + 0.05 * heave(me.n) * strong })
+      const flare = down_ && !sits ? Math.sin(Math.PI * clamp((down_ - 0.25) / 0.75)) : 0
+      const pitch = tilt.to(mix(mix(0.56, -0.10, hover) + 0.05 * heave(me.n + 0.2) * strong - 0.42 * flare, 0.03, fold), dt)
+      frame.body({ lean: pitch, sway: 0 }, { swing: down_ ? keys(down_, [[0.2, 1.35], [0.72, -0.42], [1, 0]]) : 1.35 * (1 - fold), tuck: 1 - stands, y: 0.045 * (1 - stands) })
+      let puff = 0, twist = 0
+      if (sits) ({ puff, twist } = this.rest(dt, still)); else idle.yaw.set(0)
+      if (sits) frame.look({ pitch: idle.tilt.at, yaw: idle.yaw.at, roll: idle.roll.at + twist * Math.sin(time * 58), still: 0 })
+      else frame.look({ pitch: -0.05 + 0.22 * hover, yaw: clampTo(turn * 0.12, -0.5, 0.5), roll: -lean * 0.85, still: 0, y: -0.02 * (1 - hover), z: 0.02 * (1 - hover) })
+      frame.feathers({ puff: 0.02 + puff, ruff: 0.04 + puff, twist, phase: time * 58, fan: (0.12 + 0.6 * hover + Math.abs(lean) * 0.5 + 0.3 * flare) * (1 - fold), tail: (mix(-0.12, 0.30, hover) + 0.05 * heave(me.n) * strong + 0.25 * flare) * (1 - fold) })
       frame.jaw.rotation.x = 0
       for (const i of [0, 1]) {
         const k = i ? 1 : -1
-        frame.wing(i, { open: 1, lift: mix(0.15, 0.06 + 0.80 * s.lift + 0.08 * hover, strong) + 0.012 * Math.sin(time * 9 + i), bend: mix(0.16, s.bend, strong), reach: mix(-0.10, s.reach, strong) + 0.35 * hover, tilt: mix(0.02, 0.30, hover) + 0.10 * s.speed * strong + k * lean * 0.10, speed: s.speed * strong - 0.35 * (1 - strong), late: lag(me.n, 0.80 * strong) })
+        frame.wing(i, { open: Math.max(1 - fold, idle.hop && sits ? 0.34 * Math.sin(Math.PI * clamp(idle.hop.t)) : 0), lift: mix(0.15, mix(0.17 + 0.50 * s.lift, 0.14 + 0.74 * s.lift, hover), strong) /* higher up than down, as crows do */ + 0.012 * Math.sin(time * 9 + i), bend: mix(0.16, s.bend, strong), reach: mix(-0.10, s.reach, strong) + 0.35 * hover, tilt: mix(0.02, 0.30, hover) + 0.10 * s.speed * strong + k * lean * 0.10, speed: s.speed * strong - 0.35 * (1 - strong), late: lag(me.n, mix(0.58, 0.78, hover) * strong) })
       }
       bird.position.copy(seen)
-      bird.position.y += (0.030 * heave(me.n) * strong + 0.02 * Math.sin(time * 1.3)) * big
+      bird.position.y += ((0.030 * heave(me.n) * strong + 0.02 * Math.sin(time * 1.3)) * (1 - stands) + (sits && idle.hop ? 0.10 * Math.sin(Math.PI * clamp(idle.hop.t)) : 0)) * big
       if (show < 1) {
         if (rising && from) {
           const s = 1 - (1 - show) ** 1.8, far = from.distanceTo(seen)
@@ -322,7 +370,7 @@ export function createFlight(models, citadel, low, { feathers }, spots, ways, ho
       lit_.uKeyDir.value.copy(from ?? eye).sub(bird.position).normalize().add(way.set(0, 0.75, 0)).normalize()
       last.copy(bird.position)
       bird.scale.setScalar(big * (me.into ? 1 - 0.75 * ease((me.into.k - 0.35) / 0.5) : 1) * (rising ? (from ? 1 : Math.max(0.001, ease(show * 2))) : Math.max(0.001, ease(show * 3))))
-      return strong > 0.4 && Math.floor(me.n) !== Math.floor(me.n - dt * 3) // a beat has begun
+      return strong > 0.4 && fold < 0.3 && Math.floor(me.n) !== Math.floor(me.n - dt * 3) // a beat has begun
     },
   }
 }

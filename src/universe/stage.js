@@ -14,7 +14,7 @@ const BEAM = 0.62 // the thickness of a frame
 
 // The inside of a project: a hall of oak and stone. Its real screens hang there as
 // paintings, and the one you are using is painted right in front of you.
-export function createStage(renderer, shared, carved, skyDome, loadMap, low, calm) {
+export function* createStage(renderer, shared, carved, skyDome, loadMap, low, calm) {
   const scene = new Scene()
   scene.add(skyDome)
   const hall = new Group()
@@ -85,6 +85,7 @@ export function createStage(renderer, shared, carved, skyDome, loadMap, low, cal
   const side = [panel(), panel(), panel(), panel()]
   const spots = [[-14.6, -0.2, 0.80], [14.6, -0.2, -0.80], [-19, 0.6, 1.55], [19, 0.6, -1.55]]
   const small = side.map((m) => { const q = createFrame(0.42); m.add(q); q.position.z = -0.04; return q })
+  yield
   side.forEach((m, i) => { const [x, y, r] = spots[i]; m.position.set(x, y, i > 1 ? 14.5 : 4.6); m.rotation.y = r; m.material.uniforms.uDim.value = i > 1 ? 0.34 : 0.46 })
 
   // Ripple where something was pressed.

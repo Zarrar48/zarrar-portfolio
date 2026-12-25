@@ -19,7 +19,7 @@ const up = v(0, 1, 0)
 export const stake = (low) => flat([new CylinderGeometry(0.105, 0.135, 1.35, low ? 7 : 10, 3).translate(0, 0.62, 0), new ConeGeometry(0.155, 0.20, low ? 7 : 10).translate(0, 1.44, 0), new CylinderGeometry(0.128, 0.128, 0.07, low ? 7 : 10).translate(0, 1.32, 0), new CylinderGeometry(0.150, 0.150, 0.09, low ? 7 : 10).translate(0, 0.44, 0), ...[1.24, 1.30, 0.80, 0.85].map((y) => new CylinderGeometry(0.135, 0.135, 0.045, low ? 7 : 10).translate(0, y - 0.02, 0))])
 export const knob = `oak(vO * vec3(1.7, 1.1, 1.7) + vT.x * 9., vec3(0., 1., 0.), close, N, base, rough); base *= .75 + .4 * vT.x; if (vO.y > 1.33 || abs(vO.y - 1.32) < .04 || abs(vO.y - .44) < .05) { iron(vO * 3. + vT.x, N, base, rough, metal); base *= 1.3; } else if ((vO.y > 1.18 && vO.y < 1.31) || (vO.y > .76 && vO.y < .87)) { float w = abs(fract(vO.y * 46.) - .5) * 2.; base = mix(vec3(.05, .036, .022), vec3(.21, .16, .10), w); rough = .95; }`
 
-export function layRoad(kit, mine, way, low) {
+export function* layRoad(kit, mine, way, low) {
   const uniforms = { ...kit.outside, ...mine }
   const { long, half, parts, open, curve } = way, group = []
   // The way, measured once: a frame every quarter of a metre
@@ -38,6 +38,7 @@ export function layRoad(kit, mine, way, low) {
   const appear = (s) => /* glsl */ `{ float s0 = ${s}, ends = smoothstep(${(long * 0.97).toFixed(1)}, ${(long * 0.88).toFixed(1)}, s0) * max(uShore, smoothstep(-.5, 3.5, s0)), gone = hash(floor(vP * 22.)), here = ends * smoothstep(0., .55, uShow * ${(long / 90 + 0.6).toFixed(2)} - s0 / 90.); if (gone > here * 1.05) discard; glow += hue(s0 * .021) * smoothstep(.20, .0, here * 1.05 - gone) * step(here, .98) * 1.6; }`
   const single = { attrs: 'attribute vec2 own;', declare: 'varying vec2 vOwn;', vary: 'vOwn = own;' }
 
+  yield
   /* Planks. Most are two long, some are whole, and none ends where the next one does. */
   const floor = mason(low, 7), look = { bevel: 0.026, deep: 0.10, worn: 0.42 }
   for (const [from, to] of parts) for (let k = Math.ceil(from / PLANK); (k + 1) * PLANK < to; k++) {
@@ -64,6 +65,7 @@ export function layRoad(kit, mine, way, low) {
       float drift = fbm3(vec3(x * .55, s * .42, 5.)) + smoothstep(2.4, 5.2, abs(x)) * .20 - smoothstep(2.6, .6, abs(x)) * .10 + (vnoise(vec3(x, s, 1.) * 9.) - .5) * .10, snow = smoothstep(.56, .70, drift) * step(.4, lv) * step(.6, Rn.y); base = mix(base, vec3(.36, .39, .43), snow * .86); rough = mix(rough, .85, snow); metal *= 1. - snow; N = normalize(mix(N, Rn + (vec3(vnoise(vP * 14.), vnoise(vP * 14. + 7.), vnoise(vP * 14. + 3.)) - .5) * .35, snow * .8));
       more += base * vec3(1., .52, .20) * pool(s, x) * 3.4 * ao; ${appear('vUv.y')}`, { extra, ...single })))
 
+  yield
   /* Kerbs, joists and bearers. [u, s, h, width, height, length, across (1) or along (0), carved] */
   const beams = []
   for (const [from, to] of parts) {
@@ -82,6 +84,7 @@ export function layRoad(kit, mine, way, low) {
   beams.forEach(([u, s, h, a, b, c, cross, carved], i) => { const [turn, tip] = turnAt(s); beam.userData.size(i, a, b, c); beam.userData.tone(i, s, cross, u, carved); beam.userData.put(i, (o) => { o.position.copy(point(u, s, h)); o.rotation.set(tip, turn, (rnd(i, 4) - 0.5) * 0.02, 'YXZ'); o.scale.set(a, b, c) }) })
   group.push(beam)
 
+  yield
   /* Posts with ropes between them, and every fourth one a tall one with a lantern */
   const stakes = [], tall = []
   const tubes = []
@@ -102,6 +105,7 @@ export function layRoad(kit, mine, way, low) {
   const rope = new Mesh(mergeGeometries(tubes), piece(uniforms, `float w = fract(vUv.y * 2. + vP.x * 7. + vP.z * 7. + vP.y * 3.), g = abs(w - .5) * 2.; base = mix(vec3(.040, .030, .018), vec3(.215, .165, .105), g) * (.7 + .5 * vnoise(vP * 9.)); ao = .5 + .5 * g; rough = .95; float snow = smoothstep(.55, .72, fbm3(vP * 1.4)) * smoothstep(.4, .9, N.y); base = mix(base, vec3(.36, .39, .43), snow * .7); ${appear('distance(vP.x, 0.)').replace(/ends = .*?\* smoothstep\(-\.5, 3\.5, s0\)/, 'ends = 1.')}`, { extra }))
   group.push(rope)
 
+  yield
   // The lantern post: a foot of stone, a shaft with serpents, and the neck of a dragon
   const foot = mason(true, 31).block([-0.36, 0.36], [-0.5, 0.52], [-0.36, 0.36], { bevel: 0.05, ledge: 0.3 }).done()
   foot.deleteAttribute('own')
@@ -116,10 +120,12 @@ export function layRoad(kit, mine, way, low) {
   place(many(cage, piece(uniforms, `iron(vO * 4., N, base, rough, metal); base *= 1.3; more += base * vec3(1.6, .7, .22) * smoothstep(.34, .10, length(vO - vec3(-.84, 2.68, 0.))); ${appear('vT.y')}`, { extra }), tall.length), tall)
   const flames = tall.map(([s, k]) => { const [turn] = turnAt(s), q = v(-0.84, 2.52, 0).applyAxisAngle(up, turn + (k > 0 ? 0 : Math.PI)).add(point(k * (half + 0.30), s, 0)); return [q.x, q.y, q.z, 0.42] })
 
+  yield
   /* Below: three great roots that wind round each other, and piers of stone in the sea */
   const roots = []
   open.forEach(([from, to], g) => { for (let j = 0; j < 4; j++) { const pts = [], big = j < 2; for (let s = from - 6; s <= to + 6; s += 6) { const a = s * (big ? 0.055 : 0.085) + j * (big ? Math.PI : 2.6) + g; pts.push(point(Math.sin(a) * (big ? 2.1 : 4.4), s, (big ? -2.15 : -1.75) + Math.cos(a) * (big ? 0.65 : 0.95))) } roots.push(limb(pts, big ? 1.05 : 0.40, big ? 0.90 : 0.30, { along: Math.round(((to - from) / 14) * (low ? 9 : 20)), around: low ? 7 : big ? 16 : 10, seed: g * 5 + j, ribs: big ? 5 : 3 })) } })
   group.push(new Mesh(mergeGeometries(roots), barkMaterial(uniforms, low, v(0.36, 0.95, 1.55))))
+  yield
   const feet = [], piers = [], struts = [], m = new Matrix4()
   open.forEach(([from, to], g) => {
     const count = Math.max(1, Math.round((to - from) / 38))
@@ -138,7 +144,9 @@ export function layRoad(kit, mine, way, low) {
       for (const k of [-1, 1]) for (const e of [-1, 1]) struts.push([s, k * 3.35, e])
     }
   })
+  yield
   const stones = new Mesh(mergeGeometries(piers), kit.stones())
+  yield
   group.push(stones)
   const strut = many(new RoundedBoxGeometry(0.34, 0.34, 1, 1, 0.05), piece(uniforms, `oak(vO * 1.2 + vT.x * 9., vec3(0., 0., 1.), close, N, base, rough); base *= .6; ${appear('vT.y')}`, { extra }), struts.length)
   struts.forEach(([s, u, e], i) => { const a = point(u, s + e * 1.9, -4.6), b = point(u, s + e * 5.6, -0.92); strut.userData.tone(i, rnd(i, 3), s, 0, 0); strut.userData.size(i, 1, 1, a.distanceTo(b)); strut.userData.put(i, (o) => { o.position.copy(a).lerp(b, 0.5); o.lookAt(b); o.scale.set(1, 1, a.distanceTo(b)) }) })

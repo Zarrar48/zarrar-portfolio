@@ -1,8 +1,9 @@
-import { AdditiveBlending, DoubleSide, FrontSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, Raycaster, ShaderMaterial, Vector3, Vector4 } from 'three'
+import { AdditiveBlending, DoubleSide, FrontSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, ShaderMaterial, Vector3, Vector4 } from 'three'
 import { light, noise, turn } from './glsl'
 import { createArm } from './arms'
 import { createReign, HIPS, SEAT } from './reign'
 import { createFace } from './face'
+import { under } from './ground'
 
 export const RUNE = '#8fd3ff'
 
@@ -255,16 +256,12 @@ export function createCitadel(models, shared, low) {
   const legs = reign.legs.flatMap((l) => l.meshes), solid = [...parts, ...legs, staff, ...left.meshes, ...right.meshes]
   const ghosts = [...solid.filter((m) => m.material !== cloth), face.wear[0]].map((m) => { const g = new Mesh(m.geometry, m === staff ? shining : outline); g.frustumCulled = false; g.visible = false; g.userData.bare = true; g.matrixAutoUpdate = false; g.matrix = m.matrix; m.parent.add(g); return g }) // it goes wherever the piece goes
 
-  const caster = new Raycaster()
-  const p = new Vector3()
-  const s = new Vector3()
   return {
     group, king, uniforms, face, hammer, steel, stone, left, right, reign, parts, legs,
     // How high the rock is at a place on the ledge.
-    ground(x, z) { // the top one, below the cliff
-      ledge.updateMatrixWorld(); caster.set(p.set(x, 6, z), s.set(0, -1, 0)); return caster.intersectObject(ledge)[0]?.point.y ?? 0 },
+    ground: (x, z) => under(models.terrace, x, z, 6)?.y ?? 0, // the top one, below the cliff
     // The same, or null where the ledge has already ended.
-    solid(x, z) { ledge.updateMatrixWorld(); caster.set(p.set(x, 6, z), s.set(0, -1, 0)); return caster.intersectObject(ledge)[0]?.point.y ?? null },
+    solid: (x, z) => under(models.terrace, x, z, 6)?.y ?? null,
     // 0 is the man, 1 is only his outline in light.
     fade(k) {
       uniforms.uGone.value = k

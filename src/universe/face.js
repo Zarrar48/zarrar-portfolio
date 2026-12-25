@@ -1,4 +1,4 @@
-import { AdditiveBlending, CatmullRomCurve3, CircleGeometry, Group, Mesh, Quaternion, ShaderMaterial, TorusGeometry, TubeGeometry, Vector2, Vector3 } from 'three'
+import { AdditiveBlending, CatmullRomCurve3, CircleGeometry, Group, Mesh, Quaternion, ShaderMaterial, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { light, noise } from './glsl'
 import { createHair } from './hair'
@@ -12,7 +12,7 @@ const LEAN = 0.13
 // Same shapes as in the sculpt: where brows, lips and lids are on the face.
 const regions = /* glsl */ `
 float seg(vec2 p, vec2 a, vec2 b, float r1, float r2) { vec2 d = b - a, q = p - a; float t = clamp(dot(q, d) / dot(d, d), 0., 1.); return length(q - d * t) - mix(r1, r2, t); }
-float brow(vec2 p) { return min(seg(p, vec2(.0105, .0148), vec2(.030, .0198), .0046, .0056), min(seg(p, vec2(.030, .0198), vec2(.047, .0178), .0056, .0038), seg(p, vec2(.047, .0178), vec2(.060, .0098), .0038, .0012))); }
+float brow(vec2 p) { return min(seg(p, vec2(.0105, .0148), vec2(.030, .0198), .0046, .0056), min(seg(p, vec2(.030, .0198), vec2(.047, .0178), .0056, .0038), seg(p, vec2(.047, .0178), vec2(.057, .0122), .0038, .0020))); }
 float lips(vec2 p) { float k = p.x / .0215; return max(max(p.x - .0215, p.y - (-.0640 - .0012 * exp(-pow(p.x / .003, 2.)) + .0008 * exp(-pow((p.x - .006) / .004, 2.)) - .0055 * k * k)), -.0808 + .0100 * k * k - p.y); }
 float lidU(float u) { return .0036 * (1. - pow(abs(u) / .0142, 2.3)); }
 float lidD(float u) { return -.0044 * (1. - pow(abs(u + .001) / .0142, 2.2)); }`
@@ -32,6 +32,8 @@ export function createFace(models, shared, gold, low) {
     fragmentShader: /* glsl */ `varying vec3 vP, vN, vO, vF; varying float vA; varying vec2 vH; uniform sampler2D uFace; uniform float uPhoto; uniform vec2 uGaze; uniform float uBlink, uGlow, uTime, uRune; uniform mat4 modelMatrix; ${noise} ${light} ${regions} uniform float uGone;
       // The real face, seen from the front. 2730 pixels of the photo are one unit.
       float jaw(float y) { float e = mix(.0655, .0860, smoothstep(.030, .040, y)); e = mix(e, .0620, clamp((-.040 - y) / .018, 0., 1.)); e = mix(e, .0490, clamp((-.058 - y) / .030, 0., 1.)); e = mix(e, .0270, clamp((-.088 - y) / .021, 0., 1.)); return mix(e, .0040, clamp((-.109 - y) / .013, 0., 1.)); }
+      float inner(float y) { float e = mix(.0705, .0668, clamp((-.015 - y) / .010, 0., 1.)); e = mix(e, .0622, clamp((-.025 - y) / .010, 0., 1.)); e = mix(e, .0560, clamp((-.035 - y) / .010, 0., 1.)); e = mix(e, .0487, clamp((-.045 - y) / .010, 0., 1.)); return mix(e, .0415, clamp((-.055 - y) / .010, 0., 1.)); }
+      vec3 soft(vec2 q, float lod) { return textureLod(uFace, vec2((q.x * 2730. + 259.) / 519., 1. - (232. - q.y * 2730.) / 614.), lod).rgb; }
       vec3 photo(vec2 q) { return texture2D(uFace, vec2((q.x * 2730. + 259.) / 519., 1. - (232. - q.y * 2730.) / 614.)).rgb; }
       void main() {
         float gone = fbm3(vP * 9.) - uGone * 1.02 + .02; if (gone < 0.) discard;
@@ -39,19 +41,21 @@ export function createFace(models, shared, gold, low) {
         vec2 p = vec2(abs(vO.x), vO.y); float s = sign(vO.x), ao = vA; vec3 o = vO;
         // Skin
         float pore = vnoise(o * 2600.), blotch = fbm3(o * 95.), warm = exp(-dot(p - vec2(.044, -.030), p - vec2(.044, -.030)) * 2600.) + exp(-dot(p - vec2(0., -.036), p - vec2(0., -.036)) * 5200.);
-        vec3 base = mix(vec3(.50, .270, .170), vec3(.60, .345, .225), blotch) * (.94 + .12 * pore); base = mix(base, base * vec3(1.12, .82, .78), warm * .6); base *= mix(vec3(1.), vec3(.74, .66, .70), exp(-pow(length((p - vec2(.0315, -.0085)) * vec2(1., 1.9)) / .0125, 2.)) * .55);
-        float rough = .47 + .12 * blotch; float metal = 0., hair = 0.; vec3 glow = vec3(0.);
-        vec3 g = vec3(vnoise(o * 2600. + vec3(.6, 0., 0.)) - pore, vnoise(o * 2600. + vec3(0., .6, 0.)) - pore, 0.); N = normalize(N - M * g * .16 * smoothstep(3.2, .8, dist));
+        vec3 own = mix(soft(vec2(s * .046, clamp(o.y, -.034, -.018)), 4.5), soft(vec2(s * .020, .040), 4.5), smoothstep(-.012, .026, o.y)); vec3 base = mix(vec3(.55, .33, .23), own, uPhoto) * mix(.86, 1.10, blotch) * (.93 + .14 * pore); base = mix(base, base * vec3(1.10, .86, .82), warm * .22);
+        // Fine lines on the neck, and red blood close under thin skin: ears, knuckle of the nose
+        float fold = smoothstep(.42, .60, vnoise(vec3(atan(o.x, o.z + .012) * 5., o.y * 300. + 5. * vnoise(o * 45.), 1.))) * smoothstep(-.112, -.135, o.y); base *= 1. - .10 * fold; base *= mix(vec3(1.), vec3(1.10, .84, .78), smoothstep(.070, .080, p.x) * smoothstep(.006, -.004, o.z)); base *= mix(vec3(1.), vec3(.74, .66, .70), exp(-pow(length((p - vec2(.0315, -.0085)) * vec2(1., 1.9)) / .0125, 2.)) * .55);
+        float rough = .50 + .12 * blotch; float metal = 0., hair = 0.; vec3 glow = vec3(0.);
+        vec3 g = vec3(vnoise(o * 2600. + vec3(.6, 0., 0.)) - pore, vnoise(o * 2600. + vec3(0., .6, 0.)) - pore, 0.); vec3 mid = vec3(vnoise(o * 700. + vec3(.7, 0., 0.)) - vnoise(o * 700.), vnoise(o * 700. + vec3(0., .7, 0.)) - vnoise(o * 700.), 0.); N = normalize(N - M * (g * .20 + mid * .10 + vec3(0., fold * .10, 0.)) * smoothstep(3.6, .8, dist));
         float lip = smoothstep(.0011, -.0011, lips(p)) * step(.05, o.z); base = mix(base, vec3(.36, .135, .115) * (.85 + .3 * vnoise(o * vec3(1300., 200., 900.))), lip * .85); rough = mix(rough, .36, lip);
         // Hair: strands that break up every edge
         float fine = smoothstep(4.5, 1.2, dist), front = step(-.03, o.z);
         vec3 qb = vec3(o.x * 1500. + sin(o.y * 130.) * 5. * s, o.y * 210., o.z * 1200.), qw = vec3((o.x * s * .45 + o.y) * 1500., o.x * 230., 3.), qh = vec3((o.x + o.y * .6) * 900., o.y * 90., o.z * 110.);
         float sb = vnoise(qb), sw = vnoise(qw), sh = vnoise(qh), sd = vnoise(qb * .5 + 9.);
         // How deep in the hair, in millimetres; the strands start on top of this.
-        float grow = (vH.x - .5) * 20., on = smoothstep(-1.6, 2.6, grow + (sb - .5) * 3.4 + (sd - .5) * 2.4), b = on * vH.y, h = smoothstep(-1.4, 2.0, grow + (sh - .5) * 5.) * (1. - vH.y), w = smoothstep(.0012, -.0010, brow(p) + (sw - .5) * .0042) * front * (1. - uPhoto);
+        float grow = (vH.x - .5) * 20., on = smoothstep(-1.4, 1.8, grow + (sb - .5) * 3.6 + (sd - .5) * 2.6), b = on * vH.y, h = smoothstep(-1.4, 2.0, grow + (sh - .5) * 5.) * (1. - vH.y), w = smoothstep(.0012, -.0010, brow(p) + (sw - .5) * .0042) * front * (1. - uPhoto);
         hair = max(b, max(w, h)); float strand = mix(mix(sb, sw, step(.5, w)), sh, step(.5, h));
         vec3 across = normalize(M * (h > .5 ? vec3(.86, .5, 0.) : w > .5 ? vec3(.3 * s, .95, 0.) : vec3(1., 0., .2)));
-        N = normalize(mix(N, G + across * (strand - .5) * 1.7 * fine, hair)); base = mix(base, mix(vec3(.0060, .0046, .0042), vec3(.034, .024, .019), strand * strand), hair * .97); rough = mix(rough, .52, hair); ao *= mix(1., .45 + .75 * strand, hair);
+        N = normalize(mix(N, G + across * (strand - .5) * 1.7 * fine, hair)); float stub = smoothstep(-5.5, 1.5, grow) * step(.5, vH.y) * (1. - hair) * smoothstep(-.6, .3, vH.x * 20. - 10. + 6.); base = mix(base, base * vec3(.52, .52, .56), stub * (.30 + .55 * smoothstep(.55, .85, vnoise(o * vec3(2300., 1500., 2300.))))); base = mix(base, mix(vec3(.0040, .0036, .0036), vec3(.0165, .0135, .0120), strand * strand), hair * .97); rough = mix(rough, .74, hair); ao *= mix(1., .45 + .75 * strand, hair);
         // Eyes
         vec3 e = vec3(p.x - .0315, o.y, o.z - .0635); float r = length(e), u = e.x, open = mix(lidU(u), lidD(u), uBlink), gap = max(o.y - open, lidD(u) - o.y);
         if (r < .01255 && o.z > .064) {
@@ -65,25 +69,29 @@ export function createFace(models, shared, gold, low) {
         }
         float lash = smoothstep(.0011, .0002, abs(o.y - open)) * step(abs(u), .0150) * step(.062, o.z); base = mix(base, vec3(.006), lash * .92); base = mix(base, base * vec3(.80, .58, .55), smoothstep(.0014, .0, abs(o.y - lidD(u))) * step(abs(u), .0145) * step(.062, o.z) * (1. - uBlink));
         // The photo covers everything that looks forward; the sculpted skin, hair and beard take over at the sides.
-        float ph = uPhoto * smoothstep(.16, .50, normalize(vF).z) * smoothstep(-.126, -.113, o.y) * smoothstep(.083, .076, o.y) * smoothstep(0., -.0075, p.x - jaw(o.y)) * smoothstep(.014, .022, o.z);
+        float ph = uPhoto * smoothstep(.30, .62, normalize(vF).z) * smoothstep(-.126, -.113, o.y) * smoothstep(.083, .076, o.y) * smoothstep(0., -.0075, p.x - jaw(o.y)) * smoothstep(.014, .022, o.z);
+        ph *= 1. - smoothstep(-.0110, -.0030, p.x - inner(o.y)) * smoothstep(-.070, -.060, o.y) * smoothstep(.014, .004, o.y);
         if (ph > .001) {
           bool ball = abs(u) < .0140 && o.y < lidU(u) && o.y > lidD(u) && o.z > .06; vec3 pic;
           if (ball && o.y > open) pic = photo(vec2(o.x, lidU(u) + .0030 + (lidU(u) - o.y) * .25)) * .92;
           else if (ball) pic = photo(o.xy - uGaze * .010 * smoothstep(0., .0026, min(lidU(u) - o.y, o.y - lidD(u))) * smoothstep(.0135, .0085, abs(u)));
           else pic = photo(o.xy);
+          if (ball) { vec2 iq = o.xy - uGaze * .010 - vec2(s * .0312, -.0005); float ir = length(iq); pic *= mix(1., 1.22, smoothstep(.0052, .0062, ir)); pic = mix(pic, pic * (.45 + 2.6 * dot(pic, vec3(.34))) * (.80 + .45 * vnoise(vec3(atan(iq.y, iq.x) * 7., ir * 500., 3.))), smoothstep(.0058, .0048, ir)); pic *= 1. - .55 * exp(-pow((ir - .0052) / .0007, 2.)); pic *= mix(.07, 1., smoothstep(.0016, .0023, ir)); }
           float dark = ball ? 0. : smoothstep(.10, .035, dot(pic, vec3(.34))); bool wet = ball && o.y < open;
           float bump = dot(photo(o.xy + vec2(0., .0007)) - photo(o.xy - vec2(0., .0007)), vec3(.34)), side = dot(photo(o.xy + vec2(.0007, 0.)) - photo(o.xy - vec2(.0007, 0.)), vec3(.34));
           vec3 real = normalize(G - M * (g * .10 * smoothstep(3.2, .8, dist) + (ball ? vec3(0.) : vec3(side, bump, 0.) * mix(.9, 2.6, dark))));
-          base = mix(base, pic * vec3(1.02, 1.07, 1.12), ph); hair = mix(hair, dark, ph); lip = wet ? 1. : mix(lip, 0., ph); rough = mix(rough, wet ? .10 : mix(.50, .58, dark), ph); N = normalize(mix(N, real, ph)); ao = mix(ao, vA, ph); glow *= 1. - ph * .75;
+          base = mix(base, pic, ph); hair = mix(hair, dark, ph); lip = wet ? 1. : mix(lip, 0., ph); rough = mix(rough, wet ? .10 : mix(.50, .58, dark), ph); N = normalize(mix(N, real, ph)); ao = mix(ao, ball ? mix(.80, 1., vA) : vA, ph); glow *= 1. - ph * .75;
         }
         // Runes that light up on the brow
         float rl = max(p.x, max(.031 - o.y, o.y - .0555)); for (int i = 0; i < 3; i++) { float cy = .036 + float(i) * .0065; rl = min(rl, max(abs(o.y - cy - p.x * .9), max(p.x - .0072, -(i == 1 ? -s : s) * step(0., p.x) * 1e-3))); }
         float cut = smoothstep(.0011, .0004, rl) * step(.045, o.z) * (1. - hair); base = mix(base, vec3(.05, .07, .08), cut * .8); glow += vec3(.30, .85, 1.5) * cut * uRune * 1.1 + vec3(.10, .32, .60) * uRune * exp(-max(rl, 0.) * 340.) * step(.045, o.z) * .30 * (1. - hair);
+        base *= mix(vec3(1.), vec3(1.05, 1.19, 1.33), 1. - hair);
         vec3 c = shade(N, V, base, rough, metal, ao * ao);
         // Light that travels a little under the skin, and turns red at the edge of a shadow.
         float under = (1. - hair) * (1. - lip * .5) * step(.0126, r), kd = dot(G, uKeyDir), rd = dot(G, uRimDir);
-        c += base * under * ao * (uKeyCol * vec3(.088, .028, .015) * smoothstep(-.42, .20, kd) * smoothstep(.75, .0, kd) + uRimCol * vec3(.060, .016, .008) * smoothstep(-.42, .25, rd) * smoothstep(.75, .0, rd));
+        c += base * under * ao * (uKeyCol * vec3(.024, .015, .011) * smoothstep(-.42, .20, kd) * smoothstep(.75, .0, kd) + uRimCol * vec3(.020, .011, .008) * smoothstep(-.42, .25, rd) * smoothstep(.75, .0, rd));
         c += pow(1. - max(dot(G, V), 0.), 4.) * (uRimCol * max(rd + .4, 0.) * .035 + uKeyCol * max(kd + .2, 0.) * .015) * mix(1., .5, hair) * ao;
+        c *= mix(1., 1. / (1. + max(0., dot(c, vec3(.34)) - .07) * 7.), hair); // hair never shines like metal
         gl_FragColor = vec4(haze(c + glow + vec3(.72, 1.9, 3.1) * smoothstep(.06, .0, gone) * step(.001, uGone), dist, -V), 1.);
       }`,
   })
@@ -102,7 +110,7 @@ export function createFace(models, shared, gold, low) {
     rim.scale(0.0243, 0.0223, 0.0243)
     rim.rotateY(s * 0.16)
     rim.translate(s * 0.0336, -0.006, 0.0885)
-    wire.push(rim, tube([[s * 0.0572, 0.0012, 0.0845], [s * 0.0640, 0.0020, 0.0790], [s * 0.0728, 0.0060, 0.0450], [s * 0.0740, 0.0092, 0.0120], [s * 0.0722, 0.0100, -0.0060]], 0.0010), tube([[s * 0.0112, -0.0090, 0.0905], [s * 0.0092, -0.0130, 0.0885], [s * 0.0098, -0.0170, 0.0870]], 0.0007, 8))
+    wire.push(rim, tube([[s * 0.0572, 0.0012, 0.0845], [s * 0.0640, 0.0016, 0.0790], [s * 0.0735, 0.0022, 0.0450], [s * 0.0750, 0.0034, 0.0120], [s * 0.0740, 0.0020, -0.0060]], 0.0010), tube([[s * 0.0103, -0.0100, 0.0918], [s * 0.0136, -0.0108, 0.0906], [s * 0.0150, -0.0135, 0.0876]], 0.00050, 10), new SphereGeometry(1, 14, 10).scale(0.0010, 0.0042, 0.0024).rotateY(s * -0.70).rotateZ(s * 0.20).translate(s * 0.0150, -0.0150, 0.0866))
   }
   wire.push(tube([[-0.0104, 0.0010, 0.0925], [-0.0050, 0.0052, 0.0940], [0, 0.0062, 0.0944], [0.0050, 0.0052, 0.0940], [0.0104, 0.0010, 0.0925]], 0.0011))
   const metal = new ShaderMaterial({
@@ -115,7 +123,7 @@ export function createFace(models, shared, gold, low) {
   const pane = mergeGeometries([-1, 1].map((s) => { const g = new CircleGeometry(1, 40); g.scale(0.0238, 0.0218, 1); g.rotateY(s * 0.16); g.translate(s * 0.0336, -0.006, 0.0885); return g }))
   glasses.add(new Mesh(pane, new ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, blending: AdditiveBlending, premultipliedAlpha: true, vertexShader: vertex.replace('attribute vec4 extra;', '').replace('vA = extra.x; vH = extra.zw;', 'vA = 1.;'),
-    fragmentShader: `varying vec3 vP, vN, vO; uniform samplerCube uEnv; uniform vec3 uRimCol; void main() { vec3 V = normalize(cameraPosition - vP), N = normalize(vN); float f = .025 + .4 * pow(1. - abs(dot(N, V)), 4.); vec3 c = textureLod(uEnv, reflect(-V, N), 1.).rgb * f * .55; float q = vO.x * .8 + vO.y; c += vec3(.5, .62, .58) * .035 * (smoothstep(.004, .0, abs(fract(q * 22.) - .5) * .02)); gl_FragColor = vec4(c, 0.); }`,
+    fragmentShader: `varying vec3 vP, vN, vO; uniform samplerCube uEnv; uniform vec3 uRimCol; void main() { vec3 V = normalize(cameraPosition - vP), N = normalize(vN); float f = .025 + .4 * pow(1. - abs(dot(N, V)), 4.); vec3 c = textureLod(uEnv, reflect(-V, N), 1.).rgb * f * .30; float q = vO.x * .8 + vO.y; c += vec3(.5, .62, .58) * .010 * (smoothstep(.004, .0, abs(fract(q * 22.) - .5) * .02)); gl_FragColor = vec4(c, 0.); }`,
   })))
   bust.add(glasses)
 

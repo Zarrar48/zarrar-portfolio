@@ -15,7 +15,7 @@ const EDGE = [[-7.7, -13.2], [-8.5, -8.0], [-8.6, -2.0], [-8.3, 2.6], [-7.2, 6.1
 // The way of the serpent along it, from the tail to the head
 const SNAKE = [[-1.4, -9.5], [-3.4, -9.95], [-5.5, -9.8], [-7.15, -8.5], [-7.70, -5.4], [-7.72, -1.0], [-7.35, 2.6], [-6.3, 5.3], [-4.0, 6.75], [-0.6, 7.55], [3.0, 7.05], [5.9, 5.4], [7.25, 2.8], [7.72, -1.0], [7.68, -5.4], [7.15, -8.5], [5.7, -9.75], [3.8, -10.05], [2.0, -9.85], [0.5, -9.25], [-0.9, -8.65], [-2.3, -8.75]]
 
-export function slate({ kit, low, hang, shared }) {
+export function* slate({ kit, low, hang, shared }) {
   const group = new Group(), stone = new Group(), y = yard(kit), frame = yard(kit)
   const line = new CatmullRomCurve3(EDGE.map(([a, b]) => v(a, b, 0))).getPoints(low ? 44 : 110).map((p, i) => new Vector2(p.x * (1 + 0.012 * (rnd(i, 4) - 0.5)), p.y + 0.10 * (rnd(i, 5) - 0.5)))
   const block = new ExtrudeGeometry(new Shape(line), { depth: 1.5, bevelEnabled: true, bevelThickness: 0.34, bevelSize: 0.30, bevelOffset: -0.18, bevelSegments: low ? 2 : 5, curveSegments: 1 }).translate(0, 0, -1.98)
@@ -35,6 +35,7 @@ export function slate({ kit, low, hang, shared }) {
     ${kit.heart} ${kit.fade}`, { extra: kit.extra })
   const way = new CatmullRomCurve3(SNAKE.map(([a, b]) => v(a, b, 0))), swell = (t) => 0.50 * (0.30 + 0.70 * ease(t / 0.06)) * (1 + 0.42 * Math.sin(Math.PI * clamp((t - 0.93) / 0.07)) - 0.62 * ease((t - 0.965) / 0.035))
   const snake = new Mesh(ribbon((a, b, d) => [a, b, -0.16 + d], (t) => { const p = way.getPointAt(t); return [p.x, p.y, 0.02 + 0.03 * Math.sin(t * 40)] }, swell, low ? 110 : 280, { thick: 0.13 }), runeBand(kit))
+  yield
   const brow = way.getPointAt(0.972), eyes = many(new CylinderGeometry(0.085, 0.10, 0.08, 12).rotateX(Math.PI / 2), kit.metal(kit.outside, 0.9), 2)
   ENDS.forEach((k, i) => eyes.userData.put(i, (o) => o.position.set(brow.x + 0.05, brow.y + k * 0.20, 0.0)))
   frame.at(0, 0, 0, 0, () => surround(frame, W, H, 0, 0.06, 0.42))
@@ -48,6 +49,7 @@ export function slate({ kit, low, hang, shared }) {
   y.lay('cut', (m) => m.block([-9.4, 9.4], [-0.5, 0.62], [-2.9, 1.0], { bevel: 0.09, ledge: 1.0 }))
   const loose = mason(low, 25)
   for (let i = 0; i < (low ? 26 : 64); i++) { const s = 0.22 + 0.62 * rnd(i, 31) ** 2, x = (rnd(i, 32) - 0.5) * 18.4; loose.rock(x, 0.55 + s * 0.25, 0.45 + 0.45 * rnd(i, 33) - 0.3 * s, s) }
+  yield
   y.geo('cut', loose.done())
   for (const k of ENDS) {
     y.from([k * 9.9, 0.1, -5.2], [k * 8.2, 13.2, -2.7], 0.46, 0.46, 0, 1).from([k * 5.6, 0.0, -8.0], [k * 5.2, 15.6, -3.0], 0.5, 0.5, 0, 1).beam(k * 5.4, 6.0, -5.5, 0.30, 0.30, 5.2, 2)
@@ -60,6 +62,7 @@ export function slate({ kit, low, hang, shared }) {
 
   // Steps of stone where the players sit
   y.lay('cut', (m) => { for (const [a0, a1] of [[0.42, 1.80], [-1.80, -0.42]]) { arcStep(m, 6.9, 8.25, -0.1, 0.75, a0, a1, { low }); arcStep(m, 8.25, 9.6, -0.1, 1.5, a0, a1, { low }) } })
+  yield
   const furs = [], players = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const k = i % 2 ? 1 : -1, a = k * (0.56 + Math.floor(i / 2) * 0.38), r = i > 3 ? 8.95 : 7.6; furs.push([a - k * 0.17, r - 0.05, r > 8 ? 1.5 : 0.75]); return v(Math.sin(a) * r, r > 8 ? 1.5 : 0.75, Math.cos(a) * r) })
   const fur = many(new CylinderGeometry(0.62, 0.70, 0.12, 18, 2), piece(kit.outside, `bool inner_ = false; float h = vnoise(vec3(vO.xz * 34., vT.x * 9.)), h2 = vnoise(vec3(vO.x * 9., vO.z * 60., 2.)); base = mix(vec3(.16, .11, .065), vec3(.30, .27, .22), vT.x) * (.4 + .9 * h * h2 + .3 * h); N = normalize(N + (vec3(h, h2, vnoise(vO * 30.)) - .5) * 1.1); rough = 1.; ${kit.heart} ${kit.fade}`, { extra: kit.extra, vary: 'float a_ = atan(position.x, position.z); p.xz *= 1. + .16 * sin(a_ * 5. + tone.x * 20.) * step(.3, length(position.xz)); p.y -= .05 * length(position.xz);' }), furs.length)
   furs.forEach(([a, r, h], i) => { fur.userData.tone(i, rnd(i, 8), 0, 0, 0); fur.userData.put(i, (o) => { o.position.set(Math.sin(a) * r, h + 0.07, Math.cos(a) * r); o.rotation.y = a }) })
@@ -77,6 +80,7 @@ export function slate({ kit, low, hang, shared }) {
   // The vane splits into barbs here and there, like a feather that has been used.
   const rags = (a, s) => 1 - 0.20 * Math.max(0, Math.sin(a * 23 + s * 2)) ** 14 - 0.12 * Math.max(0, Math.sin(a * 41 + s)) ** 20
   const vane = flat(ENDS.map((s) => sheet((a, b) => { const t = 0.16 + 0.84 * a, wide = (s > 0 ? 0.95 : 0.62) * Math.sin(Math.PI * Math.min(1, a * 1.02) ** 0.62) ** 0.75 * rags(a, s); return bend(t).add(v(s * wide * b, -0.95 * b * b * (1 - 0.4 * a), 0.24 * b * b + 0.03 * Math.sin(a * 60) * b)) }, low ? 40 : 110, low ? 5 : 8, (a, b) => [a * 9, s * b])))
+  yield
   const feather = new Mesh(vane, piece(kit.outside, 'if (dot(N, V) < 0.) N = -N; float b = abs(vUv.y), s = vUv.x * 13. + b * 5.5, barb = fract(s) - .5, split = vnoise(vec3(vUv.x * 2.4, sign(vUv.y) * 3., 1.)), fine = fract(s * 5.) - .5; if (b > .5 && split > .60 && b > 1.35 - split * .75 + .25 * abs(barb)) discard; if (b > .93 + .05 * vnoise(vec3(s * 2., 1., 1.))) discard; base = vec3(.010, .012, .018) + vec3(.012, .020, .040) * smoothstep(.2, .9, b); base *= .75 + .6 * abs(fine); N = normalize(N + vec3(0., barb * .5 + fine * .4, 0.)); rough = .34; more += vec3(.02, .07, .16) * pow(1. - max(dot(N, V), 0.), 2.) * 1.4; ao = .55 + .45 * abs(barb) * 2.;', { more: { side: DoubleSide } }))
   const shaft = new Mesh(tapered(new CatmullRomCurve3([v(0, 0, 0), bend(0.25), bend(0.5), bend(0.75), bend(1)]), low ? 24 : 60, 10, (t) => 0.13 * (1 - 0.8 * t) * Math.min(1, 0.15 + t * 9)), piece(kit.outside, 'base = mix(vec3(.50, .44, .34), vec3(.05), smoothstep(.12, .35, vUv.x)); base *= .8 + .3 * vnoise(vec3(vUv.x * 40., vUv.y * 9., 1.)); rough = .35; if (vUv.x < .05) { base = vec3(.01); glow = uTint * 1.6; }'))
   quill.add(feather, shaft)

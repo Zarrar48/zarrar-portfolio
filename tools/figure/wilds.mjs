@@ -2,20 +2,42 @@ import { abs, cap, clamp, cos, ell, fbm, hypot, max, min, mix, noise, PI, ridge,
 // What lies out in the open, between the places: isles of rock that hang in the air, a
 // gate of stone, a needle, and the serpent of the sea.
 
-// A piece of land that was torn out: flat on top, with a root of rock under it. About one
-// unit to every side, one and a half down.
-const isle = (x, y, z, k, long = 1, deep = 1.55) => {
-  const X = x / long, r = hypot(X, z), n = noise(X * 1.7 + k * 9, k, z * 1.7), rr = ridge(x * 1.9 + k * 5, y * 0.85 + k, z * 1.9, 5) - 0.6
-  const R = 0.74 + 0.42 * (n - 0.35), t = clamp(r / R, 0, 1.4)
-  const top = 0.13 * (noise(x * 2.3 + k, 3, z * 2.3) - 0.5) + 0.22 * step(0.60, 0.85, noise(x * 1.35 + 4 + k * 3, 8, z * 1.35)) * (0.6 + 0.8 * ridge(x * 3, 1, z * 3, 3)) - 0.10 * step(0.72, 1.05, t)
-  const under = -(y + 0.10 + deep * max(0, 1 - t ** 1.25) ** 0.85 + 0.62 * rr * (0.35 + 0.65 * (1 - min(t, 1))))
-  let d = smax(y - top - 0.035 * rr, under * 0.52, 0.05)
-  d = smax(d, (r - R - 0.10 * step(0.1, -0.6, y) * n - 0.12 * rr) * 0.72, 0.09)
-  const s = abs((((y + 0.10 * n) * 4.1 + 40) % 1) - 0.5) // the layers it was laid down in
-  return d + 0.030 * step(-0.05, -0.20, y) * (s - 0.25)
+// A piece of land that was torn out: about one unit to every side, one and a half down.
+// On top a bed where a brook runs to the edge, and an outcrop; the sides are beds of stone
+// that broke off unevenly; the root is a bundle of spires.
+const spot = (i, k) => { const s = sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s) }
+export const RUN = { crag: PI * 0.30, shelf: PI * 0.75 } // the way the brook goes
+// How far a point lies from the middle of the brook, and how far down it
+export const brook = (x, z, run) => { const q = x * sin(run) + z * cos(run); return [abs(x * cos(run) - z * sin(run) + 0.055 * sin(q * 7.5) * step(0.2, 0.5, q)), q] }
+const isle = (x, y, z, k, long = 1, deep = 1.55, run = 0) => {
+  const X = x / long, r = hypot(X, z), a = Math.atan2(X, z), n = noise(X * 1.7 + k * 9, k, z * 1.7)
+  // Broken straight in some places, bitten into in others
+  const bite = ridge(sin(a) * 1.5 + k * 3, cos(a) * 1.5 + k, k, 3), crack = ridge(sin(a) * 4.3 + k, cos(a) * 4.3 + 5, y * 0.55 + k, 3)
+  const R = 0.71 + 0.34 * (n - 0.35) + 0.26 * (bite - 0.62), t = r / R
+  // The top
+  const [w, q] = brook(x, z, run), wet = step(0.10, 0.025, w) * step(0.20, 0.32, q), pond = step(0.17, 0.09, hypot(w * 1.1, q - 0.33))
+  const out = spot(3, k) * 6.283, side = X * sin(out) + z * cos(out), hump = step(0.30, 0.62, side + 0.30 * (noise(x * 2.1 + k, 8, z * 2.1) - 0.5)) * step(1.02, 0.80, t)
+  const cut = ridge(x * 2.6 + k, y * 0.7, z * 2.6, 4)
+  let top = 0.15 * (noise(x * 2.1 + k, 3, z * 2.1) - 0.5) + 0.035 * (fbm(x * 7, k, z * 7, 3) - 0.45) + hump * (0.13 + 0.42 * max(0, cut - 0.42)) - 0.06 * step(0.80, 1.05, t)
+  top = mix(top, min(top, 0.01) - 0.03, max(wet, pond) * 0.9) - 0.030 * wet - 0.022 * pond
+  // Beds of stone, each with its own edge, tilted a little
+  const tilt = y + 0.10 * x * sin(k * 5) + 0.09 * z * cos(k * 3) + 0.05 * (noise(x * 1.5, y, z * 1.5 + k) - 0.5), lay = tilt * 7.4 + 60, bed = Math.floor(lay), f = lay - bed
+  const jut = (i) => 0.105 * (noise(sin(a) * 2.6 + i * 3.7, cos(a) * 2.6 + k, i * 1.9) - 0.5) + 0.05 * (spot(i, k) - 0.5), ledge = mix(jut(bed), jut(bed + 1), step(0.80, 1.0, f)) + 0.018 * sin(f * PI)
+  const cliff = r - (R + ledge - 0.10 * (crack - 0.55) - 0.16 * step(-0.12, -0.75, y) * (1 - 0.5 * n))
+  // The root: spires of different length that hang from the slab
+  let root = 0.20 + 0.10 * n
+  for (let i = 0; i < 7; i++) {
+    const b = spot(i, k + 20) * 6.283, far = i ? 0.20 + 0.36 * spot(i, k + 21) : 0.05, wide = i ? 0.26 + 0.16 * spot(i, k + 22) : 0.48, long_ = i ? 0.32 + 0.46 * spot(i, k + 23) ** 1.4 : 0.92
+    const e = hypot(X - sin(b) * far, z - cos(b) * far) / wide * (1 + 0.42 * (ridge(x * 3.4 + i, y * 1.1, z * 3.4 + k, 3) - 0.6))
+    root = smax(root, deep * long_ * max(0, 1 - e) ** 0.82, 0.10)
+  }
+  const rr = ridge(x * 2.4 + k * 5, y * 0.9 + k, z * 2.4, 5) - 0.6
+  const under = -(y + root * (1 - 0.35 * step(0.7, 1.05, t)) + 0.20 * rr + 0.45 * ledge)
+  let d = smax((y - top) * 0.92, under * 0.44, 0.03)
+  return smax(d, cliff * 0.72, 0.028)
 }
-export const crag = (x, y, z) => isle(x, y, z, 1) * 0.72
-export const shelf = (x, y, z) => isle(x, y, z, 2.3, 1.5, 0.95) * 0.68
+export const crag = (x, y, z) => isle(x, y, z, 1, 1, 1.7, RUN.crag) * 0.74
+export const shelf = (x, y, z) => isle(x, y, z, 2.3, 1.5, 1.15, RUN.shelf) * 0.70
 
 // A gate: wind and water ate the middle out of a wall of rock.
 export function arch(x, y, z) {

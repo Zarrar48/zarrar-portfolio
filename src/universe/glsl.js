@@ -24,7 +24,7 @@ export const uNoise = { value: map }
 // its slope takes four times that. It is worked out once here, for a block of 16 units
 // that repeats, so a surface needs one look instead of twelve.
 export const uGrain = { value: null }
-export function grain(renderer, low) {
+export async function grain(renderer, low, built) {
   const size = low ? 96 : 128
   const target = new WebGL3DRenderTarget(size, size, size, { depthBuffer: false, format: RGBAFormat, type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping, generateMipmaps: false })
   target.texture.wrapR = RepeatWrapping
@@ -40,6 +40,10 @@ export function grain(renderer, low) {
   })
   const quad = new Mesh(new PlaneGeometry(1, 1), material), scene = new Scene().add(quad), camera = new OrthographicCamera()
   quad.frustumCulled = false
+  renderer.setRenderTarget(target, 0)
+  const made = renderer.compile(scene, camera)
+  renderer.setRenderTarget(null)
+  await built(made)
   for (let i = 0; i < size; i++) { material.uniforms.uLayer.value = (i + 0.5) / size; renderer.setRenderTarget(target, i); renderer.render(scene, camera) }
   renderer.setRenderTarget(null)
   quad.geometry.dispose()
@@ -75,7 +79,7 @@ uniform highp sampler2DShadow uShade; uniform mat4 uShadeAt; uniform vec4 uShade
 float shadow(vec3 N) {
   if (uShadeK.y <= 0.) return 1.;
   float nl = dot(N, uKeyDir); vec3 c = (uShadeAt * vec4(vP + N * uShadeK.z * (1.6 - nl), 1.)).xyz * .5 + .5;
-  vec2 rim = abs(c.xy - .5); float in_ = smoothstep(.5, .45, max(rim.x, rim.y)); if (in_ <= 0. || c.z > 1.) return 1.;
+  vec2 rim = abs(c.xy - .5); float in_ = smoothstep(.5, .34, max(rim.x, rim.y)) * smoothstep(1., .86, c.z); if (in_ <= 0.) return 1.;
   float a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * 6.28318, s = 0.; c.z -= .0012;
   for (int i = 0; i < 7; i++) { float r = sqrt((float(i) + .5) / 7.) * 2.7 * uShadeK.x, t = a + float(i) * 2.39996; s += textureLod(uShade, vec3(c.xy + vec2(cos(t), sin(t)) * r, c.z), 0.); }
   return mix(1., s / 7., in_ * uShadeK.y);

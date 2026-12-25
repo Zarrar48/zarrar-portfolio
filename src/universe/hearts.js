@@ -58,7 +58,7 @@ function drum(kit, count, low) {
     vec3 L_ = (uHeart - vP) * uMetre; float d2_ = dot(L_, L_); more += base * max(dot(N, L_ / sqrt(d2_)) * .8 + .2, 0.) * (uTint * .42 + vec3(1., .70, .40) * .68) * 30. * ao / (d2_ + 18.);`, {
     extra: `uniform vec3 uHeart; uniform float uMetre; ${tools}`, declare: 'varying vec3 vAx, vAy, vAz;', vary: '\n#ifdef USE_INSTANCING\n vO = position; vAx = instanceMatrix[0].xyz; vAy = instanceMatrix[1].xyz; vAz = instanceMatrix[2].xyz;\n#endif\n' }), count)
 }
-function gatehouse({ kit, low, hang, shared }) {
+function* gatehouse({ kit, low, hang, shared }) {
   const group = new Group(), y = yard(kit), X = 9.2, Z = -3.0, CY = 12.0, n = low ? 24 : 44, SPIN = [5.9, 11.2]
   // How thick a tower is, and how thick the arch in the wall between them.
   const girth = (h) => 2.24 + 0.34 * Math.exp(-(Math.max(-0.75, h) + 0.75) / 2.2), H = low ? 0.98 : 0.74
@@ -89,6 +89,7 @@ function gatehouse({ kit, low, hang, shared }) {
     }
     for (const c of [2.75, 8.5]) y.pane(0, c - 0.02, girth(c) + 0.015, 0, 0.17, 0.64, 0.75)
   })
+  yield
   // The wall between them, 1.8 thick, with an arch through it
   const w = 12.4, h = 7.2, W = 7.25, R = 3.0, UP = 3.4, V = 0.94, deep = 0.9, top = 7.9
   const wall = () => {
@@ -110,11 +111,13 @@ function gatehouse({ kit, low, hang, shared }) {
   }
   const front = wall()
   y.geo('cut', front.clone().translate(0, 0, Z)).geo('cut', front.rotateY(Math.PI).translate(0, 0, Z)).geo('cut', through().translate(0, 0, Z))
+  yield
   // The floor above, in timber, with the screen on it, and windows on the far side
   y.geo('wall', wallOf(2 * W, 7.5, 18).translate(0, 0, Z + 0.5)).geo('wall', wallOf(2 * W, 7.5, 18).rotateY(Math.PI).translate(0, 0, Z - 0.8))
   for (let i = -2; i <= 2; i++) { y.beam(i * 3.2, 12.3, Z - 0.9, 0.42, 8.8, 0.34, 1, i % 2 ? 0 : 1); if (i < 2) { y.from([i * 3.2 + 0.2, 8.2, Z - 0.88], [i * 3.2 + 3.0, 11.6, Z - 0.88], 0.2, 0.26).from([i * 3.2 + 0.2, 11.6, Z - 0.90], [i * 3.2 + 3.0, 8.2, Z - 0.90], 0.2, 0.26).pane(i * 3.2 + 1.6, 14.2, Z - 0.84, Math.PI, 0.32, 0.55, 0.75) } }
   y.beam(0, 12.0, Z - 0.92, 2 * W, 0.36, 0.34, 0, 1).beam(0, 8.1, Z - 0.92, 2 * W, 0.36, 0.34, 0, 1).beam(0, 16.6, Z - 0.92, 2 * W, 0.4, 0.4, 0, 1)
   y.roof([[2.32, 17.2], [1.52, 17.95], [0.70, 19.3], [0.02, 20.95]], -W + 0.1, W - 0.1, { turn: Math.PI / 2, z: Z }).beam(0, 21.05, Z, 2 * W, 0.30, 0.34, 0, 1)
+  yield
   for (let i = 0; i < 11; i++) for (const k of ENDS) y.beam(-6 + i * 1.2, 17.35, Z + k * 1.55, 0.18, 0.26, 1.35, 2, 0, 0, 0, k * 0.55)
   y.beam(0, 16.9, Z + 1.1, 2 * W, 0.6, 0.5, 0, 2, 1)
   surround(y, w, h, CY, Z + 0.95, 0.5)
@@ -130,12 +133,14 @@ function gatehouse({ kit, low, hang, shared }) {
     for (const e of ENDS) y.geo('iron', new TorusGeometry(0.20, 0.032, 6, 18).translate(-k * 2.52, 2.05, e * 0.15)).geo('iron', new RoundedBoxGeometry(0.16, 0.30, 0.06, 1, 0.02).translate(-k * 2.52, 2.26, e * 0.11))
   }).lamp(k * 5.1, 4.2, Z + 1.95).geo('iron', new RoundedBoxGeometry(0.08, 0.10, 1.25, 1, 0.02).translate(k * 5.1, 6.55, Z + 1.45))
   for (let i = -4; i <= 4; i++) { const x = i * 0.62, lo = 4.55, hi = UP + Math.sqrt(Math.max(0.1, R * R - x * x)); if (hi > lo + 0.2) y.geo('iron', new RoundedBoxGeometry(0.12, hi - lo, 0.12, 1, 0.02).translate(x, (hi + lo) / 2, Z + 0.1)).geo('iron', new ConeGeometry(0.10, 0.34, 4).rotateX(Math.PI).translate(x, lo - 0.16, Z + 0.1)) }
+  yield
   for (const v_ of [4.85, 5.45, 6.05]) { const l = Math.sqrt(Math.max(0, R * R - (v_ - UP) ** 2)); y.geo('iron', new RoundedBoxGeometry(l * 2, 0.11, 0.09, 1, 0.02).translate(0, v_, Z + 0.1)) }
   // Stones that fell, and lie along its foot
   const loose = mason(low, 21)
   for (let i = 0; i < (low ? 16 : 34); i++) { const k = i % 2 ? 1 : -1, t = rnd(i, 31), s = 0.10 + 0.24 * rnd(i, 32) ** 2; if (t < 0.45) loose.rock(k * (3.9 + t * 5.6), s * 0.3, Z + 1.15 + rnd(i, 33) * 0.7, s); else { const a = (rnd(i, 34) - 0.5) * 2.6 - k * 0.5, r = 3.0 + rnd(i, 35) * 0.6; loose.rock(k * X + Math.sin(a) * r, s * 0.3, Z + Math.cos(a) * r, s) } }
   y.geo('cut', loose.done())
   const a = y.done(), screen = hang({ w, h })
+  yield
   screen.group.position.set(0, CY, Z + 0.90)
   // Ivy that climbs one side of the arch and round the foot of the tower next to it
   const stems = []
@@ -168,11 +173,11 @@ const made = { loralaiops: mill, 'kaamlo-web': town, 'kaamlo-android': threeDoor
 
 // parts: the pieces that belong to each layer of the project. at: where the name of
 // each layer goes. screen: the real screen, that can be stepped into.
-export function createHeart(id, uniforms, { low, loadMap, project, shot, step, index, shared }) {
+export function* createHeart(id, uniforms, { low, loadMap, project, shot, step, index, shared }) {
   const own = { ...uniforms, uMetre: { value: K }, uHeart: { value: v(0, 0, 0) }, uLive: { value: 0 }, uShow: { value: 1 } }
   const kit = workshop(shared, {}, new Color(project.color), index % 4, low, own)
   const hang = (look) => createPortal(own, project, shot, step, loadMap, low, look)
-  const heart = made[id]({ kit, low, hang, shared, project })
+  const heart = yield* made[id]({ kit, low, hang, shared, project })
   heart.group.scale.setScalar(1 / K)
   heart.group.traverse((o) => { if (o instanceof InstancedMesh) o.frustumCulled = false })
   const eye = v(0, 0, 0), on = heart.parts.map(() => 0)

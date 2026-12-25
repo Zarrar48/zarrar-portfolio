@@ -25,6 +25,8 @@ export function yard(kit) {
     turned: () => T[3],
     lay(bin, make) { const m = m_(); make(m); return self.geo(bin, m.done()) },
     at(x, y, z, turn, make) { const was = T; T = [...spot(x, y, z), was[3] + turn]; make(self); T = was; return self },
+    // The same for something long that takes breaks
+    *slowly(x, y, z, turn, make) { const was = T; T = [...spot(x, y, z), was[3] + turn]; yield* make(self); T = was },
     geo(bin, g) { bins[bin].push(g.rotateY(T[3]).translate(T[0], T[1], T[2])); return self },
     // A roof with two sides and a ridge along z (or x, with turn), shingle by shingle.
     roof(profile, z0, z1, { turn = 0, x = 0, y: up = 0, z = 0, row } = {}) {

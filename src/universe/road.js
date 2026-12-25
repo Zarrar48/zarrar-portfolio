@@ -79,7 +79,7 @@ function sea() {
   return g
 }
 
-export function createRoad(shared, jobs, carved, icons, low) {
+export function* createRoad(shared, jobs, carved, icons, low) {
   const group = new Group()
   const uniforms = { ...shared, ...carved, uShow: { value: 0 }, uLamp: { value: 1 }, uShore: { value: 0 } }
   const kit = workshop(shared, carved, new Color('#8fd8c8'), 1, low)
@@ -87,7 +87,8 @@ export function createRoad(shared, jobs, carved, icons, low) {
   kit.outside.uBurn.value = 0
   const cuts = [0, ...stationAt.flatMap((q) => [q.s - R - 0.2, q.s + R + 0.2]), LONG], parts = []
   for (let i = 0; i < cuts.length; i += 2) parts.push([cuts[i], cuts[i + 1]])
-  const road = layRoad(kit, uniforms, { long: LONG, half: HALF, curve: roadPath, open: open(), parts, aurora }, low)
+  const road = yield* layRoad(kit, uniforms, { long: LONG, half: HALF, curve: roadPath, open: open(), parts, aurora }, low)
+  yield
 
   const feet = Array.from({ length: 12 }, (_, i) => v(...(road.feet[i] ?? [0, -9999, 0])))
   const water = new Mesh(sea(), new ShaderMaterial({
@@ -95,7 +96,7 @@ export function createRoad(shared, jobs, carved, icons, low) {
     vertexShader: 'attribute vec3 deck; varying vec3 vP, vD; void main() { vD = deck; vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `varying vec3 vP, vD; uniform float uTime, uShow, uShore; uniform vec3 uFeet[12]; ${noise} ${light} ${aurora}
       void main() {
-        vec3 V = cameraPosition - vP; float dist = length(V); V /= dist; vec2 p = vP.xz; float t = uTime, near = smoothstep(120., 20., dist);
+        vec3 V = cameraPosition - vP; float dist = length(V); V /= dist; vec2 p = vP.xz; float t = uTime, near = max(smoothstep(120., 20., dist), uShore * smoothstep(420., 60., dist));
         #define WAVE(o) (vnoise(vec3((p + o) * .16 + vec2(t * .05, 0.), t * .10)) * 1.1 + vnoise(vec3((p + o) * .47 - vec2(0., t * .10), t * .22 + 4.)) * .42 + vnoise(vec3((p + o) * 1.6, t * .5 + 9.)) * .13 * near)
         float h = WAVE(vec2(0.)); vec3 N = normalize(vec3((h - WAVE(vec2(.35, 0.))) * .62, 1., (h - WAVE(vec2(0., .35))) * .62)); float f = .03 + .97 * pow(1. - max(dot(N, V), 0.), 5.);
         vec3 c = vec3(.0035, .0075, .0115) + (uHaze * 2.2 + textureLod(uEnv, reflect(-V, N), 3.).rgb * uAmb * .30) * f;
@@ -106,7 +107,7 @@ export function createRoad(shared, jobs, carved, icons, low) {
         // Round the foot of every pier the water breaks, and it mirrors the dark stone.
         for (int i = 0; i < 12; i++) { vec2 o = vP.xz - uFeet[i].xy; if (dot(o, o) > 900.) continue; float cs = cos(uFeet[i].z), sn = sin(uFeet[i].z); vec2 l = vec2(o.x * cs - o.y * sn, o.x * sn + o.y * cs), b = abs(l) - vec2(4.4, 2.6); float d = length(max(b, 0.)) + min(max(b.x, b.y), 0.) + (vnoise(vec3(vP.xz * 1.3, t * .5)) - .5) * 1.3; surf = max(surf, smoothstep(1.9, .2, d) * smoothstep(.30, .72, vnoise(vec3(vP.xz * 2.6, t * .8)) + .35 * smoothstep(1., -.2, d)) + .30 * smoothstep(.5, .0, abs(d - 2.2 - sin(t * .7) * .6)) * vnoise(vec3(vP.xz * 3., t))); vec2 v_ = normalize(cameraPosition.xz - uFeet[i].xy); float along = dot(o, v_), off_ = abs(dot(o, vec2(-v_.y, v_.x))) + (h - .8) * 3.; dark_ = max(dark_, smoothstep(5.2, 3.2, off_) * smoothstep(17., 3., along) * step(0., along)); }
         c *= 1. - .55 * dark_; c += vec3(.16, .19, .21) * surf * near; c += vec3(.045, .055, .065) * foam;
-        float a = uShow * smoothstep(168., 70., abs(vD.x)) * smoothstep(190., 70., dist) * smoothstep(-58., -10., vD.z) * (1. - uShore * smoothstep(12., 44., vP.z + (vnoise(vec3(vP.xz * .05, t * .05)) - .5) * 30.) * smoothstep(110., 60., vP.x)); // seen from the air it ends in the mist, before the realms
+        float a = uShow * smoothstep(168., 70., abs(vD.x)) * smoothstep(190., 70., dist) * smoothstep(-58., -10., vD.z) * smoothstep(1., .985, uShore) + uShore * uShow * .9 * smoothstep(420., 120., dist) * max(surf, .75 * exp(-x * x / 90.) * smoothstep(-58., -4., vD.z) * smoothstep(${LONG.toFixed(1)}, ${(LONG - 50).toFixed(1)}, vD.z)); // from the air the great sea lies there: only the light of the bridge and the foam at its feet are added
         gl_FragColor = vec4(haze(c, dist * .8, -V), a);
       }`,
   }))
@@ -121,8 +122,9 @@ export function createRoad(shared, jobs, carved, icons, low) {
   veil.renderOrder = 3
   group.add(...road.meshes, water, veil)
   const flames = [...road.flames]
-  const stations = jobs.slice(0, 4).map((job, i) => {
-    const at = stationAt[i], q = createHouse({ ...shared, uShow: uniforms.uShow }, carved, new Color(job.tint), i, low)
+  const stations = []
+  for (const [i, job] of jobs.slice(0, 4).entries()) {
+    const at = stationAt[i], q = yield* createHouse({ ...shared, uShow: uniforms.uShow }, carved, new Color(job.tint), i, low)
     q.group.position.copy(at.p)
     q.group.rotation.y = Math.atan2(at.dir.x, at.dir.z)
     q.settle()
@@ -134,8 +136,9 @@ export function createRoad(shared, jobs, carved, icons, low) {
     rite.group.name = 'hall'
     q.group.add(rite.group)
     group.add(q.group)
-    return { ...q, rite, at, live: 0, lights: [first, flames.length], burning: true }
-  })
+    stations.push({ ...q, rite, at, live: 0, lights: [first, flames.length], burning: true })
+    yield
+  }
   const fire = createFire(shared, flames)
   group.add(fire.mesh)
 
@@ -149,6 +152,7 @@ export function createRoad(shared, jobs, carved, icons, low) {
     tick(s, show, eye, time, dt, still, air = 0) {
       uniforms.uShow.value = show
       uniforms.uShore.value = air
+      water.position.y = 0.42 * air
       fire.uniforms.uShow.value = ease(show * 2 - 1)
       stations.forEach((q) => {
         const u = s - q.at.s

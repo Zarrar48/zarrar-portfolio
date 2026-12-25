@@ -65,14 +65,15 @@ export function wing(s, low) {
   // Which way the feathers point, all along the wing without a break
   const fan = (x) => (x < ELBOW ? -1.52 + 0.04 * (x / ELBOW) : x < WRIST ? -1.48 + 0.22 * ((x - ELBOW) / BONES[1]) : -1.26 + 1.12 * ((x - WRIST) / BONES[2]) ** 1.12)
   // The arm itself, hidden by feathers
-  const arm = bone(v(-s * 0.02, 0, 0), v(s * TIP * 0.97, 0, 0), 0.024, 0.004, 14), q = arm.attributes.position
+  const arm = bone(v(s * 0.004, 0, 0), v(s * TIP * 0.97, 0, 0), 0.024, 0.004, 14), q = arm.attributes.position
   for (let i = 0; i < q.count; i++) { const x = q.getX(i) * s; q.setY(i, q.getY(i) * 0.7); q.setZ(i, q.getZ(i) + front(x) * 0.45) }
   arm.setAttribute('root', new BufferAttribute(new Float32Array(q.count * 4), 4))
   list.push(arm)
   // The long feathers: each a little higher than the one before, and tilted like a shingle.
-  // The first of them grow out of the side of the body.
+  // The first of them grow out of the side of the body. None begins further in: its end would
+  // come out at the back when the wing is lifted.
   const flight = (i) => ({ N, back: true, lean: 0.86 - 0.05 * i, trail: 1.05, ridge: 0.10 })
-  for (let i = 0; i < 9; i++) { const t = i / 8, x = mix(-0.034, 0.082, t); put(x, 0.004 - 0.008 * t, mix(-0.040, -0.004, clamp(t * 1.6)), -1.62 + 0.12 * t, -1.50, 0.112 + 0.054 * t, 0.042, 0.13, 0.20, i, flight(0)) }
+  for (let i = 0; i < 7; i++) { const t = i / 6, x = mix(0.016, 0.082, t); put(x, -0.002 - 0.002 * t, mix(-0.022, -0.004, clamp(t * 1.6)), -1.62 + 0.12 * t, -1.50, 0.088 + 0.078 * t, 0.042, 0.13, 0.20, i, flight(0)) }
   for (let i = 0; i < 10; i++) { const t = i / 9; put(ELBOW + BONES[1] * (0.02 + 0.95 * t), -0.005 + 0.0007 * i, -0.003, -1.48 + 0.18 * t + 0.03 * (rnd(i, 3) - 0.5), -1.52, 0.172 - 0.008 * t + 0.008 * rnd(i, 4), 0.034, 0.11, 0.22, i + 10, flight(1)) }
   for (let i = 0; i < 10; i++) { const t = i / 9; put(WRIST + BONES[2] * (0.04 + 0.94 * t), -0.003 + 0.0010 * i, -0.001, -1.24 + 1.10 * t ** 1.12, -1.54, 0.196 + 0.076 * Math.sin(t * 2.4), 0.040 - 0.010 * t, -0.07, 0.20 + 0.10 * t, i + 40, flight(2 + i)) }
   // Rows of small ones over the arm and the roots of the long ones, above and below: tiny
@@ -82,11 +83,12 @@ export function wing(s, low) {
   for (const under of [false, true]) rows.forEach(([z, y, long, wide], r) => {
     for (let i = 0; i < n; i++) {
       const seed = i + r * 131 + (under ? 1977 : 0), x = -0.02 + ((TIP + 0.012) * (i + (r % 2) * 0.5 + (rnd(seed, 1) - 0.5) * 0.7)) / n, k = 0.82 + 0.36 * rnd(seed, 2), hand = clamp((x - WRIST) / BONES[2]), deep = r / (rows.length - 1)
+      if (under && x < 0.022) continue
       put(x, (under ? -y * 0.80 - 0.003 : y) * thick(x), z * mix(1.1, 0.62, hand) + front(x) * (1 - deep), fan(x) * mix(0.62, 1, Math.min(1, deep * 1.7)) + (rnd(seed, 3) - 0.5) * 0.22, -1.50 + (rnd(seed, 4) - 0.5) * 0.10, long * k * (1 - 0.35 * hand), wide * k * mix(1.08, 0.86, x / TIP), 0.16, (rnd(seed, 5) - 0.5) * 0.5, seed, { rise: (under ? -1 : 1) * (0.11 + 0.10 * rnd(seed, 6)), under, N: low ? 3 : r > 3 ? 5 : 4, ridge: 0.10 })
     }
   })
-  // From the back and the side of the body over the joint, above and below
-  for (const under of [false, true]) for (let j = 0; j < 4; j++) for (let i = 0; i < (low ? 5 : 8); i++) { const t = i / (low ? 4 : 7), seed = 2600 + j * 20 + i + (under ? 200 : 0), k = 0.88 + 0.24 * rnd(seed, 2); put(-0.040 + 0.020 * j + 0.006 * rnd(seed, 7), under ? -0.020 - 0.004 * j : 0.034 - 0.0075 * j, mix(0.046, -0.078, t), mix(-1.28, -1.62, t) + 0.10 * j + (rnd(seed, 3) - 0.5) * 0.16, -1.50, mix(0.056, 0.104, t) * k, mix(0.021, 0.030, t) * k, 0.18, (rnd(seed, 5) - 0.5) * 0.4, seed, { rise: under ? 0.06 : -0.10, under, N: 5, ridge: 0.10 }) }
+  // From the back and the side of the body over the joint; below only outside of the body
+  for (const under of [false, true]) for (let j = under ? 3 : 0; j < 4; j++) for (let i = 0; i < (low ? 5 : 8); i++) { const t = i / (low ? 4 : 7), seed = 2600 + j * 20 + i + (under ? 200 : 0), k = 0.88 + 0.24 * rnd(seed, 2); put(-0.040 + 0.020 * j + 0.006 * rnd(seed, 7), under ? -0.020 - 0.004 * j : 0.034 - 0.0075 * j, mix(0.046, -0.078, t), mix(-1.28, -1.62, t) + 0.10 * j + (rnd(seed, 3) - 0.5) * 0.16, -1.50, mix(0.056, 0.104, t) * k, mix(0.021, 0.030, t) * k, 0.18, (rnd(seed, 5) - 0.5) * 0.4, seed, { rise: under ? 0.06 : -0.10, under, N: 5, ridge: 0.10 }) }
   for (let i = 0; i < 4; i++) put(WRIST + 0.003 + 0.005 * i, 0.011 + 0.001 * i, 0.012, -0.46 - 0.17 * i, -1.42, 0.066 - 0.010 * i, 0.016, 0.06, 0.16, i + 1900, { back: true, N: 5, rise: 0.05 }) // the thumb
   return mergeGeometries(list)
 }
@@ -108,7 +110,7 @@ function grow(sculpture, rule, N) {
   return list
 }
 
-export function coat(models, low) {
+export function* coat(models, low) {
   const N = low ? 3 : 4, thin = low ? 1.5 : 1
   const flank = (p) => { const x = Math.abs(p.x); return x > 0.055 && p.z < 0.07 && p.z > -0.17 && p.y > 0.12 && p.y < 0.31 }
   const body = grow(models.raven, (p, n) => {
@@ -119,6 +121,7 @@ export function coat(models, low) {
     if (p.y < 0.17) return [0.032, 0.015, v(0, -1, -0.10), 0.0100 * thin, 0.10] // the trousers
     return [mix(0.042, 0.058, (0.06 - p.z) / 0.2), 0.023, v(0, -0.55, -0.84), 0.0112 * thin, 0.05] // the back
   }, N)
+  yield
   // The folded wings, which are put away when the real ones open, and the tail
   const fold = [-1, 1].map((s) => grow(models.raven, (p) => { if (p.x * s < 0 || !flank(p)) return null; const k = clamp((0.09 - (p.z + 0.02) * 0.86 - (p.y - 0.225) * 0.5) / 0.20); return [mix(0.036, 0.092, k), mix(0.021, 0.027, k), v(0, -0.50, -0.86), mix(0.0095, 0.0165, k) * thin, 0.075, 2] }, N))
   for (const s of [-1, 1]) {
@@ -127,6 +130,7 @@ export function coat(models, low) {
     lay([[[0.083, 0.232, -0.040], [0.068, 0.156, -0.078], 0.182, 0.026]], 0, () => (low ? 7 : 11))
     lay([[[0.088, 0.252, -0.022], [0.077, 0.158, -0.050], 0.088, 0.023], [[0.091, 0.262, -0.002], [0.084, 0.160, -0.024], 0.062, 0.020]], 100, () => (low ? 6 : 9))
   }
+  yield
   // The tail: twelve long feathers, the middle ones on top and longest, so it ends in a
   // wedge. Small ones cover their roots above and below. Each turns on its own root.
   const tail = [], hang = (s, x, y, z, drop, long, wide, seed, look = {}) => {
@@ -143,6 +147,7 @@ export function coat(models, low) {
   const q = models.raven.attributes.position
   if (!models.raven.userData.docked) { models.raven.userData.docked = true; for (let i = 0; i < q.count; i++) { const z = q.getZ(i), k = clamp((-0.105 - z) / 0.05); if (k > 0) q.setXYZ(i, q.getX(i) * (1 - 0.55 * k), mix(q.getY(i), 0.160, k * 0.8), Math.max(z, -0.105 - 0.055 * (1 - Math.exp((z + 0.105) * 14)))) } }
 
+  yield
   const head = grow(models.ravenHead, (p, n) => {
     const x = Math.abs(p.x)
     if (p.z > 0.050 || Math.hypot(x - 0.036, p.y - 0.046, p.z - 0.032) < 0.0125) return null

@@ -48,8 +48,8 @@ const jobs = {
   warg: () => mesh({ map: D.warg, paint: D.wargPaint, more: D.wargMore, lo: [-0.52, -0.52, -1.30], hi: [0.52, 0.52, 1.06], cell: 0.0100, target: 9000, error: 0.003, reach: 0.16, edges: true }),
   basket: () => mesh({ map: C.basket, paint: C.basketPaint, more: () => [0, 1], lo: [-0.47, -0.01, -0.47], hi: [0.47, 1.66, 0.47], cell: 0.0052, target: 11000, error: 0.0022, reach: 0.10, edges: true }),
   // Out in the open
-  crag: () => mesh({ map: W.crag, paint: () => 7, lo: [-1.25, -2.1, -1.25], hi: [1.25, 0.6, 1.25], cell: 0.020, target: 9000, error: 0.004, reach: 0.5 }),
-  shelf: () => mesh({ map: W.shelf, paint: () => 7, lo: [-1.95, -1.5, -1.3], hi: [1.95, 0.6, 1.3], cell: 0.022, target: 9000, error: 0.004, reach: 0.5 }),
+  crag: () => mesh({ map: W.crag, paint: () => 7, lo: [-1.25, -2.1, -1.25], hi: [1.25, 0.7, 1.25], cell: 0.0155, target: 13000, error: 0.0032, reach: 0.4 }),
+  shelf: () => mesh({ map: W.shelf, paint: () => 7, lo: [-1.95, -1.6, -1.3], hi: [1.95, 0.7, 1.3], cell: 0.0165, target: 14000, error: 0.0032, reach: 0.4 }),
   arch: () => mesh({ map: W.arch, paint: () => 7, lo: [-2.1, -1.7, -1.1], hi: [2.1, 1.5, 1.1], cell: 0.022, target: 15000, error: 0.003, reach: 0.5 }),
   needle: () => mesh({ map: W.needle, paint: () => 7, lo: [-1.25, -2.1, -1.25], hi: [1.25, 3.12, 1.25], cell: 0.022, target: 9000, error: 0.004, reach: 0.5 }),
   wyrm: () => mesh({ map: W.wyrm, paint: W.wyrmPaint, lo: [-0.56, -0.72, -0.98], hi: [0.56, 0.50, 0.92], cell: 0.0062, target: 12000, error: 0.0022, reach: 0.12, edges: true }),
@@ -64,7 +64,7 @@ if (isMainThread) { // node make.mjs [names]: rebuilds those, everything else co
   fs.mkdirSync('cache', { recursive: true })
   if (fs.existsSync(FILE)) { const b = fs.readFileSync(FILE), n = b.readUInt32LE(0), head = JSON.parse(b.subarray(4, 4 + n)); for (const [k, m] of Object.entries(head)) if (!fs.existsSync('cache/' + k)) fs.writeFileSync('cache/' + k, v8.serialize({ ...m, parts: m.at.map(([a, l]) => new Uint8Array(b.subarray(4 + n + a, 4 + n + a + l))) })) }
   // The clothes are made together, but lie in the file one by one.
-  for (const [job, list] of [['clothes', worn], ['cloak', hung]]) { const k = Object.keys(list); if (!fs.existsSync('cache/' + job) && k.every((n) => fs.existsSync('cache/' + n))) fs.writeFileSync('cache/' + job, v8.serialize({ group: Object.fromEntries(k.map((n) => [n, v8.deserialize(fs.readFileSync('cache/' + n))])) })) }
+  for (const [job, list] of [['clothes', worn], ['cloak', hung]]) { const k = Object.keys(list), held = fs.existsSync('cache/' + job) && v8.deserialize(fs.readFileSync('cache/' + job)).group; if (!held && k.every((n) => fs.existsSync('cache/' + n))) fs.writeFileSync('cache/' + job, v8.serialize({ group: Object.fromEntries(k.map((n) => [n, v8.deserialize(fs.readFileSync('cache/' + n))])) })) }
   const queue = [...names]
   await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) { const n = queue.shift(); await new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: n }); w.on('message', (m) => { fs.writeFileSync('cache/' + n, v8.serialize(m)); console.log('  ' + n); ok() }); w.on('error', no) }) } }))
   for (const n of all) if (fs.existsSync('cache/' + n)) { const m = v8.deserialize(fs.readFileSync('cache/' + n)); Object.assign(out, m.group ?? { [n]: m }) }

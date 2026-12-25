@@ -192,7 +192,7 @@ export function layOf(worldAt) {
 }
 
 // The World Tree. Its trunk runs along the whole way, and a branch holds each realm.
-export function createTree(shared, worldAt, legs, low) {
+export function* createTree(shared, worldAt, legs, low) {
   const group = new Group()
   const material = barkMaterial(shared, low, v(0.36, 0.95, 1.55))
   const parts = []
@@ -201,21 +201,25 @@ export function createTree(shared, worldAt, legs, low) {
   const { trunk, last, boughs } = layOf(worldAt)
   // Nothing may grow where people walk.
   const walk = legs.flatMap((c) => c.getSpacedPoints(48)), free = (p, r = 0) => walk.every((q) => p.y < q.y - 0.7 - r || p.y > q.y + 3.2 + r || Math.hypot(p.x - q.x, p.z - q.z) > 1.9 + r)
-  worldAt.forEach((p, i) => {
+  for (const [i, p] of worldAt.entries()) {
     const t0 = (i + 0.38) / last, t1 = (i + 1.62) / last, steps = 11, stems = []
     const pts = Array.from({ length: steps }, (_, k) => trunk.getPoint(t0 + ((t1 - t0) * k) / (steps - 1)))
     const list = [limb(pts, GIRTH, GIRTH, { along: n(110), around: n(40), seed: i * 2.1, ribs: 7, tuck: 0.085 })]
     for (let k = 0; k < 6; k++) {
       const pt = boughs[i][k]
+      yield
       bough(list, stems, pt, 1.5 - k * 0.12, { r1: 0.05, low, seed: k + i * 3.1, from: 0.42, along: 64, around: 14, flare: 0.8, leaf: 0.62, free, levels: [{ count: 5, reach: 3.4, along: 20, around: 7 }, { count: 4, reach: 1.5, along: 9, around: 5, stems: 3 }] })
     }
+    yield
     const m = new Mesh(mergeGeometries(list), material), leaves = foliage(shared, stems, { green: 0.55 })
     list.forEach((g) => g.dispose())
     m.userData = { at: p, far: 150 }
     leaves.userData = { at: p, far: 75 }
     group.add(m, leaves)
     parts.push(m, leaves)
-  })
+    yield
+  }
+  yield
   const drift = falling(shared, low ? 70 : 170, v(0, 0, 0), v(30, 20, 30), 20, true)
   drift.material.uniforms.uMuch.value = 1
   group.add(drift)

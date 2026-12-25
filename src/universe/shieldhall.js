@@ -11,7 +11,7 @@ import { arcStep, disc, ENDS, room, sign, throwAt, WARM, wisps, yard } from './y
    round the fire, every club has its shield in them, and the news hangs over the door. */
 const X = 7.8, BACK = -8.2, FRONT = -4.7, CY = 12.2, UP = 7.0, EAVE = 16.6, ARMS = [0.96, 1.44, 1.92], REACH = 8.75
 
-export function shieldHall({ kit, low, hang, shared }) {
+export function* shieldHall({ kit, low, hang, shared }) {
   const group = new Group(), hall = yard(kit), arms = yard(kit), yard_ = yard(kit), stock = [], round_ = []
   /* The hall. Below, an open front between pillars with serpents; above, the wall of the news */
   hall.lay('cut', (m) => { m.block([-X - 0.5, X + 0.5], [-0.6, 0.5], [BACK - 0.3, FRONT + 0.7], { bevel: 0.07, ledge: 0.9 }); m.block([-4.6, 4.6], [-0.3, 0.24], [FRONT + 0.6, FRONT + 1.7], { bevel: 0.06, ledge: 0.7 }) })
@@ -21,6 +21,7 @@ export function shieldHall({ kit, low, hang, shared }) {
     for (const g of serpents((u, q, d) => [x + u, q + 1.0, FRONT + w / 2 + d], w * 0.92, 5.2, { loops: low ? 4 : 6, body: 0.075, thick: 0.07, low, seed: 9 })) hall.geo('carve', g)
     for (const k of ENDS) if (Math.abs(x + k * 1.2) < X) hall.from([x + k * w * 0.4, 5.2, FRONT], [x + k * 1.25, 6.75, FRONT], 0.20, 0.26)
   }
+  yield
   hall.beam(0, 6.95, FRONT, 2 * X + 0.7, 0.52, 0.62, 0, 1, 1)
   const top = (u) => { const a = Math.abs(u); return a > 6.0 ? EAVE + (a > X ? 0 : ((X - a) / (X - 6.0)) * 1.5) : 18.2 }
   hall.lay('board', (m) => m.boards((u, q, d) => [u, q, FRONT + 0.05 + d], -X, X, UP, (u) => Math.min(EAVE + 0.4, top(u)), { holes: [[0, CY, 6.2, 3.4]] }).boards((u, q, d) => [-u, q, BACK - d], -X, X, 0.4, EAVE + 0.3, { wide: 0.9 }))
@@ -31,6 +32,7 @@ export function shieldHall({ kit, low, hang, shared }) {
     for (const q of [0.7, UP, 11.8, EAVE]) hall.beam(k * (X + 0.08), q, (BACK + FRONT) / 2, 0.28, 0.36, FRONT - BACK + 0.4, 2, 1)
     hall.from([k * (X + 0.1), UP + 0.3, FRONT - 0.2], [k * (X + 0.1), 11.6, BACK + 0.2], 0.2, 0.28).from([k * (X + 0.1), 12.0, BACK + 0.2], [k * (X + 0.1), EAVE - 0.2, FRONT - 0.2], 0.2, 0.28).pane(k * (X + 0.1), 14.4, (BACK + FRONT) / 2, (k * Math.PI) / 2, 0.26, 0.44)
   }
+  yield
   // The gallery roof over the pillars
   hall.lay('shake', (m) => { const line = slope([[2.15, 6.85], [1.1, 7.6], [0.05, 8.75]]); m.shakes((a, s, d) => { const [r, h, nx, ny] = line.at(s); return [(a * 2 - 1) * (X + 0.75), h + ny * d, FRONT + 0.1 + r + nx * d] }, line.long, () => 2 * X + 1.5, { open: true, dyed: patterns[3] }) })
   hall.lay('deck', (m) => m.boards((u, q, d) => [q, 6.80 + 0.88 * u - d * 0.7, FRONT + 2.2 - u * 1.05], 0.05, 1.95, -X - 0.7, X + 0.7, { wide: 0.5 }))
@@ -46,12 +48,14 @@ export function shieldHall({ kit, low, hang, shared }) {
     for (const e of ENDS) hall.beam(0, profile[0][1] - 0.04, cz + e * profile[0][0], 2 * (profile[0][0] + grow), 0.28, 0.14, 0, 1).beam(e * (profile[0][0] + grow), profile[0][1] - 0.04, cz, 0.14, 0.28, 2 * profile[0][0], 2, 1)
   }
   skirt([[deep + 1.35, 16.15], [deep + 0.4, 16.9], [0.95, 18.5]], X - deep)
+  yield
   for (let i = 0; i < 13; i++) hall.beam(-7.8 + i * 1.3, 16.3, FRONT + 0.75, 0.17, 0.26, 1.5, 2, 0, 0, 0, 0.45)
   const N = 4.9, tz = 0.95, ridge = [[tz + 0.9, 19.55], [tz * 0.9, 20.45], [0.01, 23.6]], high = (u) => 23.5 - Math.abs(u) * 3.4
   hall.lay('board', (m) => { m.boards((u, q, d) => [u, q, cz + tz + d], -N, N, 18.3, 20.0, { wide: 0.4 }).boards((u, q, d) => [-u, q, cz - tz - d], -N, N, 18.3, 20.0, { wide: 0.8 }); for (const k of ENDS) m.boards(k > 0 ? (u, q, d) => [N + d, q, cz - u] : (u, q, d) => [-N - d, q, cz + u], -tz, tz, 18.3, (u) => high(u), { wide: 0.4 }) })
   for (let i = -2; i <= 2; i++) hall.pane(i * 1.75, 19.05, cz + tz + 0.10, 0, 0.26, 0.24).beam(i * 1.75 + 0.875, 19.1, cz + tz + 0.10, 0.16, 1.5, 0.14, 1, 1)
   hall.roof(ridge, -N - 0.7, N + 0.7, { turn: Math.PI / 2, z: cz }).beam(0, 23.68, cz, 2 * N + 1.7, 0.26, 0.28, 0, 1)
   for (const k of ENDS) { const g = dragon(0.35, low).scale(0.62, 0.62, 0.62); hall.geo('carve', (k > 0 ? g : mirror(g)).translate(k * (N + 0.5), 23.62, cz)); for (const e of ENDS) for (let i = 0; i < 2; i++) hall.from([k * (N + 0.75), ridge[i][1], cz + e * ridge[i][0]], [k * (N + 0.75), ridge[i + 1][1], cz + e * ridge[i + 1][0]], 0.12, 0.34, 1) }
+  yield
   // A steep gable in the middle of it, that looks at the fire
   const gable = [[3.0, 18.95], [2.45, 19.6], [1.2, 21.7], [0.01, 24.5]], front = cz + 2.35
   const over = (u) => { const b = Math.abs(u); return b > 2.45 ? 19.6 : b > 1.2 ? 21.7 - ((b - 1.2) / 1.25) * 2.1 : 24.5 - (b / 1.2) * 2.8 }
@@ -61,6 +65,7 @@ export function shieldHall({ kit, low, hang, shared }) {
     const g = dragon(1.1, low).scale(0.44, 0.44, 0.44); hall.geo('carve', (k > 0 ? g : mirror(g)).translate(k * 0.10, 24.75, front + 0.80)).beam(k * 2.4, 18.6, front + 0.05, 0.28, 2.4, 0.28, 1, 1)
     hall.lay('board', (m) => m.boards(k > 0 ? (u, q, d) => [2.45 + d, q, front - 0.7 - u] : (u, q, d) => [-2.45 - d, q, front - 0.7 + u], -0.7, 0.7, 17.0, 19.5, { wide: 0.35 }))
   }
+  yield
   hall.beam(0, 19.55, front + 0.08, 5.0, 0.26, 0.22, 0, 1).geo('iron', new TorusGeometry(0.62, 0.07, 6, low ? 18 : 36).translate(0, 20.35, front + 0.10)).pane(0, 20.35, front + 0.02, 0, 0.60, 0.02, 0.9)
   for (let i = 0; i < 3; i++) hall.beam(0, 20.35, front + 0.09, 1.2, 0.07, 0.07, 0, 0, 0, (i * Math.PI) / 3)
   // The beam the news hangs from
@@ -96,6 +101,7 @@ export function shieldHall({ kit, low, hang, shared }) {
     const f = k * 0.48, s = at(f, REACH, 0)
     arms.at(s[0], 0, s[2], f + Math.PI, () => { arms.beam(0, 2.45, 0, 0.42, 5.0, 0.42, 1, 1, 1).lay('cut', (m) => m.block([-0.5, 0.5], [-0.3, 0.5], [-0.5, 0.5], { bevel: 0.05, ledge: 0.28 })).roof([[0.72, 4.72], [0.36, 5.1], [0.01, 5.7]], -1.25, 1.25, { turn: Math.PI / 2, row: 0.28 }).beam(0, 5.76, 0, 2.7, 0.14, 0.16, 0, 1); for (const e of ENDS) arms.from([0, 3.9, 0], [e * 0.95, 4.75, 0], 0.14, 0.18) })
   }
+  yield
 
   /* The fire in the middle, with a ring of stone and four curved benches */
   yard_.lay('cut', (m) => { arcStep(m, 1.55, 2.25, -0.1, 0.66, -Math.PI, 0, { low, size: 0.7 }); arcStep(m, 1.55, 2.25, -0.1, 0.66, 0, Math.PI, { low, size: 0.7 }) })
@@ -104,6 +110,7 @@ export function shieldHall({ kit, low, hang, shared }) {
   for (let i = 0; i < 7; i++) logs.beam((rnd(i, 3) - 0.5) * 0.3, 0.34 + (i > 3 ? 0.30 : 0), (rnd(i, 4) - 0.5) * 0.3, 2.5, 0.32, 0.32, 0, 0, 0, 0.10 * (i % 2 ? 1 : -1), 0, i * 0.9)
   for (const [k, x, z, s, q = 0] of [['barrel', -3.95, FRONT + 1.15, 1.0, 0.22], ['jar', 4.05, FRONT + 1.15, 0.85, 0.22], ['basket', 5.0, 2.0, 0.7], ['sack', -5.2, 1.8, 0.8]]) stock.push([k, x, q, z, s])
   const a = hall.done({ more: 1.3 }), b = arms.done({ more: 1.3 }), c = yard_.done(), wood = logs.done(), screen = hang({ w: 13.0, h: 7.6, sway: 0.30, sx: 7.2, sy: 4.35, cloth: true })
+  yield
   screen.group.position.set(0, CY - 0.15, FRONT + 0.85)
   // The shields of the clubs. Both faces carry it, so it can be read from every side.
   const ring = [-1.92, -1.44, -0.96, -0.48, 0.48, 0.96, 1.44, 1.92], hangs = ring.map((q) => (Math.abs(q) < 0.6 ? REACH : inR - 0.35)), emblems = sign(kit, ring.length * 2, disc()), spots = ring.map((q, i) => v(Math.sin(q) * hangs[i], Math.abs(q) < 0.6 ? 3.35 : 2.95, Math.cos(q) * hangs[i]))

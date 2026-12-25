@@ -19,7 +19,7 @@ const habits = { shift: 1.1, preen: 3.4, shake: 1.5, stretch: 2.6 }
 
 // The king's raven. It knows everything about this portfolio, and looks at
 // whoever asks.
-export function createRaven(models, citadel, shared, low) {
+export function* createRaven(models, citadel, shared, low) {
   const group = new Group()
   group.position.set(1.60, 0, -12.05) // at the king's left hand
   const y = citadel.ground(1.60, -12.05)
@@ -33,8 +33,10 @@ export function createRaven(models, citadel, shared, low) {
   ]
   const wood = new Mesh(mergeGeometries(branch), material)
   const home = perch + 0.005
-  const feathers = coat(models, low)
+  const feathers = yield* coat(models, low)
+  yield
   const frame = createBird(models, citadel.steel.uniforms, feathers, low), { group: bird, head, jaw } = frame
+  yield
   bird.position.set(0.10, home, 0.02)
   bird.scale.setScalar(1.35)
   // Wet, dark eyes, and lids that close over them

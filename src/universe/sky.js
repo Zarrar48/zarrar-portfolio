@@ -85,14 +85,14 @@ vec2 at(vec3 s, vec2 from, float tile, vec2 whole, float px) {
   vec2 p = from + tile * (vec2(mod(s.z, 3.), floor(s.z / 3.)) + vec2(v.x, -v.y) * .5 + .5); return vec2(p.x / whole.x, 1. - p.y / whole.y);
 }`
 
-export async function loadSky(renderer, small) {
+export async function loadSky(renderer, small, built) {
   const answer = await fetch(fresh(`/sky${small ? '-s' : ''}.webp`))
   if (!answer.ok) throw new Error('No sky')
   const image = await createImageBitmap(await answer.blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
   const map = new Texture(image)
   Object.assign(map, { format: RGBAFormat, flipY: false, generateMipmaps: false, minFilter: LinearFilter, magFilter: LinearFilter, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping, needsUpdate: true })
   const size = image.width / 3
-  const done = bake(renderer, size, `uniform sampler2D map; uniform float px; ${read} void main() { gl_FragColor = vec4(texture2D(map, at(side(normalize(vDir)), vec2(0.), 1., vec2(3., 2.), px)).rgb, 1.); }`, { map: { value: map }, px: { value: 1 / size } })
+  const done = await bake(renderer, size, `uniform sampler2D map; uniform float px; ${read} void main() { gl_FragColor = vec4(texture2D(map, at(side(normalize(vDir)), vec2(0.), 1., vec2(3., 2.), px)).rgb, 1.); }`, { map: { value: map }, px: { value: 1 / size } }, false, built)
   map.dispose()
   image.close()
   return done.texture

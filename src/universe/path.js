@@ -24,10 +24,11 @@ export function legsOf(worldAt, rims) {
 // with a net at the sides and a lantern now and then. It always leads down, so every
 // realm is seen from above first.
 const EVERY = 5 // planks from post to post. Every second post has a lantern, left and right in turn.
-export function createPath(shared, legs, low) {
+export function* createPath(shared, legs, low) {
   const group = new Group(), floor = mason(low, 9)
   const posts = [], lamps = [], tubes = [], net = [], ties = []
-  legs.forEach((curve, i) => {
+  for (const [i, curve] of legs.entries()) {
+    yield
     const long = curve.getLength(), n = Math.floor(long / STEP), p = v(0, 0, 0), t = v(0, 0, 0), side = v(0, 0, 0), top = v(0, 0, 0)
     // u to the right, k in planks along the way, h over them
     const on = (u, k, h) => { const f = Math.min(1, Math.max(0, k / n)); curve.getPointAt(f, p); curve.getTangentAt(f, t); side.crossVectors(t, UP).normalize(); top.crossVectors(side, t); return [p.x + side.x * u + top.x * h, p.y + side.y * u + top.y * h, p.z + side.z * u + top.z * h] }
@@ -53,7 +54,8 @@ export function createPath(shared, legs, low) {
       }
       for (const [pts, size] of [[foot, 0.040], [hand, 0.036], [waist, 0.022]]) tubes.push(new TubeGeometry(new CatmullRomCurve3(pts, false, 'centripetal'), Math.round(long * (low ? 0.8 : 1.9)), size, low ? 4 : 6))
     }
-  })
+  }
+  yield
 
   // The light of the lanterns lies on what is near them.
   const near = (k, u) => /* glsl */ `{ float j_ = floor(${k} / 10. + .5), s_ = mod(j_, 2.) < 1. ? -1. : 1.; vec2 q_ = vec2((${k} - j_ * 10.) * ${STEP.toFixed(2)}, ${u} - s_ * .90); more += base * vec3(1., .47, .17) * (.92 + .08 * sin(uTime * 8. + j_ * 5.)) * 1.15 / (.30 + dot(q_, q_) * 1.7) * ao; }`
@@ -64,12 +66,14 @@ export function createPath(shared, legs, low) {
     base = mix(base, vec3(.150, .145, .134) * (.40 + .85 * fib), .60 * smoothstep(.40, .70, fbm3(vec3(x * .6, s * .5, 2.)) + .25 * (id - .5))); float worn = smoothstep(.95, .1, abs(x)); base = mix(base, base * 1.4 + .006, worn * .6);
     ao = mix(.12, 1., smoothstep(.0, .72, lv)); base = mix(base, base * 1.6 + .006, smoothstep(.40, .62, lv) * smoothstep(1., .78, lv) * .7); base *= mix(.45, 1., smoothstep(1.32, 1.12, abs(x)));
     ${moss} float snow = smoothstep(.62, .76, fbm3(vP * .55 + 20.) + .10 * smoothstep(.6, 1.2, abs(x))) * smoothstep(.5, .9, Rn.y); base = mix(base, vec3(.34, .37, .41), snow * .8); ${near('vUv.y', 'x')}`, { attrs: 'attribute vec2 own;', declare: 'varying vec2 vOwn;', vary: 'vOwn = own;', more: { side: DoubleSide } }))
+  yield
   const hemp = 'base = mix(vec3(.034, .025, .015), vec3(.190, .142, .088), g) * (.7 + .5 * vnoise(vP * 9.)); ao = .5 + .5 * g; rough = .93;'
   const rope = new Mesh(mergeGeometries(tubes), craft({ ...shared }, `float w = fract(vUv.x * 900. + vUv.y * 2.), g = abs(w - .5) * 2.; ${hemp}`))
   const cord = many(new CylinderGeometry(0.011, 0.011, 1, 4, 1, true).rotateX(Math.PI / 2), craft({ ...shared }, `float w = fract(vO.z * vT.x * 26. + atan(vO.x, vO.y) * .32), g = abs(w - .5) * 2.; ${hemp}`), net.length)
   net.forEach(([a, b], i) => { const l = a.distanceTo(b); cord.userData.tone(i, l, 0, 0, 0); cord.userData.put(i, (o) => { o.position.copy(a).lerp(b, 0.5); o.lookAt(b); o.scale.set(1, 1, l) }) })
   const loop = new TubeGeometry(new CatmullRomCurve3([[-1, 0.6], [-0.86, 1], [0.86, 1], [1, 0.6], [1, -0.9], [-1, -0.9]].map(([z, y]) => v(0, y * 0.062, z)), true, 'centripetal'), 14, 0.018, 4, true)
   const tie = many(mergeGeometries([loop.clone().translate(-0.022, 0, 0), loop.clone().translate(0.022, 0, 0)]), craft({ ...shared }, `float w = fract(vUv.x * 26. + vUv.y), g = abs(w - .5) * 2.; ${hemp}`), Math.max(1, ties.length))
+  yield
   ties.forEach(([, , , p, t, w], i) => tie.userData.put(i, (o) => { o.position.copy(p); o.up.copy(UP); o.lookAt(p.clone().add(t)); o.scale.set(1, 1, w) }))
   const stakes = many(stake(low), craft({ ...shared }, `vec3 Rn = N; ${knob} ${moss} { float d_ = length(vO - vec3(0., 1.1, 0.)); more += base * vec3(1., .47, .17) * vT.y * 1.6 / (.4 + d_ * d_ * 2.); }`), posts.length)
   posts.forEach((b, i) => { const lit = lamps.some((q) => q.distanceTo(b.p) < 1.3); stakes.userData.tone(i, b.seed, lit ? 1 : 0.12, 0, 0); stakes.userData.put(i, (o) => { o.position.copy(b.p); o.rotation.set(b.lean, b.seed * 6, b.lean); o.scale.setScalar(lit ? 0.95 : 0.84) }) })

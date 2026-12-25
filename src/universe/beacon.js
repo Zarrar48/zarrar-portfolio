@@ -34,11 +34,11 @@ const FACING = Math.PI + 0.24 // the way the visitor looks
 const SPREAD = 1.32
 const watches = [-0.60, -0.30, -0.08, 0.13, 0.42] // where the answering fires burn
 
-function range(low) {
+function* range(low) {
   const cols = low ? 150 : 300, rows = low ? 38 : 76
   const p = new Float32Array((cols + 1) * (rows + 1) * 3), index = []
   const peaks = watches.map((a) => ({ a, y: -99, at: null }))
-  for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
+  for (let j = 0; j <= rows; j++) { if (j % 3 === 2) yield; for (let i = 0; i <= cols; i++) {
     const a = (i / cols * 2 - 1) * SPREAD, r = 34 * (1 + j / rows * 0.4 + (j / rows) ** 1.7 * 3.6), way = FACING + a
     const x = Math.sin(way) * r, z = Math.cos(way) * r, far = clamp((r - 34) / 110)
     // At its ends it goes down into the mist: from the air one can see round it.
@@ -47,7 +47,7 @@ function range(low) {
     p.set([x, y, z], (j * (cols + 1) + i) * 3)
     if (j < rows && i < cols) { const k = j * (cols + 1) + i; index.push(k, k + cols + 1, k + 1, k + 1, k + cols + 1, k + cols + 2) }
     for (const w of peaks) if (Math.abs(a - w.a) < 0.075 && r > 58 && r < 128 && y / r > w.y) { w.y = y / r; w.at = v(x, y, z) }
-  }
+  } }
   const g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(p, 3))
   g.setIndex(index)
@@ -57,14 +57,15 @@ function range(low) {
 
 // The last place: the king beside a bowl of fire. When it burns, fires answer on
 // the mountains one after another.
-export function createBeacon(shared, sky, carved, low) {
+export function* createBeacon(shared, sky, carved, low) {
   const group = new Group()
-  const { g, peaks } = range(low)
+  const { g, peaks } = yield* range(low)
+  yield
   // A cairn under every fire
   const stones = peaks.flatMap((p, i) => [0, 1, 2].map((k) => { const c = new CylinderGeometry(0.62 - k * 0.13, 0.86 - k * 0.14, 0.85, 7); c.rotateY(i + k * 0.7); c.translate(p.x + (rnd(i, k) - 0.5) * 0.2, p.y + 0.1 + k * 0.78, p.z); c.deleteAttribute('uv'); return c }))
   const land = mergeGeometries([g, ...stones])
   const lit = { value: peaks.map((p) => new Vector4(p.x, p.y + 3.0, p.z, 0)) }
-  // uAir: seen from the air the mist at its foot lets the land behind it through.
+  // uAir: seen from the air there is no mist at its foot, but the sea that breaks on it.
   const uAir = { value: 0 }, uniforms = { ...shared, ...sky.uniforms, uLit: lit, uAir }
   const mountains = new Mesh(land, new ShaderMaterial({
     uniforms, transparent: true,
@@ -84,9 +85,11 @@ export function createBeacon(shared, sky, carved, low) {
         vec3 c = base * (vec3(.62, .80, 1.) * moon * moon * 1.25 + vec3(.022, .085, .078) * above + vec3(.012, .019, .028));
         for (int i = 0; i < ${peaks.length}; i++) { vec3 L = uLit[i].xyz - vP; float d2 = dot(L, L); c += base * vec3(9., 3.3, .85) * uLit[i].w * (max(dot(M, L / sqrt(d2)), 0.) + .06) / (d2 * .32 + 1.4); }
         // Air between here and there, and mist that fills the valleys.
+        if (uAir > 0.) { // wet and dark where the tide goes, bare above it, and foam in the cracks
+          float tide = vP.y + 11. + (s2 - .5) * 1.8; c *= mix(1., mix(.34, 1., smoothstep(.1, 2.2, tide)), uAir); c = mix(c, vec3(.24, .30, .35) * (.5 + s2), uAir * smoothstep(1.1, .1, tide - .35 * sin(uTime * .8 + vP.x * .2 + vP.z * .15)) * smoothstep(.38, .62, s2) * .8); }
         vec3 air = skyColour(normalize(vec3(-V.x, max(-V.y, .015), -V.z))); float mist = smoothstep(-1., -13., vP.y + (fbm3(vec3(vP.xz * .045, uTime * .035)) - .5) * 9.);
-        air += vec3(.012, .030, .038) * smoothstep(.0, 150., dist); c = mix(c, air * 1.05, 1. - exp(-dist * .0040)); c = mix(c, air * .8 + vec3(.012, .027, .034), mist * .96);
-        gl_FragColor = vec4(c, 1. - uAir * smoothstep(.25, .92, mist));
+        mist *= 1. - uAir; air += vec3(.012, .030, .038) * smoothstep(.0, 150., dist); c = mix(c, air * mix(1.05, .85, uAir), 1. - exp(-dist * mix(.0040, .0017, uAir))); c = mix(c, air * .8 + vec3(.012, .027, .034), mist * .96);
+        gl_FragColor = vec4(c, 1.);
       }`,
   }))
   mountains.userData.bare = true
@@ -102,6 +105,7 @@ export function createBeacon(shared, sky, carved, low) {
   const top = 1.02 // how high the coals are
   const u = { ...shared, ...carved, uTint: { value: new Color('#ffb35c') }, uGrow: { value: 0 }, uScale: { value: 0.5 }, uBurn: { value: 0 }, uFire: { value: [v(0, 0, 0), v(0, 0, 0)] }, uHue: { value: new Color('#8fd3ff') } }
   const shape = bowlShape(low ? 40 : 72)
+  yield
   shape.scale(1.18, 1.10, 1.18)
   const bowl = new Mesh(shape, piece(u, /* glsl */ `
     float r = length(vO.xz), a = atan(vO.z, vO.x), rim = smoothstep(.80, .83, vO.y) * step(.26, r); bronze(vO * 2.6, .45, N, base, rough, metal);

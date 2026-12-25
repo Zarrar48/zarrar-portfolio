@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 // The files the 3D world is built from keep their names, so a browser that has an old copy
 // would go on using it with new code, and the world would not open. Each of them gets a
 // mark of what is in it: when the file changes, so does its address.
-const files = ['models.bin', 'solid.bin', 'sky.webp', 'sky-s.webp', 'face.webp']
+const files = ['models.bin', 'solid.bin', 'sky.webp', 'sky-s.webp', 'face.webp', 'clouds.webp', 'leaves.webp', 'pines.webp']
 
 export default function marks() {
   const id = 'virtual:marks'

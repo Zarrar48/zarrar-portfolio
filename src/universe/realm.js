@@ -32,7 +32,8 @@ function pave(w, low, seed) {
 // A project on the tree: a carved stone in the grip of its roots, and the place that
 // stands on it.
 export class Realm {
-  constructor(shared, project, { low, wide: w, loadMap, carved, side, index, shot, step }) {
+  // Step by step, see pace.js
+  *make(shared, project, { low, wide: w, loadMap, carved, side, index, shot, step }) {
     this.radius = w * 1.02
     this.group = new Group()
     this.ground = new Group()
@@ -57,6 +58,7 @@ export class Realm {
       vary: 'vNo = normal; vOwn = own; float lump = smoothstep(-.80, -1.6, p.y); float a0 = atan(p.x, p.z); p.xz *= 1. + lump * (.10 * sin(a0 * 5. + p.y * 2.) + .07 * sin(a0 * 11. - p.y * 3.)); p.y -= lump * .22 * sin(a0 * 7.); float rim_ = smoothstep(.93, .99, length(position.xz) / WIDE_) * smoothstep(-.9, -.6, p.y); chip_ = rim_ * smoothstep(.35, .9, sin(a0 * 13. + 1.) * .5 + sin(a0 * 31. + 2.) * .35 + sin(a0 * 57.) * .25); p.xz *= 1. - chip_ * .045; p.y -= chip_ * .10 * step(-.2, position.y); vO = p;'.replace('WIDE_', w.toFixed(3)),
     }))
     this.paving = new Mesh(pave(w, low, index), this.stone.material)
+    yield
     // Two iron fire bowls, left and right of the way in
     const entry = Math.PI - side * 0.42, bowls = [-1, 1].map((s) => v(Math.sin(entry + s * 0.40) * 4.6, 0, Math.cos(entry + s * 0.40) * 4.6))
     const iron = new Mesh(mergeGeometries(bowls.flatMap((b) => [
@@ -68,6 +70,7 @@ export class Realm {
     this.fire = createFire(shared, bowls.map((b) => [b.x, 0.98, b.z, 0.70]))
     this.bowls = new Group()
     this.bowls.add(iron, this.fire.mesh)
+    yield
     // Roots that hold it
     const holds = low ? 5 : 8, list = [], keep = project.id === 'fusion-trail' ? [-1, 1].map((k) => this.angle + Math.atan2(k * 9.2, -3)) : []
     for (let i = 0; i < holds; i++) {
@@ -75,15 +78,18 @@ export class Realm {
       for (const b of keep) { const d = Math.atan2(Math.sin(a - b), Math.cos(a - b)); if (Math.abs(d) < 0.40) a += Math.sign(d) * 0.40 - d } // not through a tower
       const at = (r, y, da = 0) => v(Math.sin(a + da) * r * w, y, Math.cos(a + da) * r * w), turn = (rnd(i, 3) - 0.5) * 0.7, bent = (rnd(i, 9) - 0.5) * 0.22
       list.push(limb([at(0.05, -5.6, -turn), at(0.16, -4.5, -turn * 0.8), at(0.60, -3.1, -turn * 0.6), at(0.98, -1.5, -turn * 0.2), at(1.045, -0.45), at(0.985, 0.10, turn * 0.25), at(0.90, 0.10, turn * 0.42 + bent * 0.6), at(0.82 - rnd(i, 5) * 0.06, 0.07, turn * 0.6 - bent * 0.5), at(0.74 - rnd(i, 5) * 0.10, 0.05, turn * 0.8 + bent), at(0.66 - rnd(i, 6) * 0.16, -0.04, turn * 0.95 - bent * 0.4)], 0.34 + rnd(i, 7) * 0.16, 0.022, { along: low ? 26 : 46, around: low ? 7 : 11, seed: i * 3 + side, ribs: 3 }))
+      yield
     }
     bark ??= barkMaterial(shared, low, v(0.36, 0.95, 1.55))
     this.roots = new Mesh(mergeGeometries(list), bark)
     list.forEach((x) => x.dispose())
+    yield
     // The arm of the tree that carries it. It stays still while the stone turns.
     this.arm = new Mesh(limb([v(0, -4.0, 0), v(side * 0.5, -6.2, 0.8), v(side * 3.2, -9.0, 4.6), v(side * 9, -12.2, 12), v(side * 16, -15.5, 21)], 0.85, 2.5, { along: low ? 40 : 80, around: low ? 12 : 22, seed: 4 + side, ribs: 5 }), bark)
     this.group.add(this.arm)
+    yield
     for (const o of [this.stone, this.paving, this.roots, this.bowls, this.arm]) o.position.y = FLOOR
-    this.heart = createHeart(project.id, this.uniforms, { low, loadMap, project, shot, step, index, shared })
+    this.heart = yield* createHeart(project.id, this.uniforms, { low, loadMap, project, shot, step, index, shared })
     this.portal = this.heart.screen
     this.screens = this.heart.screens ?? [this.portal]
     this.core = new Group()
