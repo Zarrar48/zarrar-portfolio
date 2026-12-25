@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Mark from './Mark'
 
 export default function Viewer({ viewer, onMove, onClose }) {
@@ -7,6 +7,7 @@ export default function Viewer({ viewer, onMove, onClose }) {
   const strip = useRef(null)
   const open = Boolean(viewer)
   const index = viewer?.index
+  const [large, setLarge] = useState(null) // the picture that is shown larger than the screen
 
   useEffect(() => {
     if (open && !dialog.current.open) dialog.current.showModal()
@@ -50,7 +51,9 @@ export default function Viewer({ viewer, onMove, onClose }) {
             {item.video ? (
               <video key={item.video} src={item.video} poster={item.small} width={item.w} height={item.h} controls autoPlay playsInline />
             ) : (
-              <img key={item.full} src={item.full} width={item.w} height={item.h} className={item.w < 1000 ? 'phone' : ''} alt={`${viewer.project.name}: ${item.title}`} />
+              <button key={item.full} type="button" className={`shown${item.w < 1000 ? ' phone' : ''}${large === item.full ? ' large' : ''}`} aria-label={large === item.full ? 'Show the whole picture' : 'Show it larger'} onClick={() => setLarge(large === item.full ? null : item.full)}>
+                <img src={item.full} width={item.w} height={item.h} alt={`${viewer.project.name}: ${item.title}`} />
+              </button>
             )}
           </div>
           <div className="strip" ref={strip}>

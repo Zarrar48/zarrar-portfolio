@@ -113,8 +113,7 @@ export function answer(question, memory = {}) {
   else for (const id in names) if (!project && ask(...names[id])) project = id
   const techs = [...Object.keys(tech), ...Object.keys(extra)].filter((k) => words.some((w) => w === k || (k.length > 5 && close(w, k))))
   if (/\bmongo|\bphp|laravel|\bjava\b|spring|angular|\bvue|django|ruby|\brust\b|golang|kubernetes|azure|firebase|wordpress|shopify|unity|swift|kotlin/.test(text) && !techs.length && !project) {
-    const word = text.match(/mongo\w*|php|laravel|java\b|spring|angular|vue|django|ruby|rust|golang|kubernetes|azure|firebase|wordpress|shopify|unity|swift|kotlin/)[0]
-    return { text: `${word[0].toUpperCase()}${word.slice(1)} isn't listed on this portfolio, so I can't say yes. The main tools are C#, ASP.NET Core, React, Next.js and SQL Server. Zarrar can tell you directly.`, actions: [mail, fly('skills')] }
+    return { text: "That one isn't listed on this portfolio, so I can't say yes. The main tools are C#, ASP.NET Core, React, Next.js and SQL Server. Zarrar can tell you directly.", actions: [mail, fly('skills')] }
   }
 
   if (ask('contact', 'beacon', 'email', 'hire', 'hiring', 'reach', 'touch', 'message', 'call', 'whatsapp', 'number', 'talk') && !(project && ask('call', 'message')) && !techs.length) {

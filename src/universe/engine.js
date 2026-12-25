@@ -28,6 +28,7 @@ import { createDust, createSky, loadSky } from './sky'
 import { createStage } from './stage'
 import { createPath, legsOf } from './path'
 import { createCanopy, createTree } from './tree'
+import { sound } from '../sound'
 
 const FOV = 36
 const half = Math.tan((FOV * Math.PI) / 360)
@@ -279,7 +280,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
   // The raven has tricks. Each has its own sound.
   const playRaven = (name) => {
     const done = raven.trick(name)
-    if (done === 'flap') { play('wings', 9, 0.4); raven.say(0.5); setTimeout(() => play('caw', 1), 500) } else if (done === 'ruffle') play('brush'); else if (done === 'hop') [0.52, 0.99, 1.46].forEach((s) => setTimeout(() => play('knock', 0.10), s * 1000)); else if (done === 'bow') setTimeout(() => { raven.say(0.6); play('caw', 1) }, 1300); else { raven.say(0.4); play('knock', 0.08) }
+    if (done === 'flap') { play('wings', 9, 0.4); raven.say(0.5); setTimeout(() => sound.caw(1), 500) } else if (done === 'ruffle') play('brush'); else if (done === 'hop') [0.52, 0.99, 1.46].forEach((s) => setTimeout(() => play('knock', 0.10), s * 1000)); else if (done === 'bow') setTimeout(() => { raven.say(0.6); play('caw', 1) }, 1300); else { raven.say(0.4); play('knock', 0.08) }
   }
   let hovered = null
   const chest = v(0, 1.35, 0)
@@ -366,11 +367,14 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
   /* Names that float next to things in the scene. */
   const names = Array.from({ length: 10 }, () => { const b = document.createElement('b'); tags.append(b); return { b, text: null, shown: false, push: 0 } })
   let placed = []
+  let words = [] // where the words of this stop are: names step aside there
+  let measured = 0
   const project2 = v(0, 0, 0)
   const label = (i, text, p, on, dy = 0) => {
     const n = names[i]
     project2.copy(p).project(camera)
-    const show = Boolean(text) && project2.z < 1 && Math.abs(project2.x) < 1.2 && Math.abs(project2.y) < 1.3
+    const left = (project2.x * 0.5 + 0.5) * W, top = (0.5 - project2.y * 0.5) * H + dy + n.push, reach = (text?.length ?? 0) * 3.7 + 6
+    const show = Boolean(text) && project2.z < 1 && Math.abs(project2.x) < 1.2 && Math.abs(project2.y) < 1.3 && !words.some((o) => left + reach > o.left && left - reach < o.right && top + 26 > o.top && top < o.bottom)
     if (show !== n.shown) { n.shown = show; n.b.className = show ? 'show' : '' }
     if (!show) return
     if (text !== n.text) { n.text = text; n.b.textContent = text }
@@ -384,7 +388,11 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     n.push += (push - n.push) * 0.16
     n.b.style.transform = `translate(${x}px, ${y + n.push}px) translate(-50%, 0)`
   }
-  const unlabel = (from) => { placed = []; for (let i = from; i < names.length; i++) if (names[i].shown) { names[i].shown = false; names[i].b.className = '' } }
+  const unlabel = (from) => {
+    placed = []
+    if (wide && performance.now() - measured > 400) { measured = performance.now(); words = [...document.querySelectorAll('.stop.now :is(.head, .side) > *')].map((el) => el.getBoundingClientRect()).filter((o) => o.width) } else if (!wide) words = []
+    for (let i = from; i < names.length; i++) if (names[i].shown) { names[i].shown = false; names[i].b.className = '' }
+  }
 
   /* Every frame */
   let now = where()
@@ -1015,7 +1023,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     layer(id, n) { const w = planets.find((p) => p.id === id); if (w && w.planet.chosen !== n) { w.planet.chosen = n; play('knock', 0.2) } },
     skill(k, i) { armour.kit[k].chosen = i; play('tink', i) },
     signal: (name) => signal.show(name),
-    say(seconds) { raven.say(seconds); play('caw', 1) },
+    say(seconds) { raven.say(seconds); sound.caw(1) },
     hush() { raven?.hush() },
     trick(name) { if (raven) playRaven(name) },
     // The raven brings the resume. ready() makes it, deliver() calls done when it lands.
@@ -1024,7 +1032,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
       if (still) { done(); return }
       await this.readyCourier()
       play('wings', 14, 0.45)
-      setTimeout(() => play('caw', 2), 700)
+      setTimeout(() => sound.caw(2, true), 700)
       courier.fly(() => { play('parchment', 0.6); done() }, wide)
     },
     // A long trip: into the light, and out of it at y.

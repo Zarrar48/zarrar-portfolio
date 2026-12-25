@@ -68,6 +68,7 @@ export default function Guide({ now, onOpen, onEnter, onSay, onTrick, onScroll }
           </div>
           <ul className="starters">{starters.map((s) => <li key={s}><button type="button" onClick={() => ask(s)}>{s}</button></li>)}</ul>
           <p className="tricks"><span>Play with it:</span>{tricks.map(([name, id]) => <button key={id} type="button" className="link" onClick={() => onTrick(id)}>{name}</button>)}</p>
+          <p className="thanks">Its calls, and the wolf you may hear, were recorded by the U.S. National Park Service.</p>
         </div>
       </div>
     </section>

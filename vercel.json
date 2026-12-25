@@ -1,0 +1,12 @@
+{
+  "headers": [
+    {
+      "source": "/(work|voice)/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800, stale-while-revalidate=2592000" }]
+    },
+    {
+      "source": "/(models.bin|sky.webp|sky-s.webp|face.webp|me.webp|logo.webp|icon.svg|icon.png)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }]
+    }
+  ]
+}

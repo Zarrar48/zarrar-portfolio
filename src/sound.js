@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
-/* Everything you hear is made here, out of oscillators and noise. No sound files.
+/* The music and the effects are made here, out of oscillators and noise. The voices, the
+   raven's calls and the wolf are recordings (the animals: U.S. National Park Service).
    It only starts once the visitor has pressed Enter, and one button turns it off. */
 
 const D = 73.416 // the note everything rests on
@@ -24,34 +25,12 @@ export function createVoices(ctx, dry, wet, shared = null) {
   const hiss = (t, end, to, speed = 1) => { const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true; s.playbackRate.value = speed; s.connect(to); s.start(t, rnd(2.5)); if (end) s.stop(end); return s }
   // A gain that rises and falls. steps: [seconds from t, level]
   const env = (t, steps, to, send = 0) => { const g = gain(0); g.gain.setValueAtTime(0.0001, t); for (const [s, v] of steps) g.gain.exponentialRampToValueAtTime(Math.max(0.0001, v), t + s); g.connect(to); if (send) g.connect(gain(send, wet)); return g }
-  const curve = new Float32Array(257)
-  for (let i = 0; i < 257; i++) curve[i] = Math.tanh((i / 128 - 1) * 3)
-
   const bell = (t, f, level, long, parts = [[1, 1], [2.01, 0.5], [2.98, 0.32], [4.21, 0.2], [5.43, 0.12]]) => parts.forEach(([k, v], i) => osc('sine', f * k, t, t + long + 0.1, env(t, [[0.004, level * v], [long / (1 + i * 0.7), 0.0001]], dry, 0.7)))
   const thud = (t, f, level, long = 0.4) => { const g = env(t, [[0.006, level], [long, 0.0001]], dry, 0.35), o = osc('sine', f * 2.1, t, t + long + 0.1, g); o.frequency.exponentialRampToValueAtTime(f, t + 0.07) }
   const puff = (t, level, long, type, f, q, send = 0.3, rise = 0.01) => hiss(t, t + long + 0.05, filter(type, f, q, env(t, [[rise, level], [long, 0.0001]], dry, send)))
 
   return {
     noise, gain, filter, osc, hiss,
-    // A crow calls: a rough, falling voice through a hard throat.
-    caw(t, calls = 2) {
-      for (let i = 0; i < calls; i++) {
-        const at = t + i * rnd(0.40, 0.50), long = rnd(0.27, 0.36), f = rnd(430, 500)
-        const out = env(at, [[0.018, 0.34], [long * 0.62, 0.26], [long, 0.0001]], dry, 0.55)
-        const mouth = gain(1)
-        for (const [hz, q, v] of [[1180, 4.5, 1], [1820, 6, 0.85], [2950, 7, 0.42], [620, 3, 0.35]]) { const b = filter('bandpass', hz * 1.12, q, gain(v, out)); b.frequency.setValueAtTime(hz * 1.14, at); b.frequency.linearRampToValueAtTime(hz * 0.88, at + long); mouth.connect(b) }
-        const hard = ctx.createWaveShaper()
-        hard.curve = curve
-        const shake = gain(0.62, hard)
-        hard.connect(mouth)
-        const o = osc('sawtooth', f * 0.86, at, at + long + 0.05, shake)
-        o.frequency.linearRampToValueAtTime(f * 1.10, at + 0.05)
-        o.frequency.linearRampToValueAtTime(f * 0.78, at + long)
-        osc('square', rnd(62, 78), at, at + long + 0.05, gain(48, o.frequency)) // the rattle
-        osc('sawtooth', rnd(74, 88), at, at + long + 0.05, gain(0.42, shake.gain))
-        hiss(at, at + long + 0.05, gain(0.8, shake), 1.4)
-      }
-    },
     wings(t, beats = 6, level = 0.5) { for (let i = 0; i < beats; i++) { const at = t + i * 0.155; puff(at, level * (1 - i / beats * 0.6), 0.13, 'lowpass', rnd(620, 900), 0.8, 0.2, 0.045) } },
     anvil(t) {
       bell(t, 612, 0.13, 1.5, [[1, 1], [1.51, 0.5], [2.76, 0.75], [4.07, 0.45], [5.40, 0.4], [8.93, 0.2]])
@@ -100,21 +79,6 @@ export function createVoices(ctx, dry, wet, shared = null) {
     },
     // What sounds under the voice of the king.
     hum(t, long) { for (const [s, v] of [[-12, 0.075], [0, 0.030], [7, 0.012]]) osc('sine', note(s), t, t + long + 1.6, env(t, [[0.9, v], [long, v], [long + 1.5, 0.0001]], dry, 0.8)) },
-    // A bowed lyre: two rough strings that speak slowly.
-    bow(t, steps, long, level) {
-      const out = env(t, [[Math.min(0.5, long * 0.35), level], [long * 0.75, level * 0.8], [long, 0.0001]], gain(0.5, dry), 1.2)
-      const body = gain(1)
-      for (const [hz, q, v] of [[430, 2, 1], [980, 3, 0.55], [2100, 3, 0.16]]) body.connect(filter('bandpass', hz, q, gain(v, out)))
-      for (const c of [-6, 5]) {
-        const o = osc('sawtooth', note(steps), t, t + long + 0.1, body)
-        o.detune.value = c
-        const deep = gain(0, o.detune)
-        deep.gain.setValueAtTime(0, t + long * 0.3)
-        deep.gain.linearRampToValueAtTime(13, t + long * 0.7)
-        osc('sine', rnd(4.6, 5.4), t, t + long + 0.1, deep)
-      }
-      hiss(t, t + long, filter('bandpass', 2600, 1, gain(0.05, out)))
-    },
   }
 }
 
@@ -140,10 +104,34 @@ let master = null
 let beds = null
 let music = null
 let ducked = false
+let hall = null
+let howled = 0
+const files = new Map() // sound files on their way, or kept
+const calls = {} // the raven's calls, ready to play
 let mood = 'top'
 let inside = false
 let quiet = (() => { try { return localStorage.getItem('sound') === 'off' } catch { return false } })()
 const watchers = new Set()
+
+const t0 = () => performance.now() / 1000
+const grab = (url) => { if (!files.has(url)) files.set(url, fetch(url).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)); return files.get(url) }
+const load = async (url) => { const bytes = await grab(url); files.delete(url); try { return bytes && await ctx.decodeAudioData(bytes) } catch { return null } }
+// Plays a recording: how loud, how much of the hall, and through what.
+const roll = (buffer, level, send, at = 0, low = 0) => {
+  const s = ctx.createBufferSource(), g = voices.gain(level, master)
+  g.connect(voices.gain(send, hall))
+  s.buffer = buffer
+  s.connect(low ? voices.filter('lowpass', low, 0.4, g) : g)
+  s.start(ctx.currentTime + at)
+  return { s, g }
+}
+// Far away, once in a long while, a wolf.
+const howl = async () => {
+  if (inside || ducked || quiet || document.hidden || !['experience', 'guide', 'contact'].includes(mood) || t0() - howled < 100 || Math.random() > 0.05) return
+  howled = t0()
+  const b = await load('/voice/calls/wolf.mp3')
+  if (b && !quiet) roll(b, 0.05, 0.16, 0, 1500)
+}
 
 function build() {
   ctx = new AudioContext({ latencyHint: 'playback' })
@@ -157,6 +145,9 @@ function build() {
   const wet = ctx.createGain()
   wet.gain.value = 0.55
   wet.connect(createHall(ctx, master))
+  hall = wet
+  for (const n of ['near-1', 'near-2', 'near-3', 'near-4', 'far-1', 'far-2', 'far-3', 'far-4']) load(`/voice/calls/${n}.mp3`).then((b) => { calls[n] = b })
+  howled = t0()
   voices = createVoices(ctx, master, wet)
   const { gain, filter, osc, hiss } = voices, t = ctx.currentTime
   // The music has its own way out, so it can step back while somebody speaks.
@@ -205,6 +196,7 @@ function build() {
     if (beds.burn > 0) for (let i = 0; i < beds.burn * 5; i++) if (Math.random() < 0.6) player.crackle(ctx.currentTime + rnd(0.45), beds.burn * 0.6)
   }
   setInterval(plan, 420)
+  setInterval(howl, 2000)
   document.addEventListener('visibilitychange', () => { if (document.hidden) ctx.suspend(); else if (!quiet) ctx.resume() })
 }
 
@@ -230,6 +222,20 @@ export const sound = {
     } catch { ctx = null }
   },
   play(name, ...how) { if (ctx && !quiet && ctx.state === 'running') voices[name]?.(ctx.currentTime + 0.01, ...how) },
+  // The raven calls: close by, or with the mountains answering.
+  caw(times = 1, far = false) {
+    if (!ctx || quiet || ctx.state !== 'running') return
+    for (let i = 0, at = 0.01; i < times; i++, at += far ? rnd(0.75, 1.05) : rnd(0.42, 0.60)) { const b = calls[`${far ? 'far' : 'near'}-${1 + Math.floor(rnd(4))}`]; if (b) roll(b, far ? 0.30 : 0.34, far ? 0.12 : 0.08, at).s.playbackRate.value = rnd(0.94, 1.04) }
+  },
+  fetch(url) { if (!quiet) grab(url) },
+  // A spoken line. Gives back its length, how far it is, and a way to stop it.
+  async say(url, [level, send], over) {
+    const b = ctx && !quiet ? await load(url) : null
+    if (!b || quiet || ctx.state !== 'running') return null
+    const { s, g } = roll(b, level, send), began = ctx.currentTime
+    s.onended = over
+    return { long: b.duration, time: () => ctx.currentTime - began, stop() { s.onended = null; g.gain.setTargetAtTime(0, ctx.currentTime, 0.05); s.stop(ctx.currentTime + 0.3) } }
+  },
   place(id) { mood = moods[id] ? id : 'project'; tune() },
   inside(on) { inside = on; tune() },
   get off() { return quiet },

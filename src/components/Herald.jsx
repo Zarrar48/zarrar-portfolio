@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { asides, sayings } from '../data/sayings'
-import { hush, speak } from '../voice'
+import { expect, hush, speak } from '../voice'
 
 // The king speaks: once at every place, and whenever somebody taps him. His words
 // light up as they are heard.
@@ -30,8 +30,9 @@ export default function Herald({ here, active }) {
       said.current.add(here)
       say(sayings[here])
     }
+    const early = setTimeout(() => { if (!rest.current && !said.current.has(here) && sayings[here]) expect('king', sayings[here]) }, 500)
     wait = setTimeout(look, here === 'top' ? 2600 : 1500)
-    return () => { clearTimeout(wait); stop() }
+    return () => { clearTimeout(early); clearTimeout(wait); stop() }
   }, [here, active, say, stop])
 
   useEffect(() => {

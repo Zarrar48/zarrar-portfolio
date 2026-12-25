@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import icons from '../data/icons.json'
 import { projects } from '../data/projects'
 import { jobs, services, skills } from '../data/profile'
-import { isStill, setWarp } from '../hooks'
+import { isStill, setWarp, stopY } from '../hooks'
 import { sound } from '../sound'
 
 export default function World({ api, onProgress, onLit, onReady, ...events }) {
@@ -46,6 +46,20 @@ export default function World({ api, onProgress, onLit, onReady, ...events }) {
     // The world is built once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Without the 3D world, the scroll alone tells where the visitor is.
+  useEffect(() => {
+    if (!flat) return undefined
+    let shown = -1
+    const look = () => {
+      const far = [...document.querySelectorAll('[data-stop]')].map((el) => Math.abs(stopY(el) - scrollY)), near = far.indexOf(Math.min(...far))
+      if (near !== shown) { shown = near; latest.current.onStop(near) }
+    }
+    look()
+    addEventListener('scroll', look, { passive: true })
+    addEventListener('resize', look)
+    return () => { removeEventListener('scroll', look); removeEventListener('resize', look) }
+  }, [flat])
 
   return (
     <div className={`world${flat ? ' flat' : ''}`} aria-hidden="true">

@@ -15,7 +15,7 @@ import { getItems } from './data/shots'
 import { placeAt } from './data/route'
 import { flyTo, useGlide, useHeader } from './hooks'
 import { sound } from './sound'
-import { speak } from './voice'
+import { expect, lasts, speak } from './voice'
 
 // Always start at the welcome screen, also after a reload.
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
@@ -123,7 +123,7 @@ export default function App() {
           tools={tools} onTool={chooseTool}
           onOpen={openItems} onEnter={enterProject}
           onSignal={(name) => world.current?.signal(name)}
-          onSay={(text) => { world.current?.say(sound.off ? 1.2 : 8); setTimeout(() => speak('raven', text, { onEnd: () => world.current?.hush() }), sound.off ? 0 : 750) }}
+          onSay={(text) => { expect('raven', text); world.current?.say(lasts('raven', text) + 0.75); setTimeout(() => speak('raven', text, { onEnd: () => world.current?.hush() }), sound.off ? 0 : 750) }}
           onTrick={(name) => world.current?.trick(name)}
           onScroll={unroll}
         />
