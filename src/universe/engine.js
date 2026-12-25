@@ -1064,6 +1064,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
       else if (raven) { spot.copy(raven.eyes).applyMatrix4(camera.matrixWorldInverse); sound.put('raven', spot.x, spot.y, spot.z) }
     }
     // Shadows, sharp around what the visitor looks at.
+    if (import.meta.env.DEV) window.meter?.('shadow', renderer)
     if (ticks % LEVELS[fine].every === 0) shade.draw(scene, centre, clamp(reach * half * Math.max(1, Math.min(1.5, W / H)) * (aloft ? 1.7 : 1.15), 0.5, aloft ? 34 : 26), shared.uKeyDir.value, 1)
 
     dust.uniforms.uEye.value.copy(eye)
@@ -1072,7 +1073,9 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     dust.uniforms.uShow.value = 1 - rush
     renderer.setClearColor(0, 1)
     renderer.setRenderTarget(post.picture)
+    if (import.meta.env.DEV) window.meter?.('scene', renderer)
     renderer.render(scene, camera)
+    if (import.meta.env.DEV && window.again) { window.meter?.('again', renderer); renderer.autoClear = false; renderer.render(scene, camera); renderer.autoClear = true } // what is left once hidden things cost nothing
     if (courier?.on) { // over everything else
       courier.tick(dt, camera)
       renderer.autoClear = false
@@ -1080,7 +1083,9 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
       renderer.render(courier.scene, camera)
       renderer.autoClear = true
     }
+    if (import.meta.env.DEV) window.meter?.('post', renderer)
     post.finish(time, still ? 0 : rush, 0, still ? 0 : ride, glow, hop ? hop.t >= 1 : dive > 0 ? !visit?.on : riding && k >= 0.5, wing > 0 && wing < 1 ? wing : 0)
+    if (import.meta.env.DEV) window.meter?.(null, renderer)
   }
 
   // From here on the king is on screen, asleep. Every realm that is ready sends
