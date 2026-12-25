@@ -66,20 +66,29 @@ function glide(now) {
   frame = requestAnimationFrame(glide)
 }
 // On tall screens the words pass under the header: it gets a ground of its own then.
-export function useHeader() {
+export function useHeader(on) {
   useEffect(() => {
-    let due = 0
-    const look = () => { due = 0; document.documentElement.classList.toggle('under', !matchMedia(wideQuery).matches && document.elementsFromPoint(innerWidth / 2, 58).some((e) => e.classList.contains('text'))) }
-    const later = () => { due ||= requestAnimationFrame(look) }
-    addEventListener('scroll', later, { passive: true })
-    addEventListener('resize', later)
-    return () => { cancelAnimationFrame(due); removeEventListener('scroll', later); removeEventListener('resize', later) }
-  }, [])
+    if (!on) return undefined
+    const { classList } = document.documentElement
+    let watch = null
+    const begin = () => {
+      const here = new Set()
+      watch?.disconnect()
+      classList.remove('under')
+      if (matchMedia(wideQuery).matches) return
+      // A thin line through the header: whatever words touch it
+      watch = new IntersectionObserver((list) => { list.forEach((e) => here[e.isIntersecting ? 'add' : 'delete'](e.target)); classList.toggle('under', here.size > 0) }, { rootMargin: `-58px 0px ${59 - innerHeight}px 0px` })
+      document.querySelectorAll('.page .text').forEach((n) => watch.observe(n))
+    }
+    begin()
+    addEventListener('resize', begin)
+    return () => { watch?.disconnect(); classList.remove('under'); removeEventListener('resize', begin) }
+  }, [on])
 }
 // Something under the pointer that can still scroll by itself.
 const nested = (el, dy) => {
   for (let n = el; n && n !== document.body && n instanceof Element; n = n.parentElement) {
-    if (n.tagName === 'DIALOG') return true
+    if (n.tagName === 'DIALOG' || n.popover) return true
     const s = getComputedStyle(n).overflowY
     if ((s === 'auto' || s === 'scroll') && n.scrollHeight > n.clientHeight + 1 && (dy > 0 ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : n.scrollTop > 0)) return true
   }

@@ -57,7 +57,7 @@ export function createStage(renderer, shared, carved, skyDome, loadMap, low, cal
 
   const geometry = new PlaneGeometry(1, 1)
   const panel = () => {
-    const uniforms = { uNoise: shared.uNoise, map: { value: null }, uSize: { value: new Vector4(WIDE, 6, 0.12, 0) }, uK: { value: 0 }, uDim: { value: 1 }, uTint: tint, uTime: shared.uTime, uFocus: { value: new Vector4(0.5, 0.5, 2, 2) }, uInk: { value: null }, uInkAt: { value: new Vector4() }, uSoft: { value: 0 }, uPaint: { value: easel?.texture ?? null }, uClear: { value: 1 }, uFirst: { value: 0 }, uIn: clip }
+    const uniforms = { uNoise: shared.uNoise, uGrain: shared.uGrain, map: { value: null }, uSize: { value: new Vector4(WIDE, 6, 0.12, 0) }, uK: { value: 0 }, uDim: { value: 1 }, uTint: tint, uTime: shared.uTime, uFocus: { value: new Vector4(0.5, 0.5, 2, 2) }, uInk: { value: null }, uInkAt: { value: new Vector4() }, uSoft: { value: 0 }, uPaint: { value: easel?.texture ?? null }, uClear: { value: 1 }, uFirst: { value: 0 }, uIn: clip }
     const m = new Mesh(geometry.clone(), new ShaderMaterial({
       uniforms, transparent: true,
       vertexShader: `uniform vec4 uSize; varying vec2 vUv; varying vec3 vAt; void main() { vUv = uv; vec3 p = vec3(position.x * uSize.x, position.y * uSize.y, position.z); vAt = vec3(p.xy + vec2(0., modelMatrix[3].y), uSize.w); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`,

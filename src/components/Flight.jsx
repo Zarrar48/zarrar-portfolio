@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { landing, landings } from '../data/landings'
+import { jobs } from '../data/profile'
+import { viewing, views as sights } from '../data/views'
 import { useMedia } from '../hooks'
 import { sound } from '../sound'
 import Mark from './Mark'
@@ -11,11 +13,14 @@ const REACH = 58 // how far the thumb pulls for full speed
 const keep = (list) => { try { sessionStorage.setItem('lit', JSON.stringify(list)) } catch { /* private window */ } }
 const kept = () => { try { return (JSON.parse(sessionStorage.getItem('lit')) ?? []).filter((id) => landing[id]) } catch { return [] } }
 let taught = false // they know how to fly
+let watched = [] // the films they have seen
+const jobOf = (id) => (id.startsWith('experience') ? jobs[Number(id.split('-')[1] ?? 1) - 1] : null)
 
 // Where every place lies on the chart, in percent: the king at the foot, the realms up
 // the left side, the halls up the right.
 const realms = landings.filter((l) => l.project), halls = landings.filter((l) => l.mark === 'experience')
 const spotOn = { skills: [50, 76], services: [59, 84], guide: [41, 84], contact: [50, 91], ...Object.fromEntries(realms.map((l, i) => [l.id, [42 - i * 3.9 + (i % 2 ? 6 : -6), 66 - i * 9.4]])), ...Object.fromEntries(halls.map((l, i) => [l.id, [63 + i * 8, 62 - i * 16]])) }
+Object.assign(spotOn, { 'view-court': [41, 76], 'view-horn': [56, 68], 'view-gate': [53, 53], 'view-ship': [12, 40], 'view-wyrm': [86, 43], 'view-well': [22, 5.5] })
 const line = (ids) => ids.map((id) => spotOn[id].join(',')).join(' ')
 
 // The whole land on one sheet. A press on a place brings the raven there at once.
@@ -45,11 +50,18 @@ function Chart({ world, lit, near, touch, onGo, onClose }) {
               </button>
             </li>
           ))}
+          {sights.map((w) => (
+            <li key={w.id} className="sightseeing" style={{ left: `${spotOn[w.id][0]}%`, top: `${spotOn[w.id][1]}%`, '--tint': w.tint, '--shift': `${spotOn[w.id][0] < 30 ? 46 : spotOn[w.id][0] > 76 ? -46 : 0}px` }}>
+              <button type="button" className={`pin${watched.includes(w.id) ? ' been' : ''}${w.id === near ? ' on' : ''}${picked === w.id ? ' over' : ''}`} aria-label={`Go to ${w.name}`} onClick={() => (touch && picked !== w.id ? setPicked(w.id) : onGo(w.id))}>
+                <Mark of="view" size={20} /><span className="tag"><b>{w.name}</b><span>Something to watch</span></span>
+              </button>
+            </li>
+          ))}
         </ul>
         <i ref={bird} className="airmap-bird"><Mark of="guide" size={26} /></i>
       </div>
       <div className="airmap-foot">
-        {picked ? <button type="button" className="btn solid" onClick={() => onGo(picked)}>Go to {landing[picked].myth}</button> : <p>{touch ? 'Tap a place, and the raven goes there.' : 'Click a place, and the raven is there at once.'}</p>}
+        {picked ? <button type="button" className="btn solid" onClick={() => onGo(picked)}>Go to {landing[picked]?.myth ?? viewing[picked].name}</button> : <p>{touch ? 'Tap a place, and the raven goes there.' : 'Click a place, and the raven is there at once.'}</p>}
         <button type="button" className="btn small" onClick={onClose}>Back to the flight</button>
       </div>
     </div>
@@ -81,8 +93,15 @@ function drawRadar(g, size, air, { spots, ways }, lit, near) {
     if (far) { x *= (R - 13) / d; y *= (R - 13) / d }
     if (far && d > R * 2.6) continue
     const r = far ? 2.6 : o.id === near ? 6 : 4.6
-    g.fillStyle = lit.includes(o.id) ? '#ffb95e' : landing[o.id].tint
     g.globalAlpha = far ? 0.65 : 1
+    if (o.view) { // an open eye
+      g.strokeStyle = g.fillStyle = viewing[o.id].tint
+      g.lineWidth = 1.5
+      g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke()
+      g.beginPath(); g.arc(x, y, r * 0.35, 0, 7); g.fill()
+      continue
+    }
+    g.fillStyle = lit.includes(o.id) ? '#ffb95e' : landing[o.id].tint
     g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.fill()
     if (o.id === near) { g.strokeStyle = '#fff1d2'; g.lineWidth = 1.5; g.stroke() }
   }
@@ -95,7 +114,9 @@ function drawRadar(g, size, air, { spots, ways }, lit, near) {
 
 // The whole portfolio from the air. The visitor is the raven: it goes wherever they steer
 // it, lights a fire at every place, and lands to read what is there.
-export default function Flight({ world, near, onClose, onEnter }) {
+// away: the visitor is inside of a project, and comes back to the air afterwards.
+export default function Flight({ world, near: at, away, onClose, onEnter }) {
+  const [near, within] = at?.split('/') ?? [null]
   const touch = useMedia('(pointer: coarse)')
   const box = useRef(null)
   const pins = useRef({})
@@ -112,8 +133,10 @@ export default function Flight({ world, near, onClose, onEnter }) {
   const [refused, setRefused] = useState(false) // the browser keeps the pointer to itself
   const [chart, setChart] = useState(false)
   const [leaving, setLeaving] = useState(false)
-  const [told, setTold] = useState(() => kept().length === landings.length) // all fires burn, and that was said
-  const here = near && landing[near]
+  const [said, setSaid] = useState(() => kept().length === landings.length) // all fires burn, and that was said
+  const here = near && landing[near], sight = near && viewing[near], job = here && jobOf(near)
+  const [film, setFilm] = useState(null) // { id, on }: what is being watched
+  const [told, setTold_] = useState(-1) // which line of the job its hall is showing
   const all = lit.length === landings.length
   const now = useRef({})
   useEffect(() => { now.current = { lit, near, chart } })
@@ -212,7 +235,7 @@ export default function Flight({ world, near, onClose, onEnter }) {
 
   // A fire is lit by flying to it.
   useEffect(() => {
-    if (!near) return undefined
+    if (!near || film || !landing[near]) return undefined
     sound.place(near.startsWith('experience') ? 'experience' : near)
     if (lit.includes(near)) return undefined
     const timer = setTimeout(() => {
@@ -221,8 +244,8 @@ export default function Flight({ world, near, onClose, onEnter }) {
       setLit((l) => { const next = l.includes(near) ? l : [...l, near]; keep(next); return next })
     }, 350)
     return () => clearTimeout(timer)
-  }, [near, lit, world])
-  useEffect(() => { if (all && !told) sound.caw(2, true) }, [all, told])
+  }, [near, lit, world, film])
+  useEffect(() => { if (all && !said) sound.caw(2, true) }, [all, said])
 
   const land = (id, then) => {
     if (leaving) return
@@ -230,16 +253,25 @@ export default function Flight({ world, near, onClose, onEnter }) {
     if (document.pointerLockElement) document.exitPointerLock()
     world.current?.land(id, () => { onClose(id); then?.() })
   }
-  const enter = (id) => land(id, () => setTimeout(() => onEnter(id), 900))
+  // Right into the painting, and back into the air afterwards.
+  const enter = (id) => { if (document.pointerLockElement) document.exitPointerLock(); held.current.clear(); steer(); onEnter(id) }
+  const fly = (id) => { setMoved(true); world.current?.flyIn(id) }
+  // The film of a viewpoint. Any key, or a press, brings the raven back.
+  const watch = (id) => {
+    held.current.clear()
+    const began = () => setFilm({ id, on: true }), done = () => { if (!watched.includes(id)) watched = [...watched, id]; setFilm(null) }
+    if (world.current?.film(id, began, done)) setFilm({ id, on: false })
+  }
   const open = () => { if (document.pointerLockElement) document.exitPointerLock(); setChart(true) }
   const shut = () => { setChart(false); box.current.focus({ preventScroll: true }); grab() }
   const go = (id) => { shut(); setMoved(true); world.current?.jumpAir(id) }
-  const choose = (id) => { setMoved(true); if (id === near) land(id); else world.current?.flyTo(id) }
+  const choose = (id) => { setMoved(true); if (id === near) (viewing[id] ? watch : land)(id); else world.current?.flyTo(id) }
 
   // Keys: every direction that is held counts.
   useEffect(() => {
     const down = (e) => {
-      if (e.metaKey || e.altKey || leaving) return
+      if (e.metaKey || e.altKey || leaving || away || document.querySelector('#tuning:popover-open')) return
+      if (film) { e.preventDefault(); if (!e.repeat) world.current?.cut(); return }
       const k = e.code, button = e.target.closest?.('button, a')
       if (chart) { if (k === 'Escape' || k === 'KeyM') { e.preventDefault(); shut() } return }
       if (button && !locked && (k === 'Space' || k === 'Enter')) return
@@ -257,8 +289,10 @@ export default function Flight({ world, near, onClose, onEnter }) {
       else if (k === 'Escape') land(null)
       else if (k === 'Equal' || k === 'NumpadAdd') world.current?.zoomAir(0.85)
       else if (k === 'Minus' || k === 'NumpadSubtract') world.current?.zoomAir(1.18)
+      else if ((k === 'Enter' || k === 'KeyE') && sight) watch(near)
       else if ((k === 'Enter' || k === 'KeyE') && near) land(near)
       else if (k === 'KeyF' && here?.project) enter(near)
+      else if (k === 'KeyF' && job) fly(near)
       else return
       e.preventDefault()
     }
@@ -279,10 +313,21 @@ export default function Flight({ world, near, onClose, onEnter }) {
     return () => el.removeEventListener('wheel', wheel)
   }, [world])
 
+  // Which part of the work a hall is showing
+  useEffect(() => {
+    const tell = ({ detail: [n, k] }) => { if (within && jobs[n] === job) setTold_(k) }
+    addEventListener('tell', tell)
+    return () => removeEventListener('tell', tell)
+  }, [within, job])
+  // Back in the air after a visit
+  const was = useRef(away)
+  useEffect(() => { if (was.current && !away) { box.current.focus({ preventScroll: true }); grab(); sound.place(near ?? 'top') } was.current = away })
+
   // Mouse: a press on a sign goes there, a press anywhere else flies ahead as long as it is
   // held. Fingers: the left thumb steers, the right one looks around, two come closer.
   const press = (e) => {
     if (e.target !== e.currentTarget || leaving) return
+    if (film) { world.current?.cut(); return }
     if (e.pointerType === 'mouse') {
       if (document.pointerLockElement !== box.current) { grab(); if (!refused) return }
       if (e.button === 0 && aim.current) { choose(aim.current); return }
@@ -338,10 +383,11 @@ export default function Flight({ world, near, onClose, onEnter }) {
   const back = (act) => () => { act(); box.current.focus({ preventScroll: true }) }
 
   return (
-    <div className={`flight${leaving ? ' leaving' : ''}${locked ? ' locked-in' : ''}${chart ? ' charting' : ''}`} role="region" aria-label="Flight over the portfolio">
+    <div className={`flight${leaving ? ' leaving' : ''}${locked ? ' locked-in' : ''}${chart ? ' charting' : ''}${film || away ? ' filming' : ''}${within ? ' within' : ''}`} inert={away} role="region" aria-label="Flight over the portfolio">
       <div ref={box} className="flight-field" tabIndex={-1} onPointerDown={press} onPointerMove={move} onPointerUp={release} onPointerCancel={release} onPointerLeave={() => { mouse.current.edge = null; mouse.current.seen = false }} onContextMenu={(e) => e.preventDefault()} />
       <div className="atlas-bar">
         <p><Mark of="guide" size={34} /><b>The raven&apos;s flight</b><span aria-live="polite">{all ? 'Every fire burns.' : `${lit.length} of ${landings.length} fires lit`}</span></p>
+        <button type="button" className="btn small tune" popoverTarget="tuning" aria-label="Settings: sound and graphics"><Mark of="horn" size={22} /><span className="long">Settings</span></button>
         <button type="button" className="btn small" onClick={() => land(null)}>Land<span className="long"> where I was</span></button>
       </div>
       <ul className="pins">
@@ -349,6 +395,13 @@ export default function Flight({ world, near, onClose, onEnter }) {
           <li key={p.id} ref={(el) => { pins.current[p.id] = el }} style={{ '--tint': p.tint }}>
             <button type="button" className={`pin${lit.includes(p.id) ? ' been' : ''}${p.id === near ? ' on' : ''}`} aria-label={`Fly to ${p.myth}, ${p.name}`} onClick={back(() => choose(p.id))}>
               <Mark of={p.mark} size={24} /><span className="tag"><b>{p.myth}</b><span>{p.name}</span></span>
+            </button>
+          </li>
+        ))}
+        {sights.map((w) => (
+          <li key={w.id} ref={(el) => { pins.current[w.id] = el }} className="sightseeing" style={{ '--tint': w.tint }}>
+            <button type="button" className={`pin${watched.includes(w.id) ? ' been' : ''}${w.id === near ? ' on' : ''}`} aria-label={`Fly to ${w.name}`} onClick={back(() => choose(w.id))}>
+              <Mark of="view" size={20} /><span className="tag"><b>{w.name}</b><span>Something to watch</span></span>
             </button>
           </li>
         ))}
@@ -366,7 +419,7 @@ export default function Flight({ world, near, onClose, onEnter }) {
           {keys && !chart && (
             <dl>
               <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Fly</dd></div>
-              <div><dt><b>Mouse</b></dt><dd>{refused ? 'Look around, at the edge it keeps turning' : 'Look around'}</dd></div>
+              <div><dt><b>Mouse</b></dt><dd>Look around</dd></div>
               <div><dt><kbd>Space</kbd></dt><dd>Up</dd></div>
               <div><dt><kbd>Ctrl</kbd><kbd>C</kbd></dt><dd>Down</dd></div>
               <div><dt><kbd>Shift</kbd></dt><dd>Faster</dd></div>
@@ -378,23 +431,37 @@ export default function Flight({ world, near, onClose, onEnter }) {
       )}
       <div className="flight-foot" aria-live="polite">
         {touch && !moved && <p className="flight-hint">Left thumb flies, right thumb looks around. Tap a sign to go there.</p>}
-        {all && !told ? (
+        {all && !said ? (
           <div className="flight-card" key="all" style={{ '--tint': '#ffb35c' }}>
             <Mark of="contact" size={42} />
             <div><h2>Every fire burns.</h2><p>You have seen the whole realm. If you want something built like this, light one more.</p></div>
-            <div className="actions"><button type="button" className="btn solid" onClick={() => land('contact')}>Go to the beacon</button><button type="button" className="btn" onClick={back(() => setTold(true))}>Keep flying</button></div>
+            <div className="actions"><button type="button" className="btn solid" onClick={() => land('contact')}>Go to the beacon</button><button type="button" className="btn" onClick={back(() => setSaid(true))}>Keep flying</button></div>
           </div>
         ) : here ? (
           <div className="flight-card" key={near} style={{ '--tint': here.tint }}>
             <Mark of={here.mark} size={42} />
-            <div><h2>{here.myth}</h2><p><b>{here.name}</b><span>{here.text}</span></p></div>
+            <div><h2>{here.myth}</h2><p><b>{here.name}</b><span key={told}>{within ? (job.points[told] ?? 'Fly past a light, and it shows a part of the work.') : here.text}</span></p></div>
             <div className="actions">
-              <button type="button" className="btn solid" onClick={() => land(near)}>Land here{!touch && <kbd>E</kbd>}</button>
-              {here.project && <button type="button" className="btn" onClick={() => enter(near)}>Step inside{!touch && <kbd>F</kbd>}</button>}
+              <button type="button" className={here.project || (job && !within) ? 'btn' : 'btn solid'} onClick={() => land(near)}>Land here{!touch && <kbd>E</kbd>}</button>
+              {job && <button type="button" className={within ? 'btn' : 'btn solid'} onClick={back(() => fly(near))}>{within ? 'Fly out' : 'Fly inside'}{!touch && <kbd>F</kbd>}</button>}
+              {here.project && <button type="button" className="btn solid" onClick={() => enter(near)}>Step inside{!touch && <kbd>F</kbd>}</button>}
             </div>
+          </div>
+        ) : sight ? (
+          <div className="flight-card" key={near} style={{ '--tint': sight.tint }}>
+            <Mark of="view" size={42} />
+            <div><h2>{sight.name}</h2><p>{sight.text}</p></div>
+            <div className="actions"><button type="button" className="btn solid" onClick={back(() => watch(near))}>Watch{!touch && <kbd>E</kbd>}</button></div>
           </div>
         ) : null}
       </div>
+      {film?.on && (
+        <div className="film" key={film.id} style={{ '--tint': viewing[film.id].tint }} onPointerDown={() => world.current?.cut()}>
+          <i /><i />
+          <p aria-live="polite"><b>{viewing[film.id].name}</b><span>{viewing[film.id].text}</span></p>
+          <small>{touch ? 'Tap to fly on' : 'Any key flies on'}</small>
+        </div>
+      )}
       {chart && <Chart world={world} lit={lit} near={near} touch={touch} onGo={go} onClose={shut} />}
     </div>
   )

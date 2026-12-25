@@ -49,8 +49,8 @@ export class Shadow {
   // centre, radius: what has to be sharp. dir: where the light comes from.
   draw(scene, centre, radius, dir, strength = 1) {
     const k = this.world.uShadeK.value
-    k.y = strength
-    if (strength <= 0) return
+    k.y = this.off ? 0 : strength
+    if (k.y <= 0) return
     const { camera, right, over, at } = this
     // Moves in whole texels, so the edges don't crawl while the camera travels.
     right.crossVectors(Object3D.DEFAULT_UP, dir).normalize()

@@ -21,10 +21,10 @@ export default function World({ api, onLit, onLand, onReady, onFail, resting, ..
         const [{ createUniverse }] = await Promise.all([import('../universe/engine'), document.fonts.load('600 40px Grenze'), document.fonts.load('400 20px "Faculty Glyphic"')])
         if (gone) return
         made = await createUniverse({
-          canvas: canvas.current, tags: tags.current, projects, skills, services, jobs, icons, still: isStill(), closed: () => gone, picture: tuning.now.picture, onFine: showFine, play: sound.play,
+          canvas: canvas.current, tags: tags.current, projects, skills, services, jobs, icons, still: isStill(), closed: () => gone, picture: tuning.now.picture, detail: tuning.now, onFine: showFine, play: (...how) => sound.play(...how),
           onLit: () => !gone && onLit(),
           onLand: (n) => !gone && onLand(n),
-          onStop: on('onStop'), onLayer: on('onLayer'), onWorld: on('onWorld'), onSkill: on('onSkill'), onHot: on('onHot'), onStep: on('onStep'), onAir: on('onAir'),
+          onStop: on('onStop'), onLayer: on('onLayer'), onWorld: on('onWorld'), onSkill: on('onSkill'), onWear: on('onWear'), onHot: on('onHot'), onStep: on('onStep'), onAir: on('onAir'), onHeavy: on('onHeavy'),
         })
         if (gone || !made) { made?.destroy(); return }
         api.current = made
@@ -42,7 +42,7 @@ export default function World({ api, onLit, onLand, onReady, onFail, resting, ..
       setTimeout(() => !gone && onReady(), isStill() ? 300 : 900)
     }
     start()
-    const unwatch = tuning.watch((change) => change.picture && made?.picture(change.picture))
+    const unwatch = tuning.watch((change) => { if (change.picture) made?.picture(change.picture); made?.fit(change) })
     return () => { gone = true; unwatch(); made?.destroy(); api.current = null; setWarp(null) }
     // The world is built once.
     // eslint-disable-next-line react-hooks/exhaustive-deps

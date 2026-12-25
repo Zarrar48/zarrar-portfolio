@@ -3,8 +3,23 @@ import { asides, sayings } from '../data/sayings'
 import { tuning } from '../tuning'
 import { expect, hush, speak } from '../voice'
 
+// What he says comes in short pieces, like the words under a film. Each one: where it
+// starts, and its words.
+const pieces = (text) => {
+  const list = []
+  let from = 0
+  for (const part of text.split(/(?<=[.!?]) /)) {
+    const words = part.split(' '), last = list.at(-1)
+    if (last && last.words.join(' ').length + part.length < 78) last.words.push(...words)
+    else list.push({ from, words: [...words] })
+    from += words.length
+  }
+  return list
+}
+
 // The king speaks: once at every place, and whenever somebody taps him. His words
 // light up as they are heard.
+// here: the place, or the hall the visitor stands in.
 export default function Herald({ here, active }) {
   const [line, setLine] = useState(null)
   const [at, setAt] = useState(-1)
@@ -43,10 +58,12 @@ export default function Herald({ here, active }) {
     return () => { removeEventListener('king', tapped); removeEventListener('cross', off) }
   }, [say, stop])
 
+  const now = pieces(line ?? '').findLast((q) => q.from <= Math.max(at, 0))
+
   return (
     <aside className={`herald${line ? ' show' : ''}`} aria-label="The king">
       <img src="/face.webp" width="46" height="46" alt="" />
-      <p role="status">{(line ?? '').split(' ').map((w, i) => <span key={i} className={i <= at ? 'heard' : ''}>{w} </span>)}</p>
+      <p role="status" key={now.from}>{now.words.map((w, i) => <span key={i} className={now.from + i <= at ? 'heard' : ''}>{w} </span>)}</p>
       <button type="button" tabIndex={line ? 0 : -1} aria-label="Skip" title="Skip" onClick={stop}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6l7 6-7 6M13 6l7 6-7 6" /></svg></button>
     </aside>
   )

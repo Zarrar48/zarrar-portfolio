@@ -9,12 +9,12 @@ export const bowlShape = (around = 30) => new LatheGeometry([[0, 0.74], [0.16, 0
 
 /* Mountains, worked out from folded noise the way wind and water cut them. */
 const lattice = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s) }
-const wave = (x, y) => {
+export const wave = (x, y) => {
   const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, s = a * a * a * (a * (a * 6 - 15) + 10), t = b * b * b * (b * (b * 6 - 15) + 10)
   const p = lattice(i, j), q = lattice(i + 1, j), r = lattice(i, j + 1), w = lattice(i + 1, j + 1)
   return p + (q - p) * s + (r - p) * t + (p - q - r + w) * s * t
 }
-const folds = (x, y, steps) => {
+export const folds = (x, y, steps) => {
   let sum = 0, size = 0.5, part = 1
   for (let k = 0; k < steps; k++) {
     let n = 1 - Math.abs(wave(x, y) * 2 - 1)
@@ -29,6 +29,7 @@ const folds = (x, y, steps) => {
   return sum
 }
 
+const smooth_ = (x) => { const t = clamp(x); return t * t * (3 - 2 * t) }
 const FACING = Math.PI + 0.24 // the way the visitor looks
 const SPREAD = 1.32
 const watches = [-0.60, -0.30, -0.08, 0.13, 0.42] // where the answering fires burn
@@ -40,7 +41,9 @@ function range(low) {
   for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
     const a = (i / cols * 2 - 1) * SPREAD, r = 34 * (1 + j / rows * 0.4 + (j / rows) ** 1.7 * 3.6), way = FACING + a
     const x = Math.sin(way) * r, z = Math.cos(way) * r, far = clamp((r - 34) / 110)
-    const y = -13.5 - 6 * (1 - far) + folds(x * 0.021 + 4.3, z * 0.021 + 9.1, low ? 5 : 7) * (13 + 35 * far) + (wave(x * 0.008, z * 0.008) - 0.5) * 12
+    // At its ends it goes down into the mist: from the air one can see round it.
+    const down = Math.max(smooth_((Math.abs(a) - 1.02) / (SPREAD - 1.02)), smooth_((j / rows - 0.88) / 0.12))
+    const y = -13.5 - 6 * (1 - far) + folds(x * 0.021 + 4.3, z * 0.021 + 9.1, low ? 5 : 7) * (13 + 35 * far) * (1 - 0.8 * down) + (wave(x * 0.008, z * 0.008) - 0.5) * 12 - 34 * down
     p.set([x, y, z], (j * (cols + 1) + i) * 3)
     if (j < rows && i < cols) { const k = j * (cols + 1) + i; index.push(k, k + cols + 1, k + 1, k + 1, k + cols + 1, k + cols + 2) }
     for (const w of peaks) if (Math.abs(a - w.a) < 0.075 && r > 58 && r < 128 && y / r > w.y) { w.y = y / r; w.at = v(x, y, z) }
@@ -61,11 +64,12 @@ export function createBeacon(shared, sky, carved, low) {
   const stones = peaks.flatMap((p, i) => [0, 1, 2].map((k) => { const c = new CylinderGeometry(0.62 - k * 0.13, 0.86 - k * 0.14, 0.85, 7); c.rotateY(i + k * 0.7); c.translate(p.x + (rnd(i, k) - 0.5) * 0.2, p.y + 0.1 + k * 0.78, p.z); c.deleteAttribute('uv'); return c }))
   const land = mergeGeometries([g, ...stones])
   const lit = { value: peaks.map((p) => new Vector4(p.x, p.y + 3.0, p.z, 0)) }
-  const uniforms = { ...shared, ...sky.uniforms, uLit: lit }
+  // uAir: seen from the air the mist at its foot lets the land behind it through.
+  const uAir = { value: 0 }, uniforms = { ...shared, ...sky.uniforms, uLit: lit, uAir }
   const mountains = new Mesh(land, new ShaderMaterial({
-    uniforms,
+    uniforms, transparent: true,
     vertexShader: 'varying vec3 vP, vN; void main() { vP = position; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
-    fragmentShader: /* glsl */ `varying vec3 vP, vN; uniform float uTime; uniform vec4 uLit[${peaks.length}];
+    fragmentShader: /* glsl */ `varying vec3 vP, vN; uniform float uTime, uAir; uniform vec4 uLit[${peaks.length}];
       #define PLAIN
       ${noise} ${light} ${skyColour}
       void main() {
@@ -82,10 +86,12 @@ export function createBeacon(shared, sky, carved, low) {
         // Air between here and there, and mist that fills the valleys.
         vec3 air = skyColour(normalize(vec3(-V.x, max(-V.y, .015), -V.z))); float mist = smoothstep(-1., -13., vP.y + (fbm3(vec3(vP.xz * .045, uTime * .035)) - .5) * 9.);
         air += vec3(.012, .030, .038) * smoothstep(.0, 150., dist); c = mix(c, air * 1.05, 1. - exp(-dist * .0040)); c = mix(c, air * .8 + vec3(.012, .027, .034), mist * .96);
-        gl_FragColor = vec4(c, 1.);
+        gl_FragColor = vec4(c, 1. - uAir * smoothstep(.25, .92, mist));
       }`,
   }))
   mountains.userData.bare = true
+  mountains.renderOrder = -3
+  mountains.name = 'land'
   mountains.frustumCulled = false
   const far = createFire(shared, peaks.map((p) => [p.x, p.y + 2.1, p.z, 0.001]))
   far.mesh.renderOrder = 1
@@ -142,7 +148,7 @@ export function createBeacon(shared, sky, carved, low) {
   let burn = 0
   let since = 0
   return {
-    group, near, top, uniforms: u, peaks,
+    group, near, top, uniforms: { ...u, uAir }, peaks,
     get burn() { return burn },
     // on: 0 to 1, how much the visitor is here. px: pixels per unit, one unit away.
     tick(time, dt, on, px, still) {
@@ -163,7 +169,7 @@ export function createBeacon(shared, sky, carved, low) {
         far.at.array[i * 4 + 3] = Math.max(0.001, k * 4.4)
       })
       far.at.needsUpdate = true
-      far.uniforms.uShow.value = 1
+      far.mesh.visible = !uAir.value // from the air they would hang over the peaks without a hearth
       return burn * flick
     },
   }

@@ -2,9 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Analytics } from '@vercel/analytics/react'
 import World from './components/World'
+import Tuning from './components/Tuning'
 import Welcome from './components/Welcome'
+import Greeting from './components/Greeting'
 import Saga from './components/Saga'
 import Passage from './components/Passage'
+import Flip from './components/Flip'
+import Mark from './components/Mark'
 import Nav from './components/Nav'
 import Journey from './components/Journey'
 import Stage from './components/Stage'
@@ -13,11 +17,12 @@ import Flight from './components/Flight'
 import Herald from './components/Herald'
 import Viewer from './components/Viewer'
 import Scroll, { Landed } from './components/Scroll'
-import { links } from './data/profile'
+import { links, skills } from './data/profile'
 import { projects } from './data/projects'
 import { getItems } from './data/shots'
-import { placeAt } from './data/route'
+import { place, placeAt } from './data/route'
 import { sections } from './data/paintings'
+import { able } from './able'
 import { flyTo, isStill, setBack, setWarp, stopY, useGlide, useHeader } from './hooks'
 import { sound } from './sound'
 import { expect, lasts, speak } from './voice'
@@ -29,7 +34,7 @@ const find = (id) => projects.find((p) => p.id === id)
 const frames = (n) => new Promise((r) => { const next = () => (n-- ? requestAnimationFrame(next) : r()); setTimeout(r, 400); next() })
 // The section in front of the visitor, on the painted page and in the world.
 const onSaga = () => { let best = 'top', far = Infinity; for (const id of sections) { const el = document.querySelector(`.saga #${id}`); if (!el) continue; const r = el.getBoundingClientRect(), d = r.top < innerHeight * 0.45 && r.bottom > innerHeight * 0.25 ? 0 : Math.min(Math.abs(r.top - innerHeight * 0.45), Math.abs(r.bottom - innerHeight * 0.25)); if (d <= far) { far = d; best = id } } return best }
-const inWorld = () => [...document.querySelectorAll('.page [data-stop]')].reduce((a, b) => (Math.abs(stopY(b) - scrollY) < Math.abs(stopY(a) - scrollY) ? b : a)).id.replace(/-inside$/, '').replace(/^experience-1$/, 'experience')
+const inWorld = () => [...document.querySelectorAll('.page [data-stop]')].reduce((a, b) => (Math.abs(stopY(b) - scrollY) < Math.abs(stopY(a) - scrollY) ? b : a)).id.replace(/-inside$/, '').replace(/^experience-1$/, 'experience').replace(`skills-${skills.length + 1}`, 'skills')
 
 export default function App() {
   const world = useRef(null)
@@ -46,21 +51,36 @@ export default function App() {
   const [landed, setLanded] = useState(false) // the raven has brought it
   const [layers, setLayers] = useState({})
   const [tools, setTools] = useState({})
-  // The painted page (2D) or the world (3D). index.html has chosen already: the visitor's
-  // last choice, else what this device can carry.
+  // The painted page (2D) or the world (3D). index.html has chosen already: 2D, or 3D for
+  // those who had gone there and load the page again.
   const [view, setView] = useState(() => (typeof document === 'undefined' ? '2d' : document.documentElement.dataset.view ?? '3d'))
   const [asked, setAsked] = useState(view === '3d') // the world is only built when somebody wants to see it
   const [short, setShort] = useState('') // a word about it
+  const [heavy, setHeavy] = useState(false) // the world is too much for this device
+  const [greet, setGreet] = useState(view === '2d') // the painted page says who it is about
+  const [offer, setOffer] = useState(false) // this device can show the world as well
   const passage = useRef(null)
   const turning = useRef(false)
   const loaded = useRef(null)
   const inside = stage === 'inside' && view === '3d'
   useGlide(inside && !visit && !viewer && !scroll && !flight)
-  useHeader()
+  useHeader(view === '3d' && inside)
 
   useEffect(() => { if (view === '3d' && !location.hash) scrollTo(0, 0) }, [view, inside])
   useEffect(() => { document.documentElement.classList.toggle('locked', view === '3d' && (!inside || flight)) }, [view, inside, flight])
   useEffect(() => { document.documentElement.dataset.view = view }, [view])
+
+  // Once the page stands and the visitor has looked around, those who can walk through the
+  // world with ease hear about it. Who said no is not asked again on this visit.
+  const greeted = useCallback(() => setGreet(false), [])
+  useEffect(() => {
+    if (view !== '2d' || greet || asked) return undefined
+    try { if (sessionStorage.getItem('offered')) return undefined } catch { /* private window */ }
+    let idle = 0
+    const wait = setTimeout(() => { const look = () => { if (able()) setOffer(true) }; if (window.requestIdleCallback) idle = requestIdleCallback(look, { timeout: 4000 }); else look() }, 1200)
+    return () => { clearTimeout(wait); window.cancelIdleCallback?.(idle) }
+  }, [view, greet, asked])
+  const decline = () => { setOffer(false); try { sessionStorage.setItem('offered', '1') } catch { /* private window */ } }
 
   const enter = useCallback(() => {
     setStage('inside')
@@ -71,13 +91,30 @@ export default function App() {
   }, [])
 
   // The music follows the visitor from place to place.
-  // Every place the visitor has been to, for the map.
+  // Every place the visitor has been to, for the map and for the raven. Flying past doesn't count.
   const [seen, setSeen] = useState(() => { try { return JSON.parse(sessionStorage.getItem('seen')) ?? ['top'] } catch { return ['top'] } })
   const here = placeAt(stop).id
-  if (inside && !seen.includes(here)) setSeen([...seen, here])
+  useEffect(() => {
+    if (!inside) return undefined
+    const stay = setTimeout(() => setSeen((all) => (all.includes(here) ? all : [...all, here])), 1300)
+    return () => clearTimeout(stay)
+  }, [here, inside])
   useEffect(() => { try { sessionStorage.setItem('seen', JSON.stringify(seen)) } catch { /* private window */ } }, [seen])
   useEffect(() => { if (!flight && view === '3d') sound.place(here) }, [here, flight, view])
   useEffect(() => { sound.inside(Boolean(visit)) }, [visit])
+
+  // In the halls, the king speaks about the one the visitor stands in.
+  const along = stop - place.experience.from
+  const spot = here === 'experience' && along % 2 ? `hall-${(along + 1) / 2}` : here
+  // The raven calls first, then it speaks. Who walks on has heard enough.
+  const croak = useRef(0)
+  useEffect(() => () => clearTimeout(croak.current), [here])
+  const tellAloud = (text, how) => {
+    clearTimeout(croak.current)
+    expect('raven', text)
+    world.current?.say(lasts('raven', text) + 0.75)
+    croak.current = setTimeout(() => speak('raven', text, { ...how, onEnd: () => { how?.onEnd?.(); world.current?.hush() } }), sound.off ? 0 : 750)
+  }
 
   const unroll = useCallback(() => { setLanded(false); setScroll(true) }, [])
   // The raven flies in with the resume. The file comes when it lets go.
@@ -109,8 +146,8 @@ export default function App() {
   const flip = async (to) => {
     if (turning.current) return
     turning.current = true
-    try { localStorage.setItem('view', to) } catch { /* private window */ }
-    setShort('')
+    try { sessionStorage.setItem('view', to); sessionStorage.setItem('offered', '1') } catch { /* private window */ }
+    setShort(''); setHeavy(false); setOffer(false); setGreet(false)
     if (to === '3d') sound.start() // while the click still counts
     try {
       if (to === '2d') {
@@ -123,7 +160,7 @@ export default function App() {
         scrollTo({ top: id === 'top' ? 0 : stopY(document.querySelector(`.saga #${id}`)), behavior: 'instant' })
         // This one is painted already.
         const own = passage.current.place(id)
-        own?.classList.add('inked', 'dry')
+        own?.classList.add('seen', 'dry')
         await Promise.race([own?.querySelector('img')?.decode().catch(() => {}), new Promise((r) => { setTimeout(r, 900) })])
         await frames(2)
         await passage.current.settle(id)
@@ -169,12 +206,17 @@ export default function App() {
     world.current?.skill(k, i)
   }, [])
 
+  // Back to one set of skills, from the armour they belong to
+  const wear = (k) => flyTo(k ? `skills-${k + 1}` : 'skills')
+
   return (
     <>
-      {view === '2d' && <Saga onFlip={flip} onOpen={openItems} onScroll={unroll} onSay={(text) => speak('raven', text)} />}
+      {view === '2d' && greet && <Greeting onEnd={greeted} />}
+      {view === '2d' && <Saga onFlip={flip} onOpen={openItems} onScroll={unroll} onSay={(text, how) => speak('raven', text, how)} />}
       {asked && <World
         resting={view === '2d'}
         onFail={fail}
+        onHeavy={() => { try { localStorage.setItem('heavy', '1') } catch { /* private window */ } setHeavy(true) }}
         api={world}
         onLit={() => setLit(true)}
         onLand={setCrowned}
@@ -183,29 +225,38 @@ export default function App() {
         onLayer={chooseLayer}
         onWorld={(id) => flyTo(id)}
         onSkill={chooseTool}
+        onWear={wear}
         onHot={(x, y) => hot.current?.(x, y)}
         onStep={enterProject}
         onAir={setNear}
       />}
       {asked && <Crossing />}
-      <Herald here={here} active={inside && !visit && !viewer && !scroll && !flight} />
+      <Herald here={spot} active={inside && !visit && !viewer && !scroll && !flight} />
       {asked && view === '3d' && <Welcome onFlip={flip} stage={stage} lit={lit} crowned={crowned} onEnter={enter} onScroll={unroll} />}
       {asked && <div className={`page${visit ? ' away' : ''}`} hidden={view === '2d'} inert={!inside || flight}>
         <Nav onFlip={flip} stop={stop} seen={seen} world={world} onEnter={enterProject} onScroll={unroll} onFly={lit && !isStill() ? takeOff : null} />
         <Journey
-          stop={stop}
+          stop={stop} seen={seen}
           layers={layers} onLayer={chooseLayer}
           tools={tools} onTool={chooseTool}
+          onPiece={(k) => world.current?.piece(k)} onWear={wear}
           onOpen={openItems} onEnter={enterProject}
           onSignal={(name) => world.current?.signal(name)}
-          onSay={(text) => { expect('raven', text); world.current?.say(lasts('raven', text) + 0.75); setTimeout(() => speak('raven', text, { onEnd: () => world.current?.hush() }), sound.off ? 0 : 750) }}
+          onSay={tellAloud}
           onTrick={(name) => world.current?.trick(name)}
           onScroll={unroll}
         />
       </div>}
+      {asked && view === '3d' && <Tuning />}
       <Passage api={passage} lit={lit} crowned={crowned} />
       {short && <div className="landed" role="status"><p><b>{short}</b></p><button type="button" className="round" aria-label="Close" onClick={() => setShort('')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>}
-      {flight && <Flight world={world} near={near} onClose={touchDown} onEnter={enterProject} />}
+      {offer && view === '2d' && !viewer && !scroll && <div className="landed offer" role="status">
+        <Mark of="world" size={42} />
+        <p><b>Your device can show this in 3D.</b><span>Walk the same portfolio as a world, or fly over it as a raven.</span></p>
+        <div><button type="button" className="btn solid small" onClick={() => flip('3d')}>Go to 3D</button><button type="button" className="btn small" onClick={decline}>Stay in 2D</button></div>
+      </div>}
+      {heavy && view === '3d' && <div className="landed" role="status"><p><b>The 3D world runs slowly here. The 2D view has everything too.</b></p><Flip to="2d" onFlip={flip} plate /><button type="button" className="round" aria-label="Close" onClick={() => setHeavy(false)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>}
+      {flight && <Flight world={world} near={near} away={Boolean(visit)} onClose={touchDown} onEnter={enterProject} />}
       {visit && <Stage key={visit.id} project={visit} world={world} hot={hot} covered={Boolean(viewer)} onOpen={openItems} onClose={() => setVisit(null)} />}
       <Viewer viewer={viewer} onMove={(index) => setViewer((v) => ({ ...v, index }))} onClose={() => setViewer(null)} />
       {scroll && <Scroll onClose={() => setScroll(false)} onSend={send} onReady={() => world.current?.readyCourier()} />}

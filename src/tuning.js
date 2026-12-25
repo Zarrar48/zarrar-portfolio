@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react'
 
-// What the visitor has set: how fine the picture is, how loud each thing is, and
-// whether the king speaks on his own.
+// What the visitor has set: how fine the picture is and what is in it, how loud each
+// thing is, and whether the king speaks on his own.
 export const levels = ['auto', 'low', 'medium', 'high', 'ultra']
-const plain = { picture: 'auto', music: 1, speech: 1, effects: 1, king: true }
+const plain = { picture: 'auto', shadows: true, glow: true, sway: true, pace: false, music: 1, speech: 1, effects: 1, king: true }
 let now = (() => { try { return { ...plain, ...JSON.parse(localStorage.getItem('tuning')) } } catch { return plain } })()
 const watchers = new Set()
 

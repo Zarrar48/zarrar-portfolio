@@ -10,7 +10,7 @@ export const places = [
   { id: 'top', name: 'Start', myth: 'The Throne', tint: '#ecc277', ...take(1) },
   ...projects.map((p) => ({ id: p.id, name: p.name, myth: p.myth, tint: p.color, project: true, ...take(2) })),
   { id: 'services', name: 'Services', myth: 'The Forge', tint: '#ff9a55', ...take(services.length) },
-  { id: 'skills', name: 'Skills', myth: 'The Armory', tint: '#8fd3ff', ...take(skills.length) },
+  { id: 'skills', name: 'Skills', myth: 'The Armory', tint: '#8fd3ff', ...take(skills.length + 1) }, // and one stop to choose from
   { id: 'experience', name: 'Experience', myth: 'The Bifrost', tint: '#d2b4ff', ...take(jobs.length * 2) },
   { id: 'guide', name: 'Questions', myth: 'The Raven', tint: '#b9c9dc', ...take(1) },
   { id: 'contact', name: 'Contact', myth: 'The Beacon', tint: '#ffb35c', ...take(1) },

@@ -69,7 +69,7 @@ export function createAtlas(shared, carved, { rock, stone, forge, skills, dome, 
 
   /* At the foot of the tree */
   const [rackAt, beaconAt] = isles
-  isles.forEach((p, i) => { const m = new Mesh(rock, stone); m.scale.setScalar(0.36); m.rotation.y = i ? -0.55 : 0.5; m.position.copy(p).sub(v(0, 0.05, -4.6 * 0.36).applyAxisAngle(v(0, 1, 0), m.rotation.y)); group.add(m) })
+  isles.forEach((p, i) => { const m = new Mesh(rock, stone); m.scale.set(1.55, 0.95, 1.35); m.rotation.y = i ? 2.2 : 0.5; m.position.copy(p).add(v(0, -0.42, 0)); group.add(m) })
   const u = { ...shared, ...carved, uTint: { value: new Color('#ffb35c') }, uGrow: { value: 1 }, uScale: { value: 0.35 }, uBurn: { value: 0.8 }, uFire: { value: [beaconAt.clone().add(v(0, 0.95, 0)), beaconAt.clone().add(v(0, 0.95, 0))] } }
   // The armoury: an oak rack with one rune tablet for each group of skills.
   const rack = new Group()
@@ -112,7 +112,7 @@ export function createAtlas(shared, carved, { rock, stone, forge, skills, dome, 
   // Only its outside is seen from here.
   hall.getObjectsByProperty('name', 'hall').forEach((o) => o.removeFromParent())
   // The road hides a station while nobody is near it, and a copy would stay hidden.
-  hall.traverse((o) => { o.visible = true })
+  hall.traverse((o) => { o.visible = true; if (o.isMesh && !o.userData.bare) o.layers.enable(0) }) // its parts may have been out of sight
   hall.position.copy(end).addScaledVector(way, 0.85).add(v(0, -0.02, 0))
   hall.scale.setScalar(0.080 + 0.042 * wide)
   hall.rotation.set(0, Math.atan2(-way.x, -way.z), 0)

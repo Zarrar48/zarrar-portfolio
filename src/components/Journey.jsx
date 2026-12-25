@@ -15,7 +15,7 @@ const Words = ({ children }) => children.split(' ').map((w, i) => <Fragment key=
 // A link to another place on the page, with its mark, and a way back.
 const Go = ({ to, from, children }) => <a className="link" href={`#${to}`} style={{ '--tint': placeOf(to).tint }} onClick={(e) => { e.preventDefault(); flyTo(to, from) }}><Mark of={placeOf(to).id} size={20} />{children}</a>
 
-export default function Journey({ stop, layers, onLayer, tools, onTool, onOpen, onEnter, onSignal, onSay, onTrick, onScroll }) {
+export default function Journey({ stop, seen, layers, onLayer, tools, onTool, onPiece, onWear, onOpen, onEnter, onSignal, onSay, onTrick, onScroll }) {
   // Which stop can be read now.
   const now = (id, n = 0) => (startOf[id] + n === stop ? ' now' : '')
   // Moving through the links with the keyboard takes the scene along.
@@ -61,10 +61,11 @@ export default function Journey({ stop, layers, onLayer, tools, onTool, onOpen, 
       ))}
 
       {skills.map((g, k) => <Skill key={g.name} group={g} k={k} now={now('skills', k)} chosen={tools[k] ?? 0} onTool={onTool} />)}
+      <Armour now={now('skills', skills.length)} onPiece={onPiece} onWear={onWear} />
 
       {jobs.map((job, i) => <Job key={job.company} job={job} i={i} now={now} />)}
 
-      <Guide now={now('guide')} onOpen={onOpen} onEnter={onEnter} onSay={onSay} onTrick={onTrick} onScroll={onScroll} />
+      <Guide now={now('guide')} here={Boolean(now('guide'))} seen={seen} onOpen={onOpen} onEnter={onEnter} onSay={onSay} onTrick={onTrick} onScroll={onScroll} />
       <Contact now={now('contact')} onSignal={onSignal} onScroll={onScroll} />
     </main>
   )
@@ -144,6 +145,38 @@ function Skill({ group, k, now, chosen, onTool }) {
           <ul className="tools">
             {group.tools.map(([tool, icon], i) => (
               <li key={tool}><button type="button" aria-pressed={i === chosen} onClick={() => onTool(k, i)}>{icon ? <Icon name={icon} size={17} /> : <i>{tool[0]}</i>}{tool}</button></li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+// All of the armour on him. Every piece leads back to its tools, here and on the model.
+function Armour({ now, onPiece, onWear }) {
+  const touch = useMedia('(pointer: coarse)')
+  const [lit, setLit] = useState(-1)
+  useEffect(() => {
+    const show = (e) => setLit(e.detail)
+    addEventListener('piece', show)
+    return () => removeEventListener('piece', show)
+  }, [])
+
+  return (
+    <section id={`skills-${skills.length + 1}`} className={`stop skill whole-armour${now}`} data-stop="armory" data-n={0}>
+      <div className="text">
+        <div className="head">
+          <Sign of="skills">The whole armour</Sign>
+          <h2>Choose a piece</h2>
+          <p className="lead">{touch ? 'Tap a part of the armour to light it up. Tap it again to go back to its tools.' : 'Point at any part of the armour, and click it to see its tools again.'}</p>
+        </div>
+        <div className="side">
+          <ul className="wear" onPointerLeave={() => onPiece(-1)}>
+            {skills.map((g, k) => (
+              <li key={g.name} style={{ '--tint': g.colour }}>
+                <button type="button" className={k === lit ? 'lit' : ''} onPointerEnter={() => onPiece(k)} onFocus={() => onPiece(k)} onBlur={() => onPiece(-1)} onClick={() => onWear(k)}><b>The {g.piece}</b><span>{g.name}</span></button>
+              </li>
             ))}
           </ul>
         </div>

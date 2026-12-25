@@ -1,20 +1,26 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Flip from './Flip'
 import Mark from './Mark'
 import { marks } from '../data/marks'
 import { projects } from '../data/projects'
 import { inRunes } from '../data/runes'
 import { useKey } from '../hooks'
+import { sound } from '../sound'
 
 const LAST = projects.length
 // The full name in runes, with a mark between the words.
 const runes = ['Muhammad', 'Zarrar', 'Shabbir'].flatMap((word) => [...inRunes(word).row.map(([d]) => d), 'M6 7v3M6 15v3'])
 const spots = projects.map((_, i) => (i + 0.5) / LAST)
+// The root goes right through every stone: its height at each of them, and at both ends.
+const heights = [18, 24, 12, 25, 13, 26, 14, 22, 16]
+const nodes = heights.map((y, i) => [i === 0 ? 0 : i > LAST ? 1000 : spots[i - 1] * 1000, y])
+const root = nodes.reduce((d, [x, y], i) => { if (!i) return `M${x} ${y}`; const [a, b] = nodes[i - 1], m = (a + x) / 2; return `${d}C${m.toFixed(1)} ${b} ${m.toFixed(1)} ${y} ${x.toFixed(1)} ${y}` }, '')
+const Root = () => <svg className="root" viewBox="0 0 1000 40" preserveAspectRatio="none"><path d={root} /></svg>
 
 // A ring of runes, before the king can be seen: the name lights up in it rune by
 // rune, and it opens like a gate when he is there. Every rune is a layer of its own,
 // so the graphics card keeps it moving while the page is busy loading.
-function Ring() {
+export function Ring() {
   return (
     <div className="ring" aria-hidden="true">
       <div>{runes.map((d, i) => <span key={i} style={{ rotate: `${(i * 360) / runes.length}deg` }}><svg viewBox="-3 -3 18 30" style={{ animationDelay: `${100 + i * 48}ms` }}><path d={d} /></svg></span>)}</div>
@@ -22,22 +28,23 @@ function Ring() {
   )
 }
 
-// The seven marks on the root of the tree. Fire runs from one to the next.
+// The seven marks on the root of the tree. Fire runs along it: to a mark at the moment
+// that one is lit, and then slowly on, towards the one that is being made.
 export function Forging({ lit, crowned }) {
   const next = projects[Math.min(crowned, LAST - 1)]
-  const burn = crowned >= LAST ? 1 : crowned ? spots[crowned - 1] + 0.2 / LAST : 0
+  const [reached, setReached] = useState(0)
+  const onward = reached === crowned && lit
+  const burn = crowned >= LAST ? 1.03 : (crowned ? spots[crowned - 1] : 0) + (onward ? (crowned ? 0.7 : 0.35) / LAST : 0)
 
   return (
     <>
       <div className={`forging${crowned >= LAST ? ' whole' : ''}`} style={{ '--burn': burn }} aria-hidden="true">
-        <svg className="root" viewBox="0 0 1000 40" preserveAspectRatio="none">
-          <path d="M0 22C60 8 110 34 170 22S280 10 340 21 450 33 510 20 620 9 690 21 800 33 860 20 950 12 1000 20" />
-          <path className="fire" pathLength="1" d="M0 22C60 8 110 34 170 22S280 10 340 21 450 33 510 20 620 9 690 21 800 33 860 20 950 12 1000 20" />
-        </svg>
+        <Root />
+        <div className={`blaze${onward ? ' onward' : ''}`} onTransitionEnd={(e) => e.target === e.currentTarget && setReached(crowned)}><div><Root /></div></div>
         {projects.map((p, i) => (
           <span key={p.id} className={i < crowned ? 'on' : i === crowned && lit ? 'next' : ''} style={{ '--tint': p.color }}>
             <svg viewBox="0 0 32 32" className="mark"><path d={marks[p.id]} /><path className="cut" pathLength="1" d={marks[p.id]} /></svg>
-            <i />
+            <i style={{ '--y': heights[i + 1] }} />
           </span>
         ))}
       </div>
@@ -82,7 +89,7 @@ export default function Welcome({ stage, lit, crowned, onEnter, onScroll, onFlip
         <h1><span>Muhammad</span> <span>Zarrar</span> <span>Shabbir</span></h1>
         <p className="what">Full-stack .NET and React developer</p>
         <div className="doors">
-          <button ref={button} type="button" className="btn solid enter" onClick={onEnter}>Enter the realms</button>
+          <button ref={button} type="button" className="btn solid enter" onPointerDown={() => sound.poise()} onClick={onEnter}>Enter the realms</button>
           <button type="button" className="btn" onClick={onScroll}><Mark of="scroll" size={22} />Unroll the resume</button>
         </div>
       </div>

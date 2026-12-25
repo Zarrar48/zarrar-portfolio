@@ -38,11 +38,12 @@ const torsoParts = (x, y, z) => {
   return out
 }
 export const torso = part(torsoParts)
-export const solid = (x, y, z) => { // the quick version, for cloth to fall on
+export const trunk = (x, y, z) => { // the quick version, for cloth to fall on
   let d = shape(x, y, z) - 0.012
   d = min(d, ell(x, y - 1.44, z, 0.23, 0.10, 0.14)); d = min(d, max((hypot(x / 0.166, z / 0.131) - 1) * 0.131, abs(y - 0.950) - 0.036))
-  return min(d, legs[0](x, y, z))
+  return d
 }
+export const solid = (x, y, z) => min(trunk(x, y, z), legs[0](x, y, z))
 
 /* A broad belt with a round buckle and plaques. */
 const BX = 0.1575, BZ = 0.1215

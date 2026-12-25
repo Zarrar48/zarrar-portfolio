@@ -22,37 +22,37 @@ export const skills = [
 // What Zarrar can be hired for. proof links to a project (its id) or to the experience.
 export const services = [
   {
-    name: 'Web apps and SaaS',
+    name: 'Web apps and SaaS', mark: 'cairn',
     text: 'One product from the database to the interface, so nothing falls between two people.',
     points: ['Database, API and web interface', 'Sign-in, roles, permissions and audit logs', 'Reports with Excel and PDF export', 'Offline use, with a sync when the connection returns'],
     proof: [['loralaiops', 'LoralaiOps runs orders, stock and delivery'], ['campus-connect', 'Campus Connect has roles an admin can edit']],
   },
   {
-    name: 'APIs and integrations',
+    name: 'APIs and integrations', mark: 'chain',
     text: 'Clean .NET APIs, and the outside services your product depends on.',
     points: ['REST APIs with ASP.NET Core', 'Stripe payments and subscription billing', 'Plaid bank transactions with webhooks and sync history', 'File storage on Amazon S3 or Cloudflare R2'],
     proof: [['nafaflow', 'NafaFlow has 59 API operations'], ['experience', 'Plaid for a dental billing platform']],
   },
   {
-    name: 'Real-time features',
+    name: 'Real-time features', mark: 'bolt',
     text: 'Screens that change the moment something happens.',
     points: ['One-to-one and group calls with audio, video and screen sharing', 'Live chat and notifications', 'Shared drawing, scores and rooms', 'Built on SignalR and WebRTC'],
     proof: [['inkrush', 'InkRush keeps up to 20 players in step'], ['experience', 'Calls for a software product']],
   },
   {
-    name: 'Mobile apps',
+    name: 'Mobile apps', mark: 'tablet',
     text: 'Android and cross-platform apps that share their logic with the web.',
     points: ['React Native, Expo and Flutter', 'One codebase for phone and web', 'Data kept on the phone, so it opens without a server', 'Stripe payments inside the app'],
     proof: [['kaamlo-android', 'Kaamlo Android is three apps in one'], ['kaamlo-web', 'Kaamlo Web runs on the same code']],
   },
   {
-    name: 'Fixing and extending',
+    name: 'Fixing and extending', mark: 'hammer',
     text: 'You already have a .NET or React product. It needs to be faster, safer or bigger.',
     points: ['Slow queries and stored procedures', 'Data migrations, checked and tested', 'Chat lag, billing gaps and broken flows', 'New features in code somebody else wrote'],
     proof: [['experience', 'A tested migration of 29 tables and 9 million rows'], ['experience', 'Chat lag solved in a software product']],
   },
   {
-    name: 'Hosting and delivery',
+    name: 'Hosting and delivery', mark: 'ship',
     text: 'It runs on a real server, and the next release is not a drama.',
     points: ['Windows and Linux servers', 'AWS, Amazon S3 and Cloudflare', 'Code and deployments through Bitbucket', 'Work planned and tracked in Jira'],
     proof: [['fusion-trail', 'The Fusion Trail website is live'], ['inkrush', 'InkRush is live to play']],

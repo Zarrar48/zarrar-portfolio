@@ -1,5 +1,6 @@
 import { abs, atan2, cap, clamp, cos, encode, floor, hypot, max, min, mix, PI, ready, reduce, sin, sqrt } from './lib.mjs'
 import { solid } from './body.mjs'
+import { seated } from './seat.mjs'
 import { ledge } from './rocks.mjs'
 import { T } from './paints.mjs'
 
@@ -7,15 +8,17 @@ import { T } from './paints.mjs'
    over the body, the ground and itself until it rests. Coarse first, then finer. */
 
 // Everything the cloth can touch, sampled once on a grid.
-const LO = [-1.5, -0.26, -1.9], CELL = 0.02, N = [150, 95, 140]
+const CELL = 0.02
+let LO = [-1.5, -0.26, -1.9], N = [150, 95, 140]
 export const ARMS = [[0.205, 1.370, -0.010, 0.365, 1.130, 0.010], [0.365, 1.130, 0.010, 0.470, 1.230, 0.215], [-0.205, 1.370, -0.010, -0.300, 1.098, -0.036], [-0.300, 1.098, -0.036, -0.330, 0.850, 0.030]]
 const things = (x, y, z) => {
   let d = abs(x) < 0.7 && abs(z) < 0.7 ? solid(x, y, z) : 0.5
   for (const a of ARMS) d = min(d, cap(x, y, z, ...a, 0.074, 0.060))
   return min(d, cap(x, y, z, 0.47, 0, 0.225, 0.47, 2, 0.225, 0.022), y < 0.5 ? ledge(x, y, z) : 0.5)
 }
-let grid = null
-const field = () => { if (grid) return grid; grid = new Float32Array(N[0] * N[1] * N[2]); for (let k = 0, q = 0; k < N[2]; k++) for (let j = 0; j < N[1]; j++) for (let i = 0; i < N[0]; i++) grid[q++] = things(LO[0] + i * CELL, LO[1] + j * CELL, LO[2] + k * CELL); return grid }
+let grid = null, touch = things
+const stage = (what, lo, n) => { touch = what; LO = lo; N = n; grid = null }
+const field = () => { if (grid) return grid; grid = new Float32Array(N[0] * N[1] * N[2]); for (let k = 0, q = 0; k < N[2]; k++) for (let j = 0; j < N[1]; j++) for (let i = 0; i < N[0]; i++) grid[q++] = touch(LO[0] + i * CELL, LO[1] + j * CELL, LO[2] + k * CELL); return grid }
 const look = (g, x, y, z) => {
   const a = clamp((x - LO[0]) / CELL, 0, N[0] - 1.001), b = clamp((y - LO[1]) / CELL, 0, N[1] - 1.001), c = clamp((z - LO[2]) / CELL, 0, N[2] - 1.001), i = a | 0, j = b | 0, k = c | 0, u = a - i, v = b - j, w = c - k, q = i + N[0] * (j + N[1] * k), Y = N[0], Z = N[0] * N[1]
   return ((g[q] * (1 - u) + g[q + 1] * u) * (1 - v) + (g[q + Y] * (1 - u) + g[q + Y + 1] * u) * v) * (1 - w) + ((g[q + Z] * (1 - u) + g[q + Z + 1] * u) * (1 - v) + (g[q + Z + Y] * (1 - u) + g[q + Z + Y + 1] * u) * v) * w
@@ -159,10 +162,38 @@ export function clothes() {
   for (const n of all) finish(n, all)
   return { skirt, panel, cape }
 }
+/* The same clothes on a man who sits: the skirt lies over his thighs, the cape comes
+   down between his back and the oak and flows out over both arms of the throne. */
+export function throned() {
+  stage(seated, [-1.62, -0.10, -0.62], [162, 88, 88])
+  const ahead = (c) => { const t = clamp((c + 0.35) / 0.95); return t * t * (3 - 2 * t) }
+  const skirt = drape({ name: 'skirt, seated', cols: 56, rows: 13, wrap: true, thick: 0.010,
+    pin: (u) => { const a = u * TAU, r = 1 + 0.050 * cos(u * TAU * 15); return [sin(a) * 0.151 * r, 0.948, cos(a) * 0.115 * r - 0.004] },
+    fall: (u, v) => { const a = u * TAU, r = 1 + 0.050 * cos(u * TAU * 15) * (1 + v), f = ahead(cos(a)); return [sin(a) * (0.151 * r + v * mix(0.10, 0.17, f)), 0.948 + v * mix(-0.06, 0.055, f), cos(a) * (0.115 * r + v * mix(0.05, 0.40, f)) - 0.004] },
+    wide: (v) => mix(1.24, 1.86, v), long: (u) => mix(0.34, 0.520, ahead(cos(u * TAU))), wind: [0, 0, 0] })
+  skirt.side = 1
+  const panel = drape({ name: 'panel, seated', cols: 13, rows: 27, thick: 0.014, others: skirt.P,
+    pin: (u) => { const x = (u - 0.5) * 0.170; return [x, 0.940, sqrt(max(0, 1 - (x / 0.170) ** 2)) * 0.128] },
+    fall: (u, v) => { const x = (u - 0.5) * (0.176 + 0.04 * v); return [x, 0.940 + 0.075 * sin(v * 3), 0.128 + 0.62 * v] },
+    wide: (v) => mix(0.178, 0.232, v), long: () => 0.740, wind: [0, 0, 0] })
+  panel.side = 1
+  const arc = 1.42, at = (u) => PI + (0.5 - u) * 2 * arc, folds = (u) => cos(u * TAU * 8.2 + 1.7 * sin(u * 9.1 + 0.6)) * (0.75 + 0.45 * sin(u * 15.7 + 1.1)) + 0.35 * cos(u * TAU * 14.3 + 2)
+  const far = (u) => { const t = clamp((abs(u - 0.5) - 0.10) / 0.27); return t * t * (3 - 2 * t) }
+  const cape = drape({ name: 'cape, seated', cols: 49, rows: 29, thick: 0.013, others: Float32Array.from([...skirt.P]),
+    pin: (u) => { const a = at(u), w = 0.0140 * folds(u); return [sin(a) * (0.262 + w), 1.432 - 0.035 * abs(sin(a)) ** 3, cos(a) * (0.172 + w) - 0.012] },
+    fall: (u, v) => { const a = at(u), w = (0.0140 + 0.035 * v) * folds(u), s = far(u); return [sin(a) * (0.262 + w) + (u < 0.5 ? 1 : -1) * s * v * 1.16, 1.432 - v * mix(0.52, 0.10, s), max(-0.205, cos(a) * (0.172 + w * 0.3) - 0.012) + 0.05 * s * v] },
+    wide: (v) => mix(0.95, 2.75, v ** 0.85), long: (u) => mix(0.62, 1.36, far(u)), steps: [520, 320, 240], wind: [0, 0, 0] })
+  cape.side = 1
+  const all = [skirt, panel, cape]
+  for (const n of all) finish(n, all)
+  return { skirt, panel, cape }
+}
 const hem = (t) => ({ u: t, v: 1, du: 0, dv: -1 }), left = (t) => ({ u: 0, v: t, du: 1, dv: 0 }), right = (t) => ({ u: 1, v: t, du: -1, dv: 0 })
-export const garments = {
-  cape: ({ cape }) => sheet([cape], 15000, 0.0016),
-  skirt: ({ skirt, panel }) => sheet([skirt, panel], 7000, 0.0014),
-  capeTrim: ({ cape: net }) => trim([hem, left, right].map((path) => ({ net, path, band: 0.052 }))),
+const cape = ({ cape }) => sheet([cape], 15000, 0.0016), capeTrim = ({ cape: net }) => trim([hem, left, right].map((path) => ({ net, path, band: 0.052 })))
+// The cloak alone, as it hangs from a man who stands: this is how it is shown among the armour.
+export const hung = { cloak: cape, cloakTrim: capeTrim }
+export const worn = {
+  cape, capeTrim,
+  skirt: ({ skirt, panel }) => sheet([skirt, panel], 8000, 0.0014),
   skirtTrim: ({ skirt, panel }) => trim([{ net: skirt, path: hem, band: 0.034 }, ...[hem, left, right].map((path) => ({ net: panel, path, band: 0.030 }))]),
 }

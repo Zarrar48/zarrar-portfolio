@@ -64,8 +64,8 @@ export function threeDoors({ kit, low, hang, shared }) {
   const glasses = names.map((name, i) => { const s = hang({ w: WIDE, h: HIGH, shot: name, round: 0.42, rim: 0.20, paints: i === 1 }); s.group.position.set(doors[i], FOOT + HIGH / 2 + 0.02, D + 0.75); return s })
 
   /* The chest in front, with iron bands, a round lid and a lock */
-  const badge = sign(kit, 3, disc()), chest = yard(kit), cz = 5.35, cy = 0.68 + LOW - 1.32
-  chest.lay('deck', (m) => { for (const e of ENDS) m.boards((u, q, d) => [e * q, cy + 0.62 + u, cz + e * (0.72 + d)], -0.55, 0.55, -1.45, 1.45, { wide: 0.36, split: 9 }) }).lay('board', (m) => { for (const e of ENDS) m.boards((u, q, d) => [e * (1.45 + d), q, cz - e * u], -0.70, 0.70, cy + 0.06, (u) => cy + 1.18 + 0.52 * Math.sqrt(Math.max(0, 1 - (u / 0.75) ** 2)), { wide: 0.3 }) })
+  const badge = sign(kit, 3, disc()), chest = yard(kit), cz = 5.65, cy = -0.02
+  chest.lay('deck', (m) => { for (const e of ENDS) m.boards((u, q, d) => [-e * q, cy + 0.62 + u, cz + e * (0.72 + d)], -0.55, 0.55, -1.45, 1.45, { wide: 0.36, split: 9 }) }).lay('board', (m) => { for (const e of ENDS) m.boards((u, q, d) => [e * (1.45 + d), q, cz - e * u], -0.70, 0.70, cy + 0.06, (u) => cy + 1.18 + 0.52 * Math.sqrt(Math.max(0, 1 - (u / 0.75) ** 2)), { wide: 0.3 }) })
   chest.lay('deck', (m) => { const face = (u, q, d) => { const b = u / 0.72; return [q, cy + 1.20 + Math.cos(b) * (0.56 + d), cz + Math.sin(b) * (0.78 + d)] }; m.boards(face, -1.12, 1.12, -1.5, 1.5, { wide: 0.26, split: 9 }) })
   for (const x of [-1.18, 0, 1.18]) chest.geo('iron', new TorusGeometry(0.70, 0.045, 5, 20, Math.PI).scale(1.17, 0.88, 2.6).rotateY(Math.PI / 2).translate(x, cy + 1.20, cz)).geo('iron', new RoundedBoxGeometry(0.22, 1.14, 0.05, 1, 0.02).translate(x, cy + 0.62, cz + 0.80))
   for (const k of ENDS) chest.beam(0, cy + 0.10, cz + k * 0.74, 3.16, 0.20, 0.14, 0, 1).beam(0, cy + 1.16, cz + k * 0.76, 3.16, 0.15, 0.12, 0, 1).geo('iron', new TorusGeometry(0.20, 0.032, 6, 18).rotateY(Math.PI / 2).translate(k * 1.60, cy + 0.72, cz))

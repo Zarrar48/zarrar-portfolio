@@ -1,5 +1,5 @@
 import { AdditiveBlending, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, PlaneGeometry, RepeatWrapping, ShaderMaterial, WebGLRenderTarget } from 'three'
-import { light, noise } from './glsl'
+import { light, noise, uGrain } from './glsl'
 import { pass } from './post'
 
 // One workshop for the whole world: the oak, stone, iron and fire that the gates,
@@ -28,7 +28,7 @@ async function carving(renderer, screen, w, h, wrap, body, ready) {
   const target = new WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter })
   target.texture.wrapS = target.texture.wrapT = wrap ? RepeatWrapping : target.texture.wrapS
   target.texture.anisotropy = 8
-  const m = pass({ uNoise: noise3 }, `varying vec2 vUv; ${noise} ${knots} ${body}
+  const m = pass({ uNoise: noise3, uGrain }, `varying vec2 vUv; ${noise} ${knots} ${body}
     void main() { vec2 e = vec2(1. / ${w.toFixed(1)}, 1. / ${h.toFixed(1)}); vec2 c = carved(vUv); float x = carved(vUv + vec2(e.x, 0.)).x - carved(vUv - vec2(e.x, 0.)).x, y = carved(vUv + vec2(0., e.y)).x - carved(vUv - vec2(0., e.y)).x; gl_FragColor = vec4(clamp(vec2(x, y) * 1.3 + .5, 0., 1.), c.x, c.y); }`)
   await ready(m)
   screen.draw(m, target)
@@ -67,7 +67,7 @@ export async function paintCarvings(carved, renderer, screen, shared, low, ready
 
 // What things are made of. Every one gives base, rough, metal and a bent normal.
 export const stuffs = /* glsl */ `
-vec3 slope(vec3 q, float e) { float s = fbm3(q); return vec3(fbm3(q + vec3(e, 0., 0.)), fbm3(q + vec3(0., e, 0.)), fbm3(q + vec3(0., 0., e))) - s; }
+vec3 slope(vec3 q, float e) { return rise(q) * (e * 4.); }
 vec3 bend(vec3 N, vec3 g, float k) { return normalize(N - (g - N * dot(g, N)) * k); }
 // Old stone: broad stains, pores and hairline cracks.
 void rock(vec3 p, float close, inout vec3 N, out vec3 base, out float rough) {

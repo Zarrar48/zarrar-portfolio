@@ -74,6 +74,15 @@ const resume = { label: 'Unroll the resume', mark: 'scroll', scroll: true }
 
 export const starters = ['What has Zarrar built?', 'Which projects use SQL Server?', 'Can Zarrar host my app?', 'How do I get in touch?']
 
+// The first thing the raven says. It has watched where the visitor has been.
+export function greet(seen) {
+  const left = projects.filter((p) => !seen.includes(p.id))
+  if (left.length === projects.length) return { text: 'You flew past the whole tree to get to me. Ask me something, or let me take you to the first project.', actions: [fly(left[0].id)] }
+  if (left.length) return { text: `You haven't been to ${left[0].name} yet. Shall I take you there, or do you have a question first?`, actions: [fly(left[0].id)] }
+  if (!seen.includes('experience')) return { text: 'You have seen all seven projects, but not the four halls. Shall we fly to the Bifrost?', actions: [fly('experience')] }
+  return { text: 'You have been everywhere, friend. Ask me how any of it was built.', actions: [] }
+}
+
 function aboutProject(p, text, words) {
   const actions = [fly(p.id)]
   const layer = p.layers.find((l) => has(text, words, clean(l.name).split(' ').filter((w) => w.length > 3)))

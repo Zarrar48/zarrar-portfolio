@@ -29,6 +29,13 @@ export const hush = () => {
   was.onEnd?.()
 }
 
+// Runs once nobody has spoken for a moment. Gives back a way to call it off.
+export function whenQuiet(run, still = 700) {
+  let since = performance.now()
+  const look = setInterval(() => { if (now) since = performance.now(); else if (performance.now() - since > still) { clearInterval(look); run() } }, 120)
+  return () => clearInterval(look)
+}
+
 // Fetches a line a little before it is needed.
 export const expect = (who, text) => { if (name(who, text) in spoken) sound.fetch(file(who, text)) }
 // How long the raven will talk, in seconds.

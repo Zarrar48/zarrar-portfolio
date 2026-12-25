@@ -1,4 +1,4 @@
-import { AdditiveBlending, Color, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Matrix3, Matrix4, Mesh, PlaneGeometry, ShaderMaterial, Vector2, Vector3, WebGLRenderTarget } from 'three'
+import { AdditiveBlending, Color, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Matrix3, Matrix4, Mesh, PerspectiveCamera, PlaneGeometry, ShaderMaterial, Vector2, Vector3, WebGLRenderTarget } from 'three'
 import { noise, skyColour } from './glsl'
 import { pass } from './post'
 
@@ -69,14 +69,30 @@ export class Hole {
         gl_FragColor = vec4(min(col, vec3(24.)), max(smoothstep(0., .45, edge), A));
       }`, { defines: { STEPS: low ? 56 : 110, ...(low ? {} : { FINE: 1 }) }, transparent: false })
     this.quad = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
-      uniforms: { map: { value: this.target.texture }, uPx: { value: new Vector2() } }, transparent: true, depthWrite: false,
+      uniforms: { map: { value: this.target.texture }, uPx: { value: new Vector2() }, uSoft: { value: 0.0045 } }, transparent: true, depthWrite: false,
       vertexShader: 'void main() { vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), u = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]); float s = length(modelMatrix[0].xyz); vec4 p = projectionMatrix * viewMatrix * vec4(modelMatrix[3].xyz + (r * position.x + u * position.y) * s, 1.); gl_Position = p; }',
-      fragmentShader: 'uniform sampler2D map; uniform vec2 uPx; void main() { vec4 c = texture2D(map, gl_FragCoord.xy * uPx); gl_FragColor = vec4(c.rgb, c.a); }',
+      fragmentShader: 'uniform sampler2D map; uniform vec2 uPx; uniform float uSoft; void main() { // far behind the throne, so it is a little out of focus\nvec2 p = gl_FragCoord.xy * uPx, r = uSoft * vec2(uPx.x / uPx.y, 1.); vec4 c = texture2D(map, p) * .16; for (int i = 0; i < 12; i++) { float f = float(i), a = f * 2.39996; c += texture2D(map, p + vec2(cos(a), sin(a)) * sqrt((f + .5) / 12.) * r) * .07; } gl_FragColor = c; }',
     }))
     this.quad.frustumCulled = false
     this.quad.renderOrder = -5
     this.dust(low ? 260 : 900)
     this.m = new Matrix4()
+    // The same hole far away in the sky, for those who fly. It is so far off that it looks
+    // the same from everywhere: one small picture is enough, and not even in every step.
+    const wide = low ? 288 : 512, far = 27 // how far away, counted in its own size
+    this.small = new WebGLRenderTarget(wide, wide, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter })
+    this.far = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
+      uniforms: { map: { value: this.small.texture }, uShow: { value: 0 }, uHaze: sky.uniforms.uLow }, transparent: true, depthWrite: false,
+      vertexShader: 'varying vec2 vUv; varying vec3 vDir; void main() { vUv = uv; vDir = mat3(modelMatrix) * position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * (vDir + modelMatrix[3].xyz), 1.); gl_Position = p.xyww; }',
+      // The air in front of it takes some of its light, most of it low over the land.
+      fragmentShader: 'varying vec2 vUv; varying vec3 vDir; uniform sampler2D map; uniform float uShow; uniform vec3 uHaze; void main() { vec4 c = texture2D(map, vUv); float r = length(vUv * 2. - 1.); gl_FragColor = vec4(mix(c.rgb, uHaze * .20, .16 + .20 * smoothstep(.1, -.9, vUv.y * 2. - 1.)), c.a * smoothstep(1., .80, r) * uShow); }',
+    }))
+    this.far.frustumCulled = false
+    this.far.renderOrder = -5
+    this.far.visible = false
+    this.eye = new PerspectiveCamera(2 * Math.atan(13 / far) * 57.2958, 1, 0.1, 10)
+    this.away = far
+    this.due = 0
     this.tilt = new Matrix4()
   }
 
@@ -131,7 +147,29 @@ export class Hole {
     this.tilt.makeRotationX(x).multiply(this.m.makeRotationZ(z))
   }
 
-  draw(screen, camera, time) {
+  // Hangs it in the sky in this direction. every: how many steps one picture lasts.
+  hang(screen, camera, dir, time, show, every) {
+    const far = this.far
+    far.material.uniforms.uShow.value = show
+    far.visible = show > 0 && camera.getWorldDirection(this.look ??= new Vector3()).dot(dir) > -0.1
+    if (!far.visible || this.due-- > 0) return
+    this.due = every - 1
+    this.eye.position.set(0, 0, 0)
+    this.eye.lookAt(dir)
+    this.eye.updateMatrixWorld()
+    far.position.copy(dir)
+    far.quaternion.copy(this.eye.quaternion)
+    far.scale.setScalar(13 / this.away)
+    this.tilt.makeRotationX(0.13).multiply(this.m.makeRotationZ(-0.30))
+    this.position.copy(dir).multiplyScalar(this.away)
+    this.size = 1
+    this.uniforms.uPower.value = 0.62
+    this.uniforms.uWide.value = 7.5
+    this.live(time)
+    this.draw(screen, this.eye, time, this.small)
+  }
+
+  draw(screen, camera, time, target = this.target) {
     const u = this.uniforms
     this.m.copy(camera.matrixWorld).setPosition(0, 0, 0).multiply(camera.projectionMatrixInverse)
     u.uInv.value.copy(this.m)
@@ -139,9 +177,9 @@ export class Hole {
     this.sparks.material.uniforms.uTilt.value.setFromMatrix4(this.tilt)
     u.uEye.value.copy(camera.position).sub(this.position).divideScalar(this.size).applyMatrix3(u.uRot.value)
     u.uTime.value = time
-    screen.renderer.setRenderTarget(this.target)
+    screen.renderer.setRenderTarget(target)
     screen.renderer.setClearColor(0, 0)
     screen.renderer.clear()
-    screen.draw(this.trace, this.target)
+    screen.draw(this.trace, target)
   }
 }

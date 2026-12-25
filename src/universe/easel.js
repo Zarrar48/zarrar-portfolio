@@ -43,7 +43,7 @@ export class Easel {
     this.at.setUsage(DynamicDrawUsage)
     g.setAttribute('at', this.at)
     this.geometry = g
-    this.uniforms = { uNoise: shared.uNoise, map: { value: null }, uPart: { value: new Vector4(0, 0, 1, 1) }, uAspect: { value: 1.6 }, uWide: { value: 1000 } }
+    this.uniforms = { uNoise: shared.uNoise, uGrain: shared.uGrain, map: { value: null }, uPart: { value: new Vector4(0, 0, 1, 1) }, uAspect: { value: 1.6 }, uWide: { value: 1000 } }
     const mesh = new Mesh(g, new ShaderMaterial({
       uniforms: this.uniforms, depthTest: false, depthWrite: false,
       vertexShader: /* glsl */ `attribute vec4 at; varying vec2 vQ; varying vec3 vC; varying float vR; uniform sampler2D map; uniform vec4 uPart; uniform float uAspect, uWide;

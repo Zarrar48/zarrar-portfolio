@@ -1,6 +1,7 @@
-import { AdditiveBlending, DoubleSide, FrontSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Raycaster, ShaderMaterial, Vector3, Vector4 } from 'three'
+import { AdditiveBlending, DoubleSide, FrontSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, Raycaster, ShaderMaterial, Vector3, Vector4 } from 'three'
 import { light, noise, turn } from './glsl'
-import { createArm, poses, STAFF } from './arms'
+import { createArm } from './arms'
+import { createReign, HIPS, SEAT } from './reign'
 import { createFace } from './face'
 
 export const RUNE = '#8fd3ff'
@@ -25,7 +26,7 @@ export const flesh = /* glsl */ `attribute vec4 root; uniform mat4 uBody, uNeck,
     if (uPart > .5 && uPart < 2.5) return;
     if (uPart < .5) { // the shoulder lifts with the wing, and the folded feathers slide in under it
       float right = step(0., p.x), s = right * 2. - 1.; vec2 up = mix(uLift.xz, uLift.yw, right); vec3 q = p - vec3(s * .046, .258, .026); float w = smoothstep(.105, .010, length(q * vec3(.9, 1., .72))), a = s * up.x * w * .62, c = cos(a), sn = sin(a);
-      q.xy = vec2(q.x * c - q.y * sn, q.x * sn + q.y * c); n.xy = vec2(n.x * c - n.y * sn, n.x * sn + n.y * c); q.x += s * .010 * w * up.y; q.y += .008 * w * up.x; p = q + vec3(s * .046, .258, .026); if (kind > 1.5) p.x -= s * .040 * smoothstep(.06, .34, up.y);
+      q.xy = vec2(q.x * c - q.y * sn, q.x * sn + q.y * c); n.xy = vec2(n.x * c - n.y * sn, n.x * sn + n.y * c); q.x += s * .010 * w * up.y; q.y += .008 * w * up.x; p = q + vec3(s * .046, .258, .026); if (kind > 1.5) p.x -= s * .040 * smoothstep(.06, .34, up.y) * (kind > 2.5 ? smoothstep(.125, .200, p.y) : 1.);
     }
     if (kind < 1.5) { float al = clamp((-.062 - p.z) / .22, 0., 1.3) * (uPart > 2.5 ? 1. : smoothstep(.235, .19, p.y)); float a = uTail.y * smoothstep(.0, .22, al), c = cos(a), s = sin(a); vec2 q = p.yz - vec2(.172, -.10); p.yz = vec2(q.x * c - q.y * s, q.x * s + q.y * c) + vec2(.172, -.10); n.yz = vec2(n.y * c - n.z * s, n.y * s + n.z * c); }
     float legs = uPart > 2.5 ? 1. : smoothstep(.028, .118, p.y), neck = uPart > 2.5 ? 0. : smoothstep(.285, .392, p.y + (p.z - .05) * .30);
@@ -38,10 +39,10 @@ export const flesh = /* glsl */ `attribute vec4 root; uniform mat4 uBody, uNeck,
 // One material for everything that was sculpted. The paint number says what it is:
 // 1 steel, 2 gold, 3 wool, 4 leather, 5 dark, 6 runes, 7 rock, 8 woven band, 9 fleece,
 // 10 wood, 11 feathers, 12 beak, 13 skin, 14 mail, 15 nail. cloth: seen from both sides.
-export const sculpted = (uniforms, { low, rock = false, sway = 0, cloth = false, instanced = false, gone = false, bird = false, burns = false } = {}) => new ShaderMaterial({
+export const sculpted = (uniforms, { low, rock = false, sway = 0, cloth = false, instanced = false, gone = false, bird = false, burns = false, court = false } = {}) => new ShaderMaterial({
   // Numbers and not separate programs: every program costs a new visitor time.
-  uniforms: { ...uniforms, uSway: { value: sway }, ...(gone ? null : { uGone: { value: 0 } }) }, side: cloth ? DoubleSide : FrontSide, defines: { ROCK: rock ? 1 : 0, FINE: low ? 0 : 1, CLOTH: cloth ? 1 : 0, MANY: instanced ? 1 : 0, ...(bird ? { BIRD: 1 } : {}), ...(burns ? { BURNS: 1 } : {}) },
-  vertexShader: /* glsl */ `${bird ? flesh : ''} attribute vec4 extra; uniform float uTime, uSway; varying vec3 vP, vN, vO; varying float vA, vI; varying vec2 vE; flat varying float vM; ${turn}
+  uniforms: { ...uniforms, uSway: { value: sway }, ...(gone ? null : { uGone: { value: 0 } }) }, side: cloth ? DoubleSide : FrontSide, defines: { ROCK: rock ? 1 : 0, FINE: low ? 0 : 1, CLOTH: cloth ? 1 : 0, MANY: instanced ? 1 : 0, ...(bird ? { BIRD: 1 } : {}), ...(burns ? { BURNS: 1 } : {}), ...(court ? { COURT: 1 } : {}) },
+  vertexShader: /* glsl */ `${bird ? flesh : ''} attribute vec4 extra; uniform float uTime, uSway; uniform mat4 uLean; varying vec3 vP, vN, vO; varying float vA, vI; varying vec2 vE; flat varying float vM; ${turn}
     void main() {
       vec3 p = position, n = normal; vA = extra.x; vE = extra.zw; vI = extra.y * 255. / 16.; vM = floor(vI + .5); vO = position;
       #ifdef BIRD
@@ -52,16 +53,17 @@ export const sculpted = (uniforms, { low, rock = false, sway = 0, cloth = false,
       #endif
       #if CLOTH == 1
       if (uSway == 1.) {
-        // The wind runs down the cape in long waves. What lies on the rock stays there.
-        float k = max(1.42 - p.y, 0.); k *= k * smoothstep(-.02, .30, p.y) * smoothstep(.10, .5, length(p.xz)); float t = uTime + p.x * .6;
-        p.x += k * (.030 * sin(t * 1.25 + p.y * 3.4) + .010 * sin(t * 2.9 + p.y * 9. + p.x * 7.)); p.z += k * (.040 * sin(t * 1.02 + p.y * 2.6 + p.x * 3.) + .012 * sin(t * 2.6 + p.y * 8. - p.x * 9.));
+        // The cape goes with his shoulders. What hangs over the arms of the throne moves a little in the wind.
+        float w_ = smoothstep(.98, 1.34, p.y), k = smoothstep(1.02, .45, p.y) * smoothstep(.50, .64, abs(p.x)), t = uTime + p.x * .6;
+        p = mix(p, (uLean * vec4(p, 1.)).xyz, w_); n = normalize(mix(n, mat3(uLean) * n, w_));
+        p.x += k * (.020 * sin(t * 1.25 + p.y * 3.4) + .006 * sin(t * 2.9 + p.y * 9. + p.z * 7.)); p.z += k * (.026 * sin(t * 1.02 + p.y * 2.6 + p.x * 3.) + .008 * sin(t * 2.6 + p.y * 8. - p.x * 9.));
       } else if (uSway == 2.) {
-        float k = smoothstep(.93, .45, p.y); p.x += k * .010 * sin(uTime * 1.25 + p.y * 5. + p.z * 6.); p.z += k * .012 * sin(uTime * 1.05 + p.x * 8.);
+        float k = smoothstep(.80, .40, p.y); p.x += k * .009 * sin(uTime * 1.25 + p.y * 5. + p.z * 6.); p.z += k * .010 * sin(uTime * 1.05 + p.x * 8.);
       }
       #endif
       vec4 w = modelMatrix * vec4(p, 1.); vP = w.xyz; vN = mat3(modelMatrix) * n; gl_Position = projectionMatrix * viewMatrix * w;
     }`,
-  fragmentShader: /* glsl */ `varying vec3 vP, vN, vO; varying float vA, vI; varying vec2 vE; flat varying float vM; uniform float uTime, uRunes, uPalm, uHeat; uniform vec4 uFireAt; uniform vec3 uPalmAt, uPalmCol, uRuneCol, uCloth; uniform float uGone; ${burns ? 'uniform vec4 uWave;' : ''} ${noise} ${light}
+  fragmentShader: /* glsl */ `varying vec3 vP, vN, vO; varying float vA, vI; varying vec2 vE; flat varying float vM; uniform float uTime, uRunes, uPalm, uHeat; uniform vec4 uFireAt; uniform vec3 uPalmAt, uPalmCol, uRuneCol, uCloth; uniform float uGone; ${court ? 'uniform vec4 uCourt[4]; uniform float uHush;' : ''} uniform float uCoals; ${burns ? 'uniform vec4 uWave; uniform vec3 uLit;' : ''} ${noise} ${light}
     // Three cords that run over and under each other, between two edges of cord.
     float weave(vec2 p) {
       float h = .10 + .10 * sin(p.x * 50.3) * sin(p.y * 18.), a = abs(p.y); h = max(h, sqrt(max(0., 1. - pow((a - .86) / .13, 2.))) * (.62 + .10 * sin(p.x * 75.4 + p.y * 20.)));
@@ -90,8 +92,29 @@ export const sculpted = (uniforms, { low, rock = false, sway = 0, cloth = false,
           N = normalize(N - (g - N * dot(g, N)) * 1.25);
         #endif
         base = mix(vec3(.026, .029, .031), vec3(.092, .094, .092), a * .65 + b * .2 + c * .15); rough = .95;
+        if (vE.x > .02) { // Hair, cut into the stone strand by strand
+          vec3 q_ = vE.y > .5 ? vO.xzy : vO, k_ = vec3(74., 7., 74.); q_ += (vnoise(vO * 9.) - .5) * .09; float l_ = vnoise(q_ * k_), m_ = vnoise(q_ * vec3(190., 12., 190.)); vec3 g_ = vec3(vnoise(q_ * k_ + vec3(.45, 0., 0.)) - l_, 0., vnoise(q_ * k_ + vec3(0., 0., .45)) - l_); if (vE.y > .5) g_ = g_.xzy;
+          N = normalize(N - g_ * 1.5 * vE.x * max(smoothstep(9., 2., dist), .25)); base *= mix(1., .50 + .62 * l_ + .22 * m_, vE.x); }
+        #if FINE == 1
+          // Cracks, pits, and lichen on what looks at the sky
+          float split = smoothstep(.016, .0, abs(fbm3(vO * vec3(1.7, 2.6, 1.7) + (vnoise(vO * 9.) - .5) * .22 + 3.) - .5)) * smoothstep(.52, .74, vnoise(vO * 1.6 + 7.)) * (.35 + .65 * vnoise(vO * 6.)), pit = smoothstep(.70, .86, vnoise(vO * 38.));
+          float moss_ = smoothstep(.56, .74, fbm3(vO * 3.1 + 11.)) * smoothstep(.25, .8, N.y) * smoothstep(.40, .62, vnoise(vO * 21.));
+          base *= (1. - .60 * split) * (1. - .45 * pit); base = mix(base, mix(vec3(.105, .098, .040), vec3(.120, .070, .026), vnoise(vO * 5.)), moss_ * .55);
+          // The steps before the throne are laid of cut blocks, worn round at their edges.
+          float laid = smoothstep(.10, .14, vO.y) * smoothstep(.80, .77, vO.y) * smoothstep(3.55, 3.45, abs(vO.x)) * smoothstep(-15.1, -15., vO.z) * smoothstep(-9.55, -9.62, vO.z);
+          if (laid > 0.) {
+            float up = step(.7, vN.y), front = step(.7, abs(vN.z)); vec2 p_ = up > .5 ? vec2(vO.x, vO.z * 1.0) : front > .5 ? vec2(vO.x, vO.y * 1.01 + floor((vO.z + 20.) * 2.) * 3.) : vec2(vO.z, vO.y); vec2 cell = up > .5 ? vec2(.86, .55) : vec2(.86, .24);
+            float row = floor(p_.y / cell.y); p_.x += cell.x * (.5 * mod(row, 2.) + .18 * sin(row * 7.3)); vec2 id = vec2(floor(p_.x / cell.x), row), e_ = (fract(p_ / cell) - .5) * cell, h_ = cell * .5 - abs(e_) + (s2 - .5) * .020; float edge = min(h_.x, h_.y), seam = smoothstep(.016, .004, edge) * laid, soft = smoothstep(.045, .008, edge) * laid, tone_ = fract(sin(dot(id, vec2(12.99, 78.23))) * 43758.5);
+            vec2 lean = -sign(e_) * (h_.x < h_.y ? vec2(1., 0.) : vec2(0., 1.)) * soft * .55; N = normalize(mix(N, normalize(vN * 1.6 + N), .5 * laid) - (up > .5 ? vec3(lean.x, 0., lean.y) : front > .5 ? vec3(lean.x, lean.y, 0.) : vec3(0., lean.y, lean.x)));
+            base *= mix(1., .74 + .50 * tone_, laid) * (1. - .78 * seam); ao *= 1. - .55 * seam;
+          }
+        #endif
         // Snow that settled on everything that faces up.
-        float snow = smoothstep(.62, .86, N.y + (a - .5) * .5); base = mix(base, vec3(.34, .37, .41), snow * .55) * mix(.55, 1., ao); rough = mix(rough, .7, snow);
+        float snow = smoothstep(.62, .86, N.y + (a - .5) * .5);
+        #if FINE == 1
+          snow *= 1. - laid * (1. - .55 * smoothstep(.50, .66, fbm3(vO * vec3(.9, 1., .9) + 5.))); // the steps are swept, it only lies here and there
+        #endif
+        base = mix(base, vec3(.34, .37, .41), snow * .55) * mix(.55, 1., ao); rough = mix(rough, .7, snow);
       #else
         // Creases and weave in the cloth, scratches and dents in the metal, only close up.
         float close = smoothstep(9., 2., dist);
@@ -105,7 +128,9 @@ export const sculpted = (uniforms, { low, rock = false, sway = 0, cloth = false,
         else if (m == 8.) { // gold thread, woven
           vec2 q = vec2(vE.x, vE.y * 2. - 1.); float h = weave(q), e = .03; vec2 g = vec2(weave(q + vec2(e, 0.)) - h, weave(q + vec2(0., e * 2.)) - h) * step(.02, close); vec3 T = normalize(dFdx(vP) * dFdy(vE.y) - dFdy(vP) * dFdx(vE.y) + 1e-6), B = normalize(cross(N, T)); N = normalize(N - (T * g.x + B * g.y) * 2.2);
           base = mix(vec3(.020, .024, .036), mix(vec3(.30, .185, .070), vec3(.78, .53, .23), h), smoothstep(.22, .42, h)); metal = smoothstep(.22, .42, h) * .9; rough = .42 + .15 * grain; ao *= .35 + .65 * h; }
-        else if (m == 9.) { float f = vnoise(vO * 420.), c = vnoise(vO * 90.); N = normalize(N + (vec3(f, vnoise(vO * 380. + 5.), vnoise(vO * 400. + 11.)) - .5) * 1.5); base = mix(vec3(.05, .042, .036), vec3(.26, .225, .19), f * .6 + c * .4); ao *= .4 + .6 * f; rough = .95; }
+        else if (m == 9.) { // fleece: locks that hang down, and single hairs in them
+          vec3 q = vO + (vec3(vnoise(vO * 23.), 0., vnoise(vO * 23. + 7.)) - .5) * .05, k = vec3(95., 26., 95.); float lock = vnoise(q * k), hair_ = vnoise(q * vec3(340., 60., 340.)); vec3 g = vec3(vnoise(q * k + vec3(.4, 0., 0.)) - lock, vnoise(q * k + vec3(0., .4, 0.)) - lock, vnoise(q * k + vec3(0., 0., .4)) - lock);
+          N = normalize(N - g * 1.5); base = mix(vec3(.045, .037, .031), vec3(.235, .205, .172), lock * .62 + hair_ * .30) * (1. + vE.y * vec3(.75, .85, 1.0)); ao *= .45 + .60 * lock; rough = .95; }
         else if (m == 13.) { // skin: fine lines that cross each other, veins, redder knuckles
           float pore = vnoise(vO * 1500.), blotch = fbm3(vO * 70.), l1 = abs(vnoise(vO * vec3(900., 420., 900.)) * 2. - 1.), l2 = abs(vnoise(vO * vec3(420., 900., 700.) + 7.) * 2. - 1.), fine = min(l1, l2);
           vec3 g = vec3(vnoise(vO * 1500. + vec3(.6, 0., 0.)) - pore, vnoise(vO * 1500. + vec3(0., .6, 0.)) - pore, vnoise(vO * 1500. + vec3(0., 0., .6)) - pore); N = normalize(N - g * .20 * close + (vec3(l1, l2, blotch) - .5) * .10 * close);
@@ -117,7 +142,11 @@ export const sculpted = (uniforms, { low, rock = false, sway = 0, cloth = false,
           base = mix(vec3(.010, .010, .011), mix(vec3(.16, .165, .175), vec3(.42, .43, .45), wear), on); metal = .92; rough = mix(.8, .36, on); ao *= mix(.45, 1., on); }
         else if (m == 4.) { float cr = fbm3(vO * 60.); N = normalize(N + (vec3(cr, vnoise(vO * 120.), vnoise(vO * 90. + 4.)) - .5) * .5); base = mix(vec3(.030, .018, .011), vec3(.095, .056, .032), wear) * (.6 + .6 * cr); rough = .62; }
         else if (m == 6.) { float beat = .75 + .25 * sin(uTime * 1.7 + vO.x * 9. + vO.y * 5.); base = vec3(.03, .04, .05); float face_ = max(dot(N, V), 0.), deep = fbm3(vO * 120. + V * .8); glow = uRuneCol * uRunes * beat * (.16 + 1.25 * pow(face_, 3.) * (.35 + .9 * deep) + .9 * pow(1. - face_, 3.)); rough = .12; }
-        else if (m == 10.) { float ring = fbm3(vO * vec3(9., .9, 9.)), line = vnoise(vO * vec3(46., 2.2, 46.)); vec3 g = vec3(vnoise(vO * vec3(46., 2.2, 46.) + vec3(.4, 0., 0.)) - line, 0., vnoise(vO * vec3(46., 2.2, 46.) + vec3(0., 0., .4)) - line); N = normalize(N - g * 1.1); base = mix(vec3(.022, .015, .011), vec3(.115, .078, .052), ring * .6 + line * .4) * mix(.4, 1., ao); rough = .78 - .15 * line; }
+        else if (m == 10.) { // The grain runs along the piece: up, across or to the front
+          vec3 q = vE.x > .75 ? vO.xzy : vE.x > .25 ? vO.yxz : vO, n_ = vE.x > .75 ? N.xzy : vE.x > .25 ? N.yxz : N; vec3 k = vec3(46., 2.2, 46.);
+          float ends = smoothstep(.55, .90, abs(n_.y)), ring = fbm3(q * vec3(9., .9, 9.)), line = mix(vnoise(q * k), .5, ends * .7), fine = mix(vnoise(q * vec3(210., 5., 210.)), .5, ends * .6), crack = smoothstep(.10, .0, abs(vnoise(q * vec3(17., .8, 17.) + 4.) - .5)) * smoothstep(.45, .75, vnoise(q * vec3(5., 1.6, 5.) + 9.)) * vE.y * (1. - ends);
+          vec3 g = vec3(vnoise(q * k + vec3(.4, 0., 0.)) - vnoise(q * k), 0., vnoise(q * k + vec3(0., 0., .4)) - vnoise(q * k)) * mix(.38, .10, ends) + vec3(vnoise(q * vec3(210., 5., 210.) + vec3(.5, 0., 0.)) - fine, 0., vnoise(q * vec3(210., 5., 210.) + vec3(0., 0., .5)) - fine) * .20 * close; n_ = normalize(n_ - g); N = vE.x > .75 ? n_.xzy : vE.x > .25 ? n_.yxz : n_;
+          float worn = fbm3(vO * 3.3 + 5.); base = mix(vec3(.026, .017, .011), vec3(.098, .062, .038), ring * .62 + line * .24 + worn * .14) * mix(.4, 1., ao) * (.90 + .20 * fine) * (1. - .75 * crack) * (.72 + .5 * worn); rough = .60 - .12 * worn + .10 * line; }
         else if (m == 11.) { float barb = vnoise(vec3(vO.x * 420., vO.y * 260. + vO.z * 420., vO.z * 60.)); N = normalize(N + (vec3(barb, vnoise(vO * 300.), vnoise(vO * 260. + 3.)) - .5) * .42 * close); float nv = max(dot(N, V), 0.); base = mix(vec3(.0045, .0052, .0075), mix(vec3(.018, .030, .075), vec3(.045, .016, .070), vnoise(vO * 18.)), pow(1. - nv, 1.6)); rough = .62 + .18 * barb; ao *= .55; }
         else if (m == 0.) { // a feather: barbs that run out from the quill, and a cold shine at the edge
           float u = vE.x * 2. - 1., t = vE.y, s = t * 30. + abs(u) * 9., barb = abs(fract(s) - .5) * 2.; vec3 side = normalize(cross(N, vec3(.31, .9, .3)));
@@ -129,11 +158,14 @@ export const sculpted = (uniforms, { low, rock = false, sway = 0, cloth = false,
            ao *= 1. - big * .62 * smoothstep(.50, 1., abs(u)) * (.6 + .4 * vnoise(vec3(t * 9., u * 3., vO.x * 40.)));
         }
         else if (m == 12.) { base = vec3(.010, .010, .012) * (.7 + .6 * wear); rough = .30 + .2 * grain; if (abs(vO.x) > .028) { float s = fract(vO.y * 210. + vO.z * 170.) - .5; N = normalize(N + vec3(0., s * .5, s * .4) * close); base *= .7 + .9 * smoothstep(.5, .1, abs(s)); rough = .42; } }
-        else { base = vec3(.008); rough = 1.; }
+        else { base = vec3(.008); rough = 1.; if (m == 5. && vE.y > .5) { float e_ = fbm3(vO * 19. + vec3(0., uTime * .10, 0.)), f_ = fbm3(vO * 47. - vec3(0., uTime * .22, 0.)); base = mix(vec3(.010), vec3(.09, .085, .08), smoothstep(.52, .70, f_)); glow += vec3(3.4, .78, .10) * smoothstep(.40, .66, e_) * (.35 + 1.1 * f_) * uCoals; } }
         glow += vec3(2.4, .55, .10) * uHeat * step(m, 2.5) * step(.5, m) * (.35 + .9 * wear) * (.35 + .65 * ao);
       #endif
       vec3 c0 = shade(N, V, base, rough, metal, ao * ao);
       if (uFireAt.w > .001) { vec3 L = uFireAt.xyz - vP; float d2 = dot(L, L); vec3 l = L / sqrt(d2); c0 += lamp(N, V, l, vec3(9., 3.9, 1.25) * uFireAt.w / (d2 + .35), base * (1. - metal), mix(vec3(.04), base, metal), max(rough * rough, .06)) * mix(.25, 1., ao); }
+      #ifdef COURT
+        for (int i = 0; i < 4; i++) { vec3 L = uCourt[i].xyz - vP; float d2 = dot(L, L); if (uCourt[i].w < .01 || d2 > 90.) continue; vec3 l = L / sqrt(d2); c0 += lamp(N, V, l, vec3(9.5, 4.1, 1.35) * uCourt[i].w * smoothstep(90., 40., d2) / (d2 + .5), base * (1. - metal), mix(vec3(.04), base, metal), max(rough * rough, .06)) * mix(.2, 1., ao); }
+      #endif
       #if ROCK == 0
         if (m == 0. || m == 11.) { float lit = dot(c0, vec3(.3, .5, .2)); c0 = mix(c0, lit * vec3(.74, .80, 1.10), .82 * smoothstep(.004, .08, lit)) / (1. + 13. * lit); } // a raven stays black, and shines blue
         if (m == 13.) { float kd = dot(N, uKeyDir), rd = dot(N, uRimDir); c0 += base * ao * (uKeyCol * vec3(.115, .030, .014) * smoothstep(-.42, .20, kd) * smoothstep(.75, .0, kd) + uRimCol * vec3(.060, .016, .008) * smoothstep(-.42, .25, rd) * smoothstep(.75, .0, rd)); }
@@ -141,6 +173,12 @@ export const sculpted = (uniforms, { low, rock = false, sway = 0, cloth = false,
         // light from the open hand
         vec3 L = uPalmAt - vP; float d2 = dot(L, L); vec3 l = L / sqrt(d2);
         c0 += (base * .5 + mix(vec3(.04), base, metal) * pow(max(dot(reflect(-V, N), l), 0.), 9.)) * max(dot(N, l) * .8 + .2, 0.) * uPalmCol * 1.6 * uPalm * ao / (d2 * 9. + .06);
+      #endif
+      #ifdef COURT
+        c0 *= uHush; glow *= uHush;
+      #endif
+      #ifdef BURNS
+        { float edge_ = 1. - max(dot(N, V), 0.); c0 += (base * 1.1 + .008) * uLit; glow += uLit * (.015 + .75 * edge_ * edge_ * edge_) * (.88 + .12 * sin(uTime * 3.)); } // the chosen piece
       #endif
       gl_FragColor = vec4(haze(c0 + glow, dist, -V), 1.);
     }`,
@@ -174,29 +212,33 @@ export function furOf(geometry, uniforms, low) {
   return mesh
 }
 
-// The rune king on his ledge, a bare rock in the sky.
+// The rune king on his throne, and the bare rock in the sky that carries it.
 export function createCitadel(models, shared, low) {
   const group = new Group()
-  const uniforms = { ...shared, uRunes: { value: 0 }, uRuneCol: { value: new Vector3(0.36, 0.95, 1.55) }, uCloth: { value: new Vector3(0.030, 0.040, 0.066) }, uPalm: { value: 0 }, uHeat: { value: 0 }, uPalmAt: { value: new Vector3(0, -99, 0) }, uPalmCol: { value: new Vector3(0.36, 0.95, 1.55) }, uFireAt: { value: new Vector4(0, 0, 0, 0) }, uGone: { value: 0 } }
+  const uniforms = { ...shared, uRunes: { value: 0 }, uRuneCol: { value: new Vector3(0.36, 0.95, 1.55) }, uCloth: { value: new Vector3(0.030, 0.040, 0.066) }, uPalm: { value: 0 }, uHeat: { value: 0 }, uPalmAt: { value: new Vector3(0, -99, 0) }, uPalmCol: { value: new Vector3(0.36, 0.95, 1.55) }, uFireAt: { value: new Vector4(0, 0, 0, 0) }, uGone: { value: 0 }, uLean: { value: new Matrix4() }, uHush: { value: 1 }, uCoals: { value: 1 }, uCourt: { value: [0, 1, 2, 3].map(() => new Vector4(0, -99, 0, 0)) } }
   // Dark wool under the armour, a cape of midnight blue over it.
   const plain = { ...uniforms, uCloth: { value: new Vector3(0.036, 0.033, 0.034) } }
-  const wool = sculpted(plain, { low, gone: true })
-  const cloth = sculpted(uniforms, { low, sway: 1, cloth: true, gone: true })
-  const tunic = sculpted({ ...uniforms, uCloth: { value: new Vector3(0.050, 0.030, 0.026) } }, { low, sway: 2, cloth: true, gone: true })
-  const gold = sculpted(uniforms, { low, gone: true })
+  const wool = sculpted(plain, { low, gone: true, court: true })
+  const cloth = sculpted(uniforms, { low, sway: 1, cloth: true, gone: true, court: true })
+  const tunic = sculpted({ ...uniforms, uCloth: { value: new Vector3(0.050, 0.030, 0.026) } }, { low, sway: 2, cloth: true, gone: true, court: true })
+  const gold = sculpted(uniforms, { low, gone: true, court: true })
   const steel = sculpted(uniforms, { low })
-  const stone = sculpted(uniforms, { low, rock: true })
+  const stone = sculpted(uniforms, { low, rock: true, court: true })
   const face = createFace(models, { ...shared, uGone: uniforms.uGone }, gold, low)
-  const king = new Group()
+  const king = new Group(), chest = new Group() // the chest bends at the hips, with all that hangs on it
   const left = createArm(models, wool, 1, 'handGrip'), right = createArm(models, wool, -1, 'handOpen')
   const staff = new Mesh(models.staff, wool)
-  staff.position.copy(STAFF)
   const fur = furOf(models.fur, uniforms, low)
-  const parts = [['torso', wool], ['belt', wool], ['legs', wool], ['cape', cloth], ['capeTrim', cloth], ['skirt', tunic], ['skirtTrim', tunic]].map(([name, material]) => { const m = new Mesh(models[name], material); m.frustumCulled = false; return m })
-  king.add(...parts, staff, left.group, right.group, fur, face.neck)
-  left.pose(poses.staff)
-  right.pose(poses.rest)
-  const ledge = new Mesh(models.ledge, stone)
+  const parts = [['torso', wool], ['belt', wool], ['cape', cloth], ['capeTrim', cloth], ['skirt', tunic], ['skirtTrim', tunic]].map(([name, material]) => { const m = new Mesh(models[name], material); m.frustumCulled = false; return m })
+  king.add(...parts.slice(1), chest, staff, left.group, right.group)
+  chest.position.copy(HIPS)
+  chest.add(parts[0], fur, face.neck)
+  for (const o of chest.children) o.position.sub(HIPS)
+  king.position.copy(SEAT)
+  const reign = createReign(models, wool, { king, chest, left, right, staff, lean: uniforms.uLean.value })
+  reign.tick({ time: 0, dt: 0, still: true, mood: 'watch' })
+  const ledge = new Mesh(models.terrace, stone)
+  ledge.userData.whole = true // things are put on it, so its shape has to stay
   const hammer = new Mesh(models.hammer, steel)
   hammer.rotation.order = 'YZX'
   hammer.frustumCulled = false
@@ -210,16 +252,17 @@ export function createCitadel(models, shared, low) {
   })
   // The crystal in his staff goes on shining.
   const outline = outlined(0), shining = outlined(1)
-  const solid = [...parts, staff, ...left.meshes, ...right.meshes]
-  const ghosts = [...solid.filter((m) => m.material !== cloth), face.wear[0]].map((m) => { const g = new Mesh(m.geometry, m === staff ? shining : outline); g.position.copy(m.position); g.scale.copy(m.scale); g.frustumCulled = false; g.visible = false; g.userData.bare = true; m.parent.add(g); return g })
+  const legs = reign.legs.flatMap((l) => l.meshes), solid = [...parts, ...legs, staff, ...left.meshes, ...right.meshes]
+  const ghosts = [...solid.filter((m) => m.material !== cloth), face.wear[0]].map((m) => { const g = new Mesh(m.geometry, m === staff ? shining : outline); g.frustumCulled = false; g.visible = false; g.userData.bare = true; g.matrixAutoUpdate = false; g.matrix = m.matrix; m.parent.add(g); return g }) // it goes wherever the piece goes
 
   const caster = new Raycaster()
   const p = new Vector3()
   const s = new Vector3()
   return {
-    group, king, uniforms, face, hammer, steel, stone, left, right,
+    group, king, uniforms, face, hammer, steel, stone, left, right, reign, parts, legs,
     // How high the rock is at a place on the ledge.
-    ground(x, z) { ledge.updateMatrixWorld(); caster.set(p.set(x, 6, z), s.set(0, -1, 0)); return caster.intersectObject(ledge)[0]?.point.y ?? 0 },
+    ground(x, z) { // the top one, below the cliff
+      ledge.updateMatrixWorld(); caster.set(p.set(x, 6, z), s.set(0, -1, 0)); return caster.intersectObject(ledge)[0]?.point.y ?? 0 },
     // The same, or null where the ledge has already ended.
     solid(x, z) { ledge.updateMatrixWorld(); caster.set(p.set(x, 6, z), s.set(0, -1, 0)); return caster.intersectObject(ledge)[0]?.point.y ?? null },
     // 0 is the man, 1 is only his outline in light.

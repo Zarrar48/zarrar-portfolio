@@ -38,6 +38,7 @@ export function createBird(models, uniforms, feathers, low) {
   const add = (to, geometry, material) => {
     const m = new Mesh(geometry, material)
     m.frustumCulled = false
+    m.userData.whole = true // its thin legs would grow together in a simpler shape
     // The shadow bends with it.
     m.onBeforeRender = (_r, _s, _c, _g, used) => { if (used !== material && used.uniforms?.uPart) { for (const k of Object.keys(material.userData.own)) used.uniforms[k].value = material.userData.own[k].value; used.uniformsNeedUpdate = true } }
     m.onAfterRender = (_r, _s, _c, _g, used) => { if (used !== material && used.uniforms?.uPart) { used.uniforms.uPart.value = -1; used.uniformsNeedUpdate = true } }
@@ -59,7 +60,7 @@ export function createBird(models, uniforms, feathers, low) {
   })
   group.add(trunk, head)
 
-  const q = new Quaternion(), q2 = new Quaternion(), q3 = new Quaternion(), e = new Euler(), p = v(0, 0, 0), one = v(1, 1, 1), M = new Matrix4()
+  const q = new Quaternion(), q2 = new Quaternion(), q3 = new Quaternion(), e = new Euler(), p = v(0, 0, 0), one = v(1, 1, 1), small = v(1, 1, 1), M = new Matrix4()
   const bodyQ = new Quaternion(), hinge = new Matrix4(), still_ = new Quaternion(), armQ = new Quaternion()
   // Turns the wing at a joint that lies at x on the stretched-out wing.
   const joint = (out, from, x, turn) => out.copy(from).multiply(hinge.makeTranslation(x, 0, 0)).multiply(hinge.makeRotationFromQuaternion(turn)).multiply(hinge.makeTranslation(-x, 0, 0))
@@ -72,8 +73,9 @@ export function createBird(models, uniforms, feathers, low) {
       trunk.matrix.copy(live.uBody.value)
       trunk.matrixWorldNeedsUpdate = true
       this.lean = lean
-      // On the ground the feet stay. In the air they swing from the hip.
-      if (legs) live.uLegs.value.compose(p.set(HIP.x + x + (legs.x ?? 0), HIP.y + y + (legs.y ?? 0), HIP.z + z + (legs.z ?? 0)), q.setFromAxisAngle(X, legs.swing), one).multiply(M.makeTranslation(-HIP.x, -HIP.y, -HIP.z))
+      // On the ground the feet stay. In the air they swing from the hip, and on a flight they
+      // are drawn up into the feathers of the belly, where nobody sees them (tuck, 0 to 1).
+      if (legs) live.uLegs.value.compose(p.set(HIP.x + x + (legs.x ?? 0), HIP.y + y + (legs.y ?? 0), HIP.z + z + (legs.z ?? 0)), q.setFromAxisAngle(X, legs.swing), small.setScalar(1 - 0.86 * ease(legs.tuck ?? 0))).multiply(M.makeTranslation(-HIP.x, -HIP.y, -HIP.z))
       else live.uLegs.value.identity()
     },
     // pitch, yaw, roll of the head as the visitor sees it. still: how much it keeps its

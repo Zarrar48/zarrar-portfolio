@@ -21,16 +21,15 @@ const habits = { shift: 1.1, preen: 3.4, shake: 1.5, stretch: 2.6 }
 // whoever asks.
 export function createRaven(models, citadel, shared, low) {
   const group = new Group()
-  group.position.set(-2.55, 0, 0.9)
-  const y = citadel.ground(-2.55, 0.9)
-  const perch = 1.62 - y
-  const material = barkMaterial(shared, low, v(0.36, 0.95, 1.55))
-  material.uniforms.uFlow = { value: 0.7 }
+  group.position.set(1.60, 0, -12.05) // at the king's left hand
+  const y = citadel.ground(1.60, -12.05)
+  const perch = 1.86 - y
+  const material = barkMaterial(shared, low, v(0.36, 0.95, 1.55), { moss: 0.35, grain: 1.9, relief: 1.9 })
   const branch = [
-    limb([v(-1.0, -0.7, -0.6), v(-0.62, 0.45, -0.34), v(-0.34, perch - 0.16, -0.12), v(0.12, perch - 0.055, 0.02), v(0.62, perch + 0.06, 0.02), v(1.15, perch + 0.34, -0.12)], 0.20, 0.018, { along: low ? 60 : 110, around: low ? 12 : 20, seed: 3, flare: 0.6, ribs: 4 }),
-    limb([v(-0.40, perch - 0.20, -0.14), v(-0.62, perch + 0.36, -0.30), v(-0.50, perch + 0.86, -0.42), v(-0.72, perch + 1.35, -0.62)], 0.075, 0.010, { along: 40, around: 9, seed: 8 }),
-    limb([v(0.50, perch + 0.02, 0.02), v(0.74, perch - 0.14, 0.18), v(1.02, perch - 0.12, 0.34)], 0.030, 0.006, { along: 24, around: 7, seed: 5 }),
-    limb([v(-0.55, perch + 0.55, -0.36), v(-0.28, perch + 0.86, -0.34), v(0.02, perch + 1.02, -0.46)], 0.030, 0.006, { along: 24, around: 7, seed: 6 }),
+    limb([v(-0.46, -0.55, -0.44), v(-0.56, 0.24, -0.40), v(-0.42, perch - 0.30, -0.24), v(-0.12, perch - 0.090, -0.01), v(0.12, perch - 0.055, 0.02), v(0.50, perch + 0.03, 0.02), v(0.88, perch + 0.24, -0.10)], 0.150, 0.016, { along: low ? 60 : 110, around: low ? 12 : 20, seed: 3, flare: 0.9, ribs: 4 }),
+    limb([v(-0.47, perch - 0.26, -0.30), v(-0.66, perch + 0.26, -0.42), v(-0.52, perch + 0.72, -0.50), v(-0.68, perch + 1.12, -0.64)], 0.062, 0.009, { along: 40, around: 9, seed: 8 }),
+    limb([v(0.42, perch + 0.00, 0.02), v(0.62, perch - 0.14, 0.16), v(0.84, perch - 0.13, 0.30)], 0.026, 0.006, { along: 24, around: 7, seed: 5 }),
+    limb([v(-0.58, perch + 0.45, -0.46), v(-0.32, perch + 0.74, -0.42), v(-0.06, perch + 0.88, -0.52)], 0.026, 0.006, { along: 24, around: 7, seed: 6 }),
   ]
   const wood = new Mesh(mergeGeometries(branch), material)
   const home = perch + 0.005

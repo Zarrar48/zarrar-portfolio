@@ -1,18 +1,23 @@
-// What the king says, once at each place. Short, in his own old way, and true.
+// What the king says, once at each place. Short, in his own old way, about what the
+// visitor has in front of him, and true.
 export const sayings = {
-  top: "Welcome to my hall. I am Zarrar, and I build software from the root to the leaves.",
-  loralaiops: 'Here the oil trade never sleeps. The orders hold, even when the line goes dead.',
-  'kaamlo-web': 'One house calls, and my hall sends a pair of hands. Watch the lights run.',
-  'kaamlo-android': 'Three kinds of people, three doors, and one app that knows them all.',
-  inkrush: 'Take up the quill, friend. Twenty may play, and the slate is never full.',
-  nafaflow: 'When one lantern falls, the next in line takes its place. No hour is wasted.',
-  'campus-connect': 'Every club hangs its shield here, and all of them share one fire.',
-  'fusion-trail': 'This is the gate of my company. We raised it together, and the tools are free to take.',
-  services: 'Tell me what you need, and I will show you what this forge can make.',
-  skills: 'These are the arms I work with. I know the weight of every one.',
-  experience: 'Four halls stand on this road. Walk them in order, and see how I learned.',
-  guide: 'Ask my raven. It has seen all of my work, and it forgets nothing.',
-  contact: 'Light the beacon, friend, and I will answer.',
+  top: 'You have come a long way, traveller. I am Zarrar. I build software, from the root to the leaves.',
+  loralaiops: 'Hear the millstone turn. Every order, every bottle, every delivery is counted here. And when the line goes dead, the counting goes on.',
+  'kaamlo-web': 'A pipe bursts on one street, and a pair of hands sets out from another. This town is how they find each other.',
+  'kaamlo-android': 'Three doors, and one key that fits them all. Those who ask, those who work, and those who watch over both.',
+  inkrush: 'Take up the quill, and let them guess. Twenty may sit around this stone, and every stroke arrives while the ink is wet.',
+  nafaflow: 'An hour that nobody comes for is an hour lost. This wheel finds someone to take it, before the lantern goes out.',
+  'campus-connect': 'Every club hangs its shield in this hall. One roof, one fire, and a seat for each of them.',
+  'fusion-trail': 'This gate belongs to my company. We raised it together. Behind it lie more than forty tools, free for anyone to take.',
+  services: 'Put your trouble on the anvil. A slow query, a broken flow, or an app that only lives in your head. I will hammer it into shape.',
+  skills: 'This armour was not forged in a day. Touch a piece, and see what it is made of.',
+  experience: 'Four halls stand along this bridge. The nearest is the newest, and I still keep its fire.',
+  'hall-1': 'Many fires, one hearth. Nothing runs into it that I have not looked at first.',
+  'hall-2': 'In this hall I built systems that weigh what comes in against what goes out. From the first drawing to the last test.',
+  'hall-3': 'Here I worked alone. When a well ran slow, I went down, and found the stone that blocked it.',
+  'hall-4': 'On this loom I wove apps that fit in a hand. One thread, and it runs on every phone.',
+  guide: 'Ask my raven. It has flown over all of my work, and it never learned to lie.',
+  contact: 'The night is long, and this fire carries far. Light the beacon, and I will answer.',
 }
 // And what he says when somebody taps him.
 export const asides = [

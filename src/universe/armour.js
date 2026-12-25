@@ -2,6 +2,7 @@ import { AdditiveBlending, Box3, BufferAttribute, BufferGeometry, CanvasTexture,
 import { noise } from './glsl'
 import { sculpted } from './citadel'
 import { beam, many, panel, rnd, solid } from './kit'
+import { SEAT } from './reign'
 
 const TAU = Math.PI * 2
 const v = (x, y, z) => new Vector3(x, y, z)
@@ -9,15 +10,16 @@ const clamp = (x) => Math.min(1, Math.max(0, x))
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t) }
 const short = { 'Entity Framework Core': 'EF', SignalR: 'SR' }
 
-// Where each piece hangs while the visitor looks at it, how big it is, and the
-// side it is seen from. One piece for each set of skills.
+// Where each piece hangs while the visitor looks at it, seen from where he sits, how big
+// it is, and the side it is seen from. One piece for each set of skills.
 export const pieces = [
   { name: 'crown', at: [0, 2.15, 0.02], r: 0.36, az: 0.24, el: 0.10 },
   { name: 'arm', at: [-0.30, 1.34, 0.95], r: 0.46, az: -0.62, el: 0.16 },
   { name: 'chest', at: [0, 1.30, 0.95], r: 0.56, az: 0.16, el: 0.05 },
   { name: 'belt', at: [0.02, 1.10, 0.90], r: 0.46, az: -0.30, el: 0.12 },
   { name: 'legs', at: [0.02, 0.86, 0.95], r: 0.72, az: 0.34, el: 0.08 },
-  { name: 'cape', at: [0, 1.02, -1.70], r: 1.22, az: Math.PI + 0.36, el: 0.10 },
+  // The cloak hangs beside him, with its outside to the visitor.
+  { name: 'cape', at: [-2.35, 1.12, 0.90], r: 1.16, az: 0.10, el: 0.06, shift: -0.115 },
 ]
 
 // Every icon on one picture, eight in a row.
@@ -51,35 +53,40 @@ export function createArmour(models, citadel, shared, skills, icons, low) {
   const uniforms = { ...citadel.uniforms, uHeat: { value: 0 }, uGone: { value: 0 } }
   // Two of each: one that hangs before the visitor, and one that he wears. A piece never
   // moves through him. It burns away, its sparks fly round him, and it is forged again.
-  const looks = () => ({ ...uniforms, uHeat: { value: 0 }, uGone: { value: 0 }, uWave: { value: new Vector4(0, 1, 0, 0) } })
+  const looks = () => ({ ...uniforms, uHeat: { value: 0 }, uGone: { value: 0 }, uWave: { value: new Vector4(0, 1, 0, 0) }, uHush: { value: 1 }, uLit: { value: new Vector3(0, 0, 0) } })
   const own = pieces.map(looks), worn_ = pieces.map(looks)
   const kit = pieces.map((p, k) => {
     const hold = new Group()
     const inner = new Group()
     hold.add(inner)
-    const how = { low, cloth: p.name === 'cape', gone: true, burns: true }, material = sculpted(own[k], how), box = new Box3(), one = new Box3()
+    const how = { low, cloth: p.name === 'cape', gone: true, burns: true, court: true }, material = sculpted(own[k], how), dress = sculpted(worn_[k], { ...how, sway: p.name === 'cape' ? 1 : 0 }), box = new Box3(), one = new Box3()
+    const all = new Group(), on = new Group(), from = []
+    citadel.group.updateMatrixWorld(true)
     if (p.name === 'crown') {
       // The same seven points the face wears, in the same place.
-      citadel.group.updateMatrixWorld(true)
-      const all = new Group()
       citadel.face.crown.matrixWorld.decompose(all.position, all.quaternion, all.scale)
-      citadel.face.points.forEach((m) => { const c = new Mesh(m.geometry, material); c.position.copy(m.userData.home); c.frustumCulled = false; all.add(c) })
-      inner.add(all)
+      on.position.copy(all.position); on.quaternion.copy(all.quaternion); on.scale.copy(all.scale)
+      citadel.face.points.forEach((m) => { for (const [to, look] of [[all, material], [on, dress]]) { const c = new Mesh(m.geometry, look); c.position.copy(m.userData.home); c.frustumCulled = false; to.add(c) } })
+      on.updateMatrixWorld(true)
+      box.setFromObject(on)
       inner.userData.mid = all.position.clone().add(v(0, 0.045, 0))
     } else {
-      // The same pieces the king wears, in the place where he wears them.
-      const all = new Group()
-      const put = (geometry, matrix) => { const m = new Mesh(geometry, material); m.frustumCulled = false; if (matrix) { m.matrixAutoUpdate = false; m.matrix.copy(matrix) } all.add(m); geometry.computeBoundingBox(); one.copy(geometry.boundingBox); if (matrix) one.applyMatrix4(matrix); box.union(one) }
-      if (p.name === 'arm') { citadel.group.updateMatrixWorld(true); for (const m of citadel.left.meshes) put(m.geometry, m.matrixWorld) } else for (const name of { chest: ['torso'], cape: ['cape', 'capeTrim'] }[p.name] ?? [p.name]) put(models[name])
-      inner.add(all)
+      // The same pieces the king wears, in the place where he wears them. They stay on him when he moves.
+      const put = (to, look, geometry, matrix) => { const m = new Mesh(geometry, look); m.frustumCulled = false; m.matrixAutoUpdate = false; m.matrix.copy(matrix); to.add(m); return m }
+      const named = (...names) => citadel.parts.filter((m) => names.includes(models_(m)))
+      const models_ = (m) => Object.keys(models).find((n) => models[n] === m.geometry)
+      const mine = { arm: () => citadel.left.meshes, legs: () => citadel.legs, chest: () => named('torso'), belt: () => named('belt'), cape: () => named('cape', 'capeTrim') }[p.name]()
+      for (const m of mine) from.push([put(on, dress, m.geometry, m.matrixWorld), m])
+      // A cloak that nobody wears hangs straight down.
+      const shown = p.name === 'cape' ? ['cloak', 'cloakTrim'].map((n) => [models[n], new Matrix4()]) : mine.map((m) => [m.geometry, m.matrixWorld])
+      for (const [g, matrix] of shown) { put(all, material, g, matrix); g.computeBoundingBox(); box.union(one.copy(g.boundingBox).applyMatrix4(matrix)) }
       inner.userData.mid = box.getCenter(v(0, 0, 0))
+      if (p.name === 'cape') { box.makeEmpty(); for (const m of mine) { m.geometry.computeBoundingBox(); box.union(one.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld)) } }
     }
-    const all = inner.children[0], on = all.clone(), dress = sculpted(worn_[k], how)
-    on.traverse((o) => { if (o.isMesh) { o.material = dress; o.frustumCulled = false } })
+    inner.add(all)
     all.position.sub(inner.userData.mid)
-    if (p.name === 'crown') { on.updateMatrixWorld(true); box.setFromObject(on) }
     group.add(hold, on)
-    return { ...p, k, hold, inner, on, box, mid: inner.userData.mid, float: v(...p.at), spin: 0, push: 0, n: skills[k].tools.length, chosen: 0, tint: new Color(skills[k].colour) }
+    return { ...p, k, hold, inner, on, from, box, mid: p.name === 'cape' ? box.getCenter(v(0, 0, 0)) : inner.userData.mid, float: v(...p.at).add(SEAT), spin: 0, push: 0, n: skills[k].tools.length, chosen: 0, tint: new Color(skills[k].colour) }
   })
 
   // One stone for each tool, with its sign cut into it.
@@ -103,7 +110,7 @@ export function createArmour(models, citadel, shared, skills, icons, low) {
     for (let i = 0; i < p.n; i++) {
       const a = ((wide[0] + ((wide[1] - wide[0]) * (i + 0.5)) / p.n) / 360) * TAU, R = p.r * (p.n > 6 ? 1.16 : 1.12)
       const off = right.clone().multiplyScalar(Math.cos(a) * R * 1.08).addScaledVector(up, Math.sin(a) * R * 0.94).addScaledVector(front, p.r * 0.14)
-      list.push({ c: c++, k: p.k, i, off, a, size: p.r * (p.n > 6 ? 0.29 : 0.34), on: 0, at: v(0, 0, 0), s: 0 })
+      list.push({ c: c++, k: p.k, i, off, a, size: p.r * (p.n > 8 ? 0.245 : p.n > 6 ? 0.29 : 0.34), on: 0, at: v(0, 0, 0), s: 0 })
     }
   })
   group.add(stones, threads)
@@ -128,9 +135,9 @@ export function createArmour(models, citadel, shared, skills, icons, low) {
   cloud.setAttribute('position', new BufferAttribute(points, 3))
   cloud.setAttribute('rand', new BufferAttribute(rand, 4))
   const sparks = new Points(cloud, new ShaderMaterial({
-    uniforms: { uTime: shared.uTime, uFrom: { value: new Matrix4() }, uMid: { value: v(0, 0, 0) }, uT: { value: 0 }, uIn: { value: 0 }, uPx: { value: 900 }, uBack: { value: 0 } },
+    uniforms: { uTime: shared.uTime, uSeat: { value: SEAT }, uFrom: { value: new Matrix4() }, uMid: { value: v(0, 0, 0) }, uT: { value: 0 }, uIn: { value: 0 }, uPx: { value: 900 }, uBack: { value: 0 } },
     transparent: true, depthWrite: false, blending: AdditiveBlending, premultipliedAlpha: true,
-    vertexShader: `attribute vec4 rand; uniform mat4 uFrom; uniform vec3 uMid; uniform float uTime, uT, uIn, uPx, uBack; varying vec3 vC; ${noise}
+    vertexShader: `attribute vec4 rand; uniform mat4 uFrom; uniform vec3 uMid, uSeat; uniform float uTime, uT, uIn, uPx, uBack; varying vec3 vC; ${noise}
       void main() {
         vec3 a = (uFrom * vec4(position, 1.)).xyz, b = uMid + position; float t, far = distance(a, b), fade;
         if (uIn > .5) { // gathers out of the dark for a piece that is about to appear
@@ -138,7 +145,7 @@ export function createArmour(models, citadel, shared, skills, icons, low) {
         } else {
           t = clamp((uT * 1.62 - rand.w * .40 - rand.x * .20), 0., 1.); fade = smoothstep(.0, .06, t) * smoothstep(1., .93, t); t = t * t * (3. - 2. * t);
           // Round him, never through him: what belongs on his far side goes the long way.
-          float side = sign(b.x - .001 + (rand.y - .5) * .04), hidden = uBack > 0. ? smoothstep(-.10, .12, b.z) : smoothstep(.06, -.10, b.z);
+          float side = sign(b.x - .001 + (rand.y - .5) * .04), hidden = uBack > 0. ? smoothstep(-.10, .12, b.z - uSeat.z) : smoothstep(.06, -.10, b.z - uSeat.z);
           vec3 c = mix(a, b, .5); c.x += side * (.10 + .20 * rand.y + .62 * hidden); c.y += (.10 + .22 * rand.z) * (1. - .4 * hidden); c.z += uBack > 0. ? 0. : .10 * rand.x;
           b = mix(mix(a, c, t), mix(c, b, t), t);
         }
@@ -173,19 +180,43 @@ export function createArmour(models, citadel, shared, skills, icons, low) {
     crown_.inner.quaternion.slerp(turn, down)
   }
 
+  // What the pointer can take hold of: rows of balls along each piece, seen from where he sits.
+  const grips = [
+    [[0, 1.80, 0.02, 0.19]],
+    [[0.24, 1.40, 0, 0.12], [0.36, 1.27, -0.03, 0.12], [0.47, 1.16, -0.05, 0.12], [0.58, 1.20, 0.10, 0.12], [0.63, 1.23, 0.25, 0.11]],
+    [[0, 1.36, 0.08, 0.20], [0, 1.22, 0.10, 0.20]],
+    [[0, 1.02, 0.10, 0.17], [-0.12, 1.00, 0.10, 0.13], [0.12, 1.00, 0.10, 0.13]],
+    [...[-1, 1].flatMap((s) => [[0.13 * s, 0.88, 0.22, 0.12], [0.16 * s, 0.86, 0.40, 0.13], [0.18 * s, 0.66, 0.46, 0.13], [0.18 * s, 0.46, 0.48, 0.13], [0.18 * s, 0.28, 0.52, 0.14]])],
+    [[-0.36, 1.36, -0.05, 0.17], [-0.55, 1.05, 0, 0.17], [-0.62, 0.85, 0, 0.20], [0.70, 0.90, -0.05, 0.18], [0, 1.52, -0.04, 0.16]],
+  ].map((row) => row.map(([x, y, z, r]) => ({ at: v(x, y, z).add(SEAT), r })))
+  // Where the name of a piece stands
+  const spots = [[-0.36, 1.90, 0.12], [0.50, 1.06, 0.12], [0, 1.24, 0.24], [0, 0.93, 0.26], [0, 0.60, 0.62], [-0.62, 0.86, 0.10]].map((p) => v(...p).add(SEAT))
   const dir = v(0, 0, 0)
   const axis = v(0, 1, 0)
   const flat = v(0, 0, 0)
   return {
-    group, kit, list, sparks, onLand: null,
+    group, kit, list, sparks, onLand: null, spots,
+    pick: -1, // the piece that is lit, while the visitor chooses
+    // Which piece a line of sight meets: the one it passes closest to the middle of.
+    under(ray) {
+      let best = -1, least = 1
+      grips.forEach((row, k) => row.forEach(({ at, r }) => { const d = ray.distanceToPoint(at) / r + (k === 5 ? 0.25 : 0); if (d < least) { least = d; best = k } }))
+      return best
+    },
     // x: which set the visitor is at, counted from 0, with everything in between.
     tick(time, dt, x, eye, still) {
       kit.forEach((p, k) => {
         const first = p.name === 'crown', seen = smooth(k - 0.44, k - 0.10, x), left = first ? (x < k + 0.62 ? 0 : 1) : smooth(k + 0.10, k + 0.42, x), put = first ? left : smooth(k + 0.30, k + 0.62, x)
         const tall = p.box.max.y - p.box.min.y
         p.seen = seen * (1 - left)
+        // While he chooses, the piece under the pointer shines, and the others step back.
+        const choosing = smooth(kit.length - 0.6, kit.length - 0.1, x), mine = this.pick === k
+        p.lit = (p.lit ?? 0) + ((mine ? choosing : 0) - (p.lit ?? 0)) * Math.min(1, dt * 9)
+        worn_[k].uLit.value.set(p.tint.r, p.tint.g, p.tint.b).multiplyScalar(p.lit)
+        worn_[k].uHush.value += ((this.pick >= 0 && !mine ? 1 - 0.45 * choosing : 1) - worn_[k].uHush.value) * Math.min(1, dt * 7)
         // On him: glowing at first, then cold
         p.on.visible = put > 0.001
+        if (p.on.visible) for (const [m, real] of p.from) m.matrix.copy(real.matrixWorld)
         if (p.on.visible) { worn_[k].uGone.value = 1 - put; worn_[k].uHeat.value = 0.02 + 0.24 * (1 - smooth(k + 0.40, k + 0.80, x)) ** 1.6; worn_[k].uRunes.value = 1; edge(worn_[k], p.mid.y, tall) }
         p.hold.visible = p.seen > 0.001 || (seen > 0 && left < 1)
         if (first && !p.hold.visible) crowned(0)
@@ -193,7 +224,7 @@ export function createArmour(models, citadel, shared, skills, icons, low) {
         if (!p.held) { p.spin += (p.push + (still ? 0 : 0.16 * p.seen)) * dt; p.push *= Math.exp(-dt * 2) }
         p.hold.position.copy(p.float)
         p.hold.position.y += (left - (1 - seen)) * (first ? 0 : 0.05) + (still ? 0 : Math.sin(time * 0.9 + k) * 0.012)
-        p.inner.rotation.set(still ? 0 : Math.sin(time * 0.5 + k) * 0.05, p.spin + (p.name === 'cape' ? 0 : 0.25), 0)
+        p.inner.rotation.set(still ? 0 : Math.sin(time * 0.5 + k) * 0.05, p.name === 'cape' ? Math.PI + p.az + Math.sin(time * 0.24) * (still ? 0 : 0.34) + p.push * 0.4 : p.spin + 0.25, 0)
         p.hold.scale.setScalar(first ? 1.35 : 1.06)
         if (first) crowned(clamp((x - k - 0.10) / 0.46))
         own[k].uGone.value = Math.max(1 - seen, left)
@@ -211,7 +242,7 @@ export function createArmour(models, citadel, shared, skills, icons, low) {
         spark.uFrom.value.copy(p.inner.matrixWorld)
         spark.uMid.value.copy(p.mid)
         spark.uIn.value = going ? 0 : 1
-        spark.uBack.value = p.name === 'cape' ? 1 : 0
+        spark.uBack.value = 0
         spark.uT.value = going ? clamp((f - 0.08) / 0.58) : clamp((x - Math.ceil(x) + 0.48) / 0.42)
       }
       const on = Math.floor(x + 0.42)

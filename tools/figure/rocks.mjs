@@ -1,5 +1,6 @@
 import { abs, box, ell, fbm, hypot, max, min, noise, ridge, smax, smin, step, clamp, mix } from './lib.mjs'
-// A cliff that juts out towards the light (+z). The figure stands at 0,0,0.
+// The rock right under the king, at 0,0,0. His cape was laid over this one, so the
+// terrace in court.mjs has the same shape there.
 export function ledge(x, y, z) {
   const n = fbm(x * 0.7 + 5, y * 0.9, z * 0.7, 4) - 0.47, r = ridge(x * 0.9 + 3, y * 1.5 + 1, z * 0.9 + 8, 5) - 0.6
   const w = mix(0.75, 3.4, step(1.6, -6, z)) + 0.5 * n

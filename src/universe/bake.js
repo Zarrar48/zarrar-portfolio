@@ -14,11 +14,15 @@ export async function bake({ planets, worldAt, groups, skip }) {
   }
   const mesh = (o, name) => {
     const g = o.geometry, q = g?.attributes.position, m = o.material
-    if (!o.isMesh || !q || !q.array.length || g.isInstancedBufferGeometry || m.transparent || m.blending !== NormalBlending || skip.includes(o)) return
+    if (!o.isMesh || !q || !q.array.length || g.isInstancedBufferGeometry || (m.transparent && o.name !== 'land') || m.blending !== NormalBlending || skip.includes(o) || o.name === 'leaf') return
     told[name] = (told[name] ?? 0) + (g.index?.count ?? q.count) / 3 * (o.isInstancedMesh ? o.count : 1)
+    const n = g.index?.count ?? q.count, m4 = o.matrixWorld.clone(), get = (i, v) => v.fromBufferAttribute(q, g.index ? g.index.getX(i) : i).applyMatrix4(m4)
+    const whole = () => { for (let i = 0; i < n; i += 3) { get(i, a); get(i + 1, b); get(i + 2, c); face(0) } }
+    if (o.isInstancedMesh && o.userData.shape) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m4); m4.premultiply(o.matrixWorld); whole() } return }
     if (o.isInstancedMesh) { // each one as the box it fits in
       g.computeBoundingBox()
-      const { min, max } = g.boundingBox, at = o.matrixWorld.clone()
+      const { min, max } = g.boundingBox.clone(), at = o.matrixWorld.clone(), slim = o.userData.slim ?? 1
+      min.x *= slim; max.x *= slim; min.z *= slim; max.z *= slim
       for (let i = 0; i < o.count; i++) {
         o.getMatrixAt(i, at)
         at.premultiply(o.matrixWorld)
@@ -29,8 +33,7 @@ export async function bake({ planets, worldAt, groups, skip }) {
       }
       return
     }
-    const n = g.index?.count ?? q.count, get = (i, v) => v.fromBufferAttribute(q, g.index ? g.index.getX(i) : i).applyMatrix4(o.matrixWorld)
-    for (let i = 0; i < n; i += 3) { get(i, a); get(i + 1, b); get(i + 2, c); face(0) }
+    whole()
   }
   const walk = (o, name) => { if (skip.includes(o)) return; mesh(o, name); for (const child of o.children) walk(child, name) }
   for (const w of planets) {

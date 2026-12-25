@@ -17,7 +17,7 @@ const ease = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 -
 const halls = [[70, 0.6, 3], [164, 3.6, -10], [258, 6.6, 4], [352, 9.6, -11]]
 const turns = [[0.02, 0.06], [-0.05, 0.04], [0.02, -0.06], [-0.06, 0.02]]
 export const roadPath = new CatmullRomCurve3([
-  v(3.4, -0.55, 1.6), v(18, -0.2, 3.6),
+  v(3.4, -0.13, 1.6), v(18, 0.0, 3.6),
   ...halls.flatMap(([x, y, z], i) => { const [a, b] = turns[i]; return [v(x - 17, y, z - a * 17), v(x, y, z), v(x + 17, y, z + b * 17)] }),
   v(398, 14, -16), v(450, 24, -26),
 ], false, 'centripetal')
@@ -126,6 +126,7 @@ export function createRoad(shared, jobs, carved, icons, low) {
     q.group.position.copy(at.p)
     q.group.rotation.y = Math.atan2(at.dir.x, at.dir.z)
     q.settle()
+    const first = flames.length
     for (const [list, size] of [[q.fires, 1.0], [q.gate, 1.15]]) for (const f of list) { const p = q.group.localToWorld(f.clone().setY(list === q.gate ? 1.33 : 1.78)); flames.push([p.x, p.y, p.z, size]) }
     for (const [x, y, z, size] of q.candles) { const p = q.group.localToWorld(v(x, y, z)); flames.push([p.x, p.y, p.z, size]) }
     const rite = rites[i % rites.length](q.inside, { low, shared, tell: (k) => dispatchEvent(new CustomEvent('tell', { detail: [i, k] })) })
@@ -133,14 +134,14 @@ export function createRoad(shared, jobs, carved, icons, low) {
     rite.group.name = 'hall'
     q.group.add(rite.group)
     group.add(q.group)
-    return { ...q, rite, at, live: 0 }
+    return { ...q, rite, at, live: 0, lights: [first, flames.length], burning: true }
   })
   const fire = createFire(shared, flames)
   group.add(fire.mesh)
 
   const spot = v(0, 0, 0)
   return {
-    group, stations, uShow: uniforms.uShow, soft: [water, veil, ...stations.map((q) => q.rite.group)],
+    group, stations, uShow: uniforms.uShow, soft: [water, veil],
     // Names inside a hall: [text, where, chosen]
     names: (n) => stations[n].rite.at.map(([text, p, on]) => [typeof text === 'function' ? text() : text, stations[n].rite.group.localToWorld(spot.copy(p)).clone(), on?.()]),
     poke(n, i) { stations[n].rite.poke(i); stations[n].live = 1 },
@@ -152,9 +153,10 @@ export function createRoad(shared, jobs, carved, icons, low) {
       stations.forEach((q) => {
         const u = s - q.at.s
         q.group.visible = show > 0.02 && u > -170 && u < (air ? 150 : 70)
+        if (q.group.visible !== q.burning) { q.burning = q.group.visible; for (let i = q.lights[0]; i < q.lights[1]; i++) fire.at.setW(i, q.burning ? flames[i][3] : 0); fire.at.needsUpdate = true } // no flames without a house
         if (!q.group.visible) return
         q.live = Math.max(q.live * Math.exp(-dt * 0.9), q.rite.flash ?? 0)
-        q.tick(dt, u, q.live, still, time)
+        q.tick(dt, u, q.live, still, time, air)
         q.rite.group.visible = Math.abs(u) < 60
         if (Math.abs(u) < 40) q.rite.tick(time, dt, Math.abs(u) < 14, eye, still)
       })

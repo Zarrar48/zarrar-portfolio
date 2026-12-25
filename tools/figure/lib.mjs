@@ -15,7 +15,8 @@ export const fbm = (x, y, z, o = 4) => { let s = 0, a = 0.5; for (let i = 0; i <
 export const ridge = (x, y, z, o = 4) => { let s = 0, a = 0.5; for (let i = 0; i < o; i++) { s += a * (1 - abs(noise(x, y, z) * 2 - 1)); x = x * 2.07 + 4.3; y = y * 2.07 + 9.1; z = z * 2.07 + 2.3; a *= 0.5 } return s }
 
 // map(x,y,z) -> distance; paint(x,y,z) -> material number
-export async function mesh({ map, paint, more = null, lo, hi, cell, target, error = 0.01, reach = 0.35, lip = 1.6 }) {
+// edges: colours keep their outlines when the shape is simplified
+export async function mesh({ map, paint, more = null, edges = false, lo, hi, cell, target, error = 0.01, reach = 0.35, lip = 1.6 }) {
   const t0 = Date.now()
   const n = [0, 1, 2].map((i) => Math.ceil((hi[i] - lo[i]) / cell) + 1), [nx, ny, nz] = n
   const v = new Float32Array(nx * ny * nz), id = (i, j, k) => i + nx * (j + ny * k)
@@ -50,7 +51,8 @@ export async function mesh({ map, paint, more = null, lo, hi, cell, target, erro
   // Pull vertices onto the surface, then take exact normals.
   for (let q = 0; q < pos.length; q += 3) { for (let r = 0; r < 2; r++) { const G = grad(pos[q], pos[q + 1], pos[q + 2]), d = clamp(map(pos[q], pos[q + 1], pos[q + 2]), -cell, cell) * 0.7; for (let c = 0; c < 3; c++) pos[q + c] -= G[c] * d } nor.set(grad(pos[q], pos[q + 1], pos[q + 2]), q) }
   await MeshoptSimplifier.ready; await MeshoptEncoder.ready
-  const { cut, err, count, p2, n2, full } = reduce(new Uint32Array(idx), pos, nor, target, error)
+  const dyed = edges && Float32Array.from({ length: pos.length / 3 }, (_, i) => (paint(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]) * 0.618 % 1) * 3)
+  const { cut, err, count, p2, n2, full } = reduce(new Uint32Array(idx), pos, nor, target, error, null, ['LockBorder'], dyed)
   // Shade from the shape itself: how open is the space around each point?
   const D = []; const N = 40; for (let i = 0; i < N; i++) { const y = 1 - (2 * i + 1) / N, r = sqrt(1 - y * y), a = i * 2.399963; D.push([cos(a) * r, y, sin(a) * r]) }
   const extra = new Uint8Array(count * 4)
@@ -62,8 +64,9 @@ export async function mesh({ map, paint, more = null, lo, hi, cell, target, erro
   return encode({ lo, hi, cut, p2, n2, extra, count, full, err, t0 })
 }
 // Fewer triangles where the surface is flat, in an order the graphics card likes.
-export function reduce(idx, pos, nor, target, error, more = null, flags = ['LockBorder']) {
-  const [cut, err] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, nor, 3, [0.35, 0.35, 0.35], null, Math.min(idx.length, target * 3), error, more ? flags : [])
+export function reduce(idx, pos, nor, target, error, more = null, flags = ['LockBorder'], dyed = null) {
+  const like = dyed ? Float32Array.from({ length: dyed.length * 4 }, (_, i) => (i % 4 < 3 ? nor[(i >> 2) * 3 + (i % 4)] : dyed[i >> 2])) : nor, n = dyed ? 4 : 3
+  const [cut, err] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, like, n, dyed ? [0.35, 0.35, 0.35, 1.2] : [0.35, 0.35, 0.35], null, Math.min(idx.length, target * 3), error, more ? flags : [])
   const [remap, count] = MeshoptEncoder.reorderMesh(cut, true, true)
   const p2 = new Float32Array(count * 3), n2 = new Float32Array(count * 3), e2 = more && new Uint8Array(count * 4)
   for (let i = 0; i < remap.length; i++) if (remap[i] !== 0xffffffff) { p2.set(pos.subarray(i * 3, i * 3 + 3), remap[i] * 3); n2.set(nor.subarray(i * 3, i * 3 + 3), remap[i] * 3); if (more) e2.set(more.subarray(i * 4, i * 4 + 4), remap[i] * 4) }

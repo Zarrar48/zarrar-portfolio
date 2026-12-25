@@ -130,7 +130,7 @@ const STAVED = 'float a = atan(vO.x, vO.z) / 6.28318, r = length(vO.xz), st = a 
 const kinds_ = {
   barrel: [[[0, 0.94], [0.33, 0.94], [0.34, 1.0], [0.375, 1.0], [0.42, 0.80], [0.455, 0.5], [0.42, 0.20], [0.375, 0], [0, 0]], STAVED],
   bucket: [[[0, 0.80], [0.30, 0.80], [0.33, 1.0], [0.37, 1.0], [0.34, 0.5], [0.30, 0], [0, 0]], STAVED + ' if (vO.y > .78 && r < .31) { base = vec3(.010, .016, .020); rough = .06; metal = 0.; }'],
-  sack: [[[0, 0.93], [0.10, 0.97], [0.15, 0.91], [0.07, 0.80], [0.16, 0.74], [0.33, 0.60], [0.41, 0.36], [0.40, 0.14], [0.30, 0.01], [0, 0]], 'float th = vnoise(vec3(vO.x * 60., vO.y * 60., vO.z * 60.)), f_ = sin(atan(vO.x, vO.z) * 9. + vT.x * 20. + vO.y * 3.); base = mix(vec3(.17, .125, .075), vec3(.10, .070, .045), vT.x) * (.55 + .7 * th); N = normalize(N + (th - .5) * .5 + vec3(-vO.z, 0., vO.x) * f_ * 1.1 * smoothstep(.3, .8, vO.y)); rough = .96; ao = .65 + .35 * smoothstep(.0, .3, vO.y); if (abs(vO.y - .80) < .025) base = vec3(.05, .032, .02);', 'float a_ = atan(position.x, position.z); p.xz *= 1. + .07 * sin(a_ * 3. + tone.x * 20.) * smoothstep(.9, .3, position.y); p.y += .03 * sin(a_ * 2. + tone.x * 9.);'],
+  sack: [[[0, 0.93], [0.10, 0.97], [0.15, 0.91], [0.07, 0.80], [0.16, 0.74], [0.33, 0.60], [0.41, 0.36], [0.40, 0.14], [0.30, 0.01], [0, 0]], 'float th = vnoise(vec3(vO.x * 60., vO.y * 60., vO.z * 60.)), f_ = sin(atan(vO.x, vO.z) * 9. + vT.x * 20. + vO.y * 3.); base = mix(vec3(.17, .125, .075), vec3(.10, .070, .045), vT.x) * (.55 + .7 * th); N = normalize(N + (th - .5) * .5 + vec3(-vO.z, 0., vO.x) * f_ * 1.1 * smoothstep(.3, .8, vO.y)); rough = .96; ao = .65 + .35 * smoothstep(.0, .3, vO.y); if (abs(vO.y - .80) < .025) base = vec3(.05, .032, .02);', 'float a_ = atan(position.x, position.z); float k_ = .09 * sin(a_ * 3. + tone.x * 20.) * smoothstep(.9, .3, position.y); p += m * vec3(position.x * k_, .03 * sin(a_ * 2. + tone.x * 9.) * step(.02, position.y), position.z * k_);'],
   jar: [[[0, 0.80], [0.13, 0.82], [0.17, 1.0], [0.21, 1.0], [0.19, 0.90], [0.17, 0.86], [0.30, 0.72], [0.37, 0.50], [0.31, 0.22], [0.20, 0.04], [0.22, 0], [0, 0]], 'float band_ = smoothstep(.03, .02, abs(vO.y - .62)) + smoothstep(.015, .01, abs(vO.y - .55)), ring_ = sin(vO.y * 190.); rock(vO * 3. + vT.x * 9., .25, N, base, rough); base = mix(vec3(.21, .088, .042), vec3(.115, .066, .042), vT.x) * (.7 + .5 * fbm3(vO * 6. + vT.x * 7.)); N = normalize(N + vec3(0., ring_ * .10, 0.)); base = mix(base, vec3(.05, .032, .022), clamp(band_, 0., 1.)); rough = .62; float drip = smoothstep(.50, .62, vnoise(vec3(atan(vO.x, vO.z) * 5., vO.y * .7, vT.x * 9.))) * step(.60, vO.y); base = mix(base, uTint * uTint * .16, drip); rough = mix(rough, .24, drip);'],
   basket: [[[0, 0.55], [0.34, 0.60], [0.42, 1.0], [0.47, 1.0], [0.46, 0.92], [0.37, 0.45], [0.30, 0], [0, 0]], 'float a = atan(vO.x, vO.z) * 12., b_ = vO.y * 13., over = sin(a * 3.14159 * .5) * (mod(floor(b_), 2.) < 1. ? 1. : -1.), e = abs(fract(b_) - .5); base = vec3(.205, .140, .078) * (.45 + .45 * over + .35 * vnoise(vO * 40.)) * smoothstep(.5, .34, e); N = normalize(N + vec3(0., (fract(b_) - .5) * .9, 0.) + vec3(vO.z, 0., -vO.x) * over * .6); rough = .9; ao = .5 + .5 * smoothstep(.5, .3, e); if (vO.y > .5 && length(vO.xz) < .37) { float w_ = vnoise(vO * 17.), k_ = floor(vnoise(vO * 5. + vT.x * 40.) * 4.); base = (k_ < 1. ? uTint * uTint * .3 : k_ < 2. ? vec3(.19, .035, .022) : vec3(.36, .29, .18)) * (.4 + .9 * w_); N = normalize(N + (w_ - .5) * 1.4); ao = 1.; }'],
 }
@@ -188,6 +188,7 @@ function doorways(kit, group, out, { boardZ = Z + 0.34, boardY = 8.35, gilt = 2 
     const hinge = new Group(), leaf = new Mesh(leaf_, oakDoor)
     hinge.position.set(k * DOOR, 0.02, s * Z)
     if (k > 0) leaf.rotation.y = Math.PI
+    leaf.name = 'leaf' // it opens, so nobody bumps into it
     hinge.add(leaf)
     group.add(hinge)
     return { hinge, k }
@@ -507,10 +508,11 @@ export function createHouse(shared, carved, tint, index, low) {
       group.localToWorld(base.uHeart.value.set(0, 3.8, 0))
     },
     // u: how far the visitor is from the middle, along the road. live: something was touched.
-    tick(dt, u, live, still, time) {
+    // air: somebody flies, so both doors open for them.
+    tick(dt, u, live, still, time, air) {
       base.uLive.value += (live - base.uLive.value) * Math.min(1, dt * 3)
       if (!still) made.tick?.(time)
-      const open = [0.10 + 1.62 * ease((u + 60) / 34), 0.05 + 1.65 * ease((u + 4) / 10)]
+      const open = air ? [-1, 1].map((e) => 0.08 + 1.64 * ease((58 - Math.abs(u - e * R)) / 26)) : [0.10 + 1.62 * ease((u + 60) / 34), 0.05 + 1.65 * ease((u + 4) / 10)]
       doors.forEach((pair, d) => pair.forEach(({ hinge, k }) => { hinge.rotation.y = k * open[d] * (d ? -1 : 1) * -1 }))
       const near = Math.abs(u) < 62
       for (const m of halls) m.visible = near

@@ -1,10 +1,10 @@
 import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, IcosahedronGeometry, LinearFilter, Mesh, Points, RGBAFormat, ShaderMaterial, Texture, Vector3 } from 'three'
 import { bake } from './cube'
-import { skyColour, uNoise } from './glsl'
+import { skyColour, uGrain, uNoise } from './glsl'
 
 // map: r gas, g branching lines, b fine structure.
 export function createSky(map, low) {
-  const uniforms = { uNoise, uSkyMap: { value: map }, uTop: { value: new Color() }, uLow: { value: new Color() }, uGlow: { value: new Color() }, uSun: { value: new Vector3(0, 0, 1) }, uVeins: { value: 0.5 }, uDance: { value: 0 } }
+  const uniforms = { uNoise, uGrain, uSkyMap: { value: map }, uTop: { value: new Color() }, uLow: { value: new Color() }, uGlow: { value: new Color() }, uSun: { value: new Vector3(0, 0, 1) }, uVeins: { value: 0.5 }, uDance: { value: 0 } }
   const dome = new Mesh(new IcosahedronGeometry(1, 3), new ShaderMaterial({
     side: BackSide, uniforms, depthWrite: false, depthTest: false,
     vertexShader: 'varying vec3 vDir; void main() { vDir = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }',

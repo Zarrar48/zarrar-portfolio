@@ -42,11 +42,11 @@ export function limb(points, r0, r1, { along = 60, around = 12, seed = 1, flare 
 
 // Old bark: long furrows between plates that are cracked across, with lichen on
 // the plates, moss where rain stays, and light deep in the furrows.
-export function barkMaterial(shared, low, sap, { moss = 0.75, frost = 0.45 } = {}) {
+export function barkMaterial(shared, low, sap, { moss = 0.75, frost = 0.45, grain = 1, relief = 4.6 } = {}) {
   return new ShaderMaterial({
-    uniforms: { ...shared, uSap: { value: sap }, uFlow: { value: 1 }, uMoss: { value: moss }, uFrost: { value: frost }, uLit: { value: -1 }, uLitK: { value: 0 }, uLitCol: { value: v(1, 1, 1) } },
+    uniforms: { ...shared, uSap: { value: sap }, uFlow: { value: 0 }, uMoss: { value: moss }, uFrost: { value: frost }, uGrainOf: { value: grain }, uRelief: { value: relief }, uLit: { value: -1 }, uLitK: { value: 0 }, uLitCol: { value: v(1, 1, 1) } },
     vertexShader: 'attribute vec2 girth; varying vec3 vP, vN; varying vec2 vUv, vG; void main() { vUv = uv; vG = girth; vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `varying vec3 vP, vN; varying vec2 vUv, vG; uniform float uTime, uFlow, uMoss, uFrost, uLit, uLitK; uniform vec3 uSap, uLitCol; ${noise} ${light}
+    fragmentShader: `varying vec3 vP, vN; varying vec2 vUv, vG; uniform float uTime, uFlow, uMoss, uFrost, uLit, uLitK, uGrainOf, uRelief; uniform vec3 uSap, uLitCol; ${noise} ${light}
       float bark(vec3 p) {
         float n = (vnoise(vec3(p.x, p.y * .35, p.z) * .8) - .5) * .8; vec3 w = p + vec3(n, 0., -n);
         float a = abs(vnoise(w * vec3(2.5, .34, 2.5)) * 2. - 1.), b = abs(vnoise(w * vec3(5.2, .80, 5.2) + 9.) * 2. - 1.), c = abs(vnoise(w * vec3(1.5, 2.3, 1.5) + 21.) * 2. - 1.);
@@ -54,8 +54,8 @@ export function barkMaterial(shared, low, sap, { moss = 0.75, frost = 0.45 } = {
       }
       void main() {
         vec3 G = normalize(vN), N = G, V = cameraPosition - vP; float dist = length(V); V /= dist;
-        float a = vUv.x * 6.28318, f = 2.9 / pow(vG.x, .6); vec3 p = vec3(cos(a) * vG.x, vUv.y * 6., sin(a) * vG.x) * f; float h = bark(p), e = .07, fine = 1. - smoothstep(.30, 1.0, length(fwidth(p.xz)) + fwidth(p.y) * .3);
-        vec3 T = normalize(cross(N, vec3(.13, 1., .21))), B = cross(N, T); float hx = bark(p + vec3(-sin(a), 0., cos(a)) * e) - h, hy = bark(p + vec3(0., e, 0.)) - h; N = normalize(N - (T * hx + B * hy) * 4.6 * fine);
+        float a = vUv.x * 6.28318, f = 2.9 * uGrainOf / pow(vG.x, .6); vec3 p = vec3(cos(a) * vG.x, vUv.y * 6., sin(a) * vG.x) * f; float h = bark(p), e = .07, fine = 1. - smoothstep(.30, 1.0, length(fwidth(p.xz)) + fwidth(p.y) * .3);
+        vec3 T = normalize(cross(N, vec3(.13, 1., .21))), B = cross(N, T); float hx = bark(p + vec3(-sin(a), 0., cos(a)) * e) - h, hy = bark(p + vec3(0., e, 0.)) - h; N = normalize(N - (T * hx + B * hy) * uRelief * fine);
         float broad = vnoise(p * .33 + 4.), grain = vnoise(p * vec3(9., 3., 9.));
         vec3 base = mix(vec3(.016, .011, .008), mix(vec3(.098, .070, .050), vec3(.175, .150, .126), broad), smoothstep(.12, .88, h)) * (.72 + .56 * grain); float rough = .88;
         float lichen = smoothstep(.60, .70, vnoise(p * 1.05 + 31.) + .10 * (grain - .5)) * smoothstep(.45, .85, h); base = mix(base, vec3(.205, .225, .175) * (.7 + .6 * grain), lichen * .42);
@@ -225,24 +225,3 @@ export function createTree(shared, worldAt, legs, low) {
   }
 }
 
-// The same tree from far away, for the first view: it frames the eclipse and
-// carries the seven realms.
-export function createCanopy(shared, tips, low) {
-  const material = barkMaterial(shared, low, v(0.36, 0.95, 1.55))
-  const list = [], stems = []
-  const n = (x) => Math.max(4, Math.round(x * (low ? 0.55 : 1)))
-  const root = v(tips.foot.x, tips.foot.y, tips.foot.z), fork = v(...tips.fork)
-  list.push(limb([root, root.clone().lerp(fork, 0.4).add(v(1.0, 0, 0.6)), root.clone().lerp(fork, 0.75).add(v(-0.4, 0, 0)), fork], 1.75, 1.0, { along: n(110), around: n(36), flare: 1.1, ribs: 7 }))
-  // One bough for each realm. It leaves the trunk, bends under the weight, holds
-  // the stone from below and runs out into twigs behind it.
-  tips.at.forEach((tip, i) => {
-    const out = Math.sign(tip.x - fork.x) || 1, far = tip.distanceTo(fork), high = Math.min(1, Math.max(0.35, (tip.y - root.y) / (fork.y - root.y) - 0.10)), start = root.clone().lerp(fork, high)
-    const pts = [start, start.clone().lerp(tip, 0.30).add(v(0, 0.10 * far, 0.4)), start.clone().lerp(tip, 0.68).add(v(0, -0.02 * far, 0.2)), tip, tip.clone().add(v(out * (0.9 + rnd(i, 4)), 0.10, 0.2)), tip.clone().add(v(out * (2.0 + 1.4 * rnd(i, 4)), 0.75 + rnd(i, 6) * 0.6, 0.5))]
-    bough(list, stems, pts, 0.58, { r1: 0.02, low, seed: i * 2.3 + 1, from: 0.22, along: 72, around: 13, flare: 0.4, leaf: 0.40, levels: [{ count: 9, reach: 2.2, along: 16, around: 6, rise: 0.4 }, { count: 4, reach: 0.95, along: 7, around: 4, stems: 3 }] })
-  })
-  const mesh = new Mesh(mergeGeometries(list), material)
-  list.forEach((g) => g.dispose())
-  const leaves = foliage(shared, stems, { green: 0.5 })
-  mesh.add(leaves)
-  return { mesh, material, dispose() { for (const m of [mesh, leaves]) { m.geometry.dispose(); m.material.dispose() } } }
-}

@@ -121,11 +121,12 @@ const shapes = [
 const WIND = 0.62 // seconds to lift the hammer
 const FALL = 0.82 // and until it lands
 
-// An anvil on the king's ledge. Every blow of the hammer melts the last shape
+// An anvil in the middle of the rock, before the throne. Every blow of the hammer melts the last shape
 // and throws sparks that gather into the next one.
+export const FORGE = v(0, 0, -4.4)
 export function createForge(models, citadel, shared, low) {
   const group = new Group()
-  const place = v(2.35, 0, 1.0)
+  const place = FORGE.clone()
   place.y = citadel.ground(place.x, place.z)
   group.position.copy(place)
   const anvil = new Mesh(models.anvil, citadel.steel)

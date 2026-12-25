@@ -15,11 +15,20 @@ const moods = {
   experience: [0.45, 0, 0.8, 1], guide: [1, 0, 0.12, 0.5], contact: [0.8, 1, 0.35, 0.9], hall: [0.1, 0.6, 0.3, 0.5],
 }
 
+// The echo of a hall and the hiss behind the wind are long lists of noise. They are worked
+// out while the page loads, a piece at a time, so the first click has nothing to wait for.
+const kept = new Map()
+const recipes = {
+  echo(d) { let low = 0; const n = d.length; for (let i = 0; i < n; i++) { const k = i / n; low += ((Math.random() * 2 - 1) - low) * (0.75 - 0.62 * k); d[i] = low * (1 - k) ** 2.6 * Math.min(1, i / 400) } },
+  hiss(d) { let a = 0, b = 0, c = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; a = 0.99765 * a + w * 0.099; b = 0.963 * b + w * 0.2965; c = 0.57 * c + w * 1.0527; d[i] = (a + b + c + w * 0.1848) * 0.16 } }
+}
+const list = (kind, n, c, keep) => { const name = `${kind}:${n}:${c}`; let d = kept.get(name); if (d) { if (!keep) kept.delete(name); return d } d = new Float32Array(n); recipes[kind](d); if (keep) kept.set(name, d); return d }
+
 // All voices, on any audio context. dry goes straight out, wet through the hall.
 export function createVoices(ctx, dry, wet, shared = null) {
   const rate = ctx.sampleRate
   const noise = shared ?? ctx.createBuffer(1, rate * 3, rate)
-  if (!shared) { const d = noise.getChannelData(0); let a = 0, b = 0, c = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; a = 0.99765 * a + w * 0.099; b = 0.963 * b + w * 0.2965; c = 0.57 * c + w * 1.0527; d[i] = (a + b + c + w * 0.1848) * 0.16 } }
+  if (!shared) noise.copyToChannel(list('hiss', noise.length, 0), 0)
   const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; to && g.connect(to); return g }
   const filter = (type, f, q, to) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; to && n.connect(to); return n }
   const osc = (type, f, t, end, to) => { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); to && o.connect(to); o.start(t); if (end) o.stop(end); return o }
@@ -88,7 +97,7 @@ export function createVoices(ctx, dry, wet, shared = null) {
 // The hall that everything rings in.
 export function createHall(ctx, to, long = 3.4) {
   const n = Math.floor(ctx.sampleRate * long), b = ctx.createBuffer(2, n, ctx.sampleRate)
-  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let low = 0; for (let i = 0; i < n; i++) { const k = i / n; low += ((Math.random() * 2 - 1) - low) * (0.75 - 0.62 * k); d[i] = low * (1 - k) ** 2.6 * Math.min(1, i / 400) } }
+  for (let c = 0; c < 2; c++) b.copyToChannel(list('echo', n, c), c)
   const node = ctx.createConvolver()
   node.buffer = b
   node.connect(to)
@@ -247,6 +256,13 @@ const tune = () => {
 }
 
 export const sound = {
+  // While the page loads: everything that takes a moment.
+  async prepare() {
+    if (ctx || quiet) return
+    for (const [kind, long, c] of [['echo', 3.4, 0], ['echo', 3.4, 1], ['echo', 4.2, 0], ['echo', 4.2, 1], ['hiss', 3, 0]]) { list(kind, Math.floor(48000 * long), c, true); await new Promise((r) => { setTimeout(r, 30) }) }
+  },
+  // The finger is on the button: everything is put together before it lets go.
+  poise() { if (!ctx && !quiet) try { build() } catch { ctx = null } },
   // Has to run inside a click.
   start() {
     gone = false

@@ -6,17 +6,7 @@ const m = new Matrix4()
 const a = v(0, 0, 0), b = v(0, 0, 0), c = v(0, 0, 0), d = v(0, 0, 0), e = v(0, 0, 0)
 
 // How a hand is held: where its fingers point and where its palm looks.
-const turned = (fingers, palm) => { const Y = v(...fingers).normalize().negate(), Z = v(...palm); Z.addScaledVector(Y, -Z.dot(Y)).normalize(); return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(v(0, 0, 0).crossVectors(Y, Z), Y, Z)) }
-export const STAFF = v(0.468, 0, 0.236)
-export const poses = {
-  staff: { at: v(0.500, 1.232, 0.158), hand: turned([-0.10, -0.04, 1], [-1, 0, -0.10]), out: v(0.55, -1, -0.45) },
-  rest: { at: v(-0.318, 0.852, 0.052), hand: turned([-0.06, -1, 0.16], [0.86, 0.02, -0.42]), out: v(-0.45, -0.2, -1) },
-  offer: { at: v(-0.500, 1.150, 0.240), hand: turned([-0.52, 0.10, 0.85], [0.06, 1, 0.02]), out: v(-0.45, -1, -0.35) },
-  // The hand that tells the hammer when to fall.
-  ready: { at: v(-0.300, 1.160, 0.330), hand: turned([0.05, 0.62, 0.80], [0.10, -0.75, 0.62]), out: v(-0.75, -1, -0.10) },
-  raised: { at: v(-0.310, 1.520, 0.270), hand: turned([-0.05, 0.96, 0.30], [0.12, -0.30, 0.95]), out: v(-0.95, -0.65, 0) },
-  struck: { at: v(-0.235, 1.060, 0.395), hand: turned([0.10, -0.42, 0.90], [0.05, -0.90, -0.42]), out: v(-0.80, -1, -0.20) },
-}
+export const turned = (fingers, palm) => { const Y = v(...fingers).normalize().negate(), Z = v(...palm); Z.addScaledVector(Y, -Z.dot(Y)).normalize(); return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(v(0, 0, 0).crossVectors(Y, Z), Y, Z)) }
 
 // One arm of three pieces, always bent the way an elbow bends. side: 1 is his left.
 export function createArm(models, material, side, hand) {

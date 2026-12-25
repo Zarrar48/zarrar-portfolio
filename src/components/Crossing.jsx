@@ -21,7 +21,7 @@ export default function Crossing() {
     <div className={`crossing${on ? ' on' : ''}`} style={{ '--tint': to.tint }} aria-hidden="true">
       <Mark of={to.id} size={58} />
       <svg className="runes" viewBox={`-2 -2 ${wide + 4} 28`} style={{ '--wide': wide }}>
-        {['halo', 'cut'].map((kind) => <g key={kind} className={kind}>{row.map(([d, x], i) => <path key={x} d={d} transform={`translate(${x} 0)`} pathLength="1" style={{ '--i': i }} />)}</g>)}
+        {['halo', 'halo near', 'halo close', 'cut'].map((kind) => <g key={kind} className={kind}>{row.map(([d, x], i) => <path key={x} d={d} transform={`translate(${x} 0)`} pathLength="1" style={{ '--i': i }} />)}</g>)}
       </svg>
       <b>{to.myth}</b>
       <span>{to.name}</span>

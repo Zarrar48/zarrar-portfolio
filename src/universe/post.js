@@ -1,4 +1,4 @@
-import { noise, uNoise } from './glsl'
+import { noise, uGrain, uNoise } from './glsl'
 import { HalfFloatType, LinearFilter, Mesh, OrthographicCamera, PlaneGeometry, RGBAFormat, RGBFormat, Scene, ShaderMaterial, UnsignedInt101111Type, Vector2, Vector3, WebGLRenderTarget } from 'three'
 
 const vert = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }'
@@ -51,8 +51,8 @@ export class Post {
         c += 2. * (texture2D(map, vUv + px * vec2(-.5, .5)).rgb + texture2D(map, vUv + px * vec2(.5)).rgb + texture2D(map, vUv + px * vec2(.5, -.5)).rgb + texture2D(map, vUv + px * vec2(-.5)).rgb);
         gl_FragColor = vec4(texture2D(base, vUv).rgb + c / 12. * .92, 1.);
       }`)
-    this.last = pass({ map: { value: null }, bloom: { value: null }, time: { value: 0 }, rush: { value: 0 }, dark: { value: 0 }, ride: { value: 0 }, wing: { value: 0 }, out_: { value: 0 }, uNoise, tint: { value: new Vector3() }, glow: { value: 0.2 }, aspect: { value: 1 }, px: { value: new Vector2() } }, `
-      varying vec2 vUv; uniform sampler2D map, bloom; uniform float time, rush, dark, glow, aspect, ride, out_, wing; uniform vec2 px; uniform vec3 tint;
+    this.last = pass({ map: { value: null }, bloom: { value: null }, time: { value: 0 }, rush: { value: 0 }, dark: { value: 0 }, ride: { value: 0 }, wing: { value: 0 }, out_: { value: 0 }, uNoise, uGrain, tint: { value: new Vector3() }, glow: { value: 0.2 }, shine: { value: 1 }, aspect: { value: 1 }, px: { value: new Vector2() } }, `
+      varying vec2 vUv; uniform sampler2D map, bloom; uniform float time, rush, dark, glow, shine, aspect, ride, out_, wing; uniform vec2 px; uniform vec3 tint;
       ${noise}
       // Mist that rolls towards the visitor. Two layers grow and take turns, so it
       // never stops moving. x: how thick it is, y: the light in it.
@@ -98,7 +98,7 @@ export class Post {
           }
         }
         if (rush > .02) { float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); vec2 s = v * rush * (.05 + r * .35); c = vec3(0.); for (int i = 0; i < 10; i++) c += texture2D(map, vUv - s * (float(i) + j) * .1).rgb; c *= .1; }
-        c += texture2D(bloom, vUv).rgb * glow;
+        if (shine > 0.) c += texture2D(bloom, vUv).rgb * glow;
         // Between two worlds the mist closes in from the sides, and parts again in the
         // middle, where the next place already waits.
         if (ride > .001) {
@@ -142,11 +142,14 @@ export class Post {
   finish(time, rush, dark, ride = 0, tint = null, leaving = false, wing = 0) {
     const { screen, down, up } = this
     const run = (m, from, to, k = 1) => { m.uniforms.map.value = from.texture; m.uniforms.px.value.set(k / from.width, k / from.height); screen.draw(m, to) }
-    run(this.bright, this.picture, down[0])
-    for (let i = 1; i < LEVELS; i++) run(this.shrink, down[i - 1], down[i])
     let from = down[LEVELS - 1]
-    for (let i = LEVELS - 2; i >= 0; i--) { this.grow.uniforms.base.value = down[i].texture; run(this.grow, from, up[i]); from = up[i] }
     const u = this.last.uniforms
+    u.shine.value = this.plain ? 0 : 1
+    if (!this.plain) {
+      run(this.bright, this.picture, down[0])
+      for (let i = 1; i < LEVELS; i++) run(this.shrink, down[i - 1], down[i])
+      for (let i = LEVELS - 2; i >= 0; i--) { this.grow.uniforms.base.value = down[i].texture; run(this.grow, from, up[i]); from = up[i] }
+    }
     u.map.value = this.picture.texture; u.bloom.value = from.texture
     u.time.value = time; u.rush.value = rush; u.dark.value = dark; u.ride.value = ride; u.wing.value = wing; u.out_.value = leaving ? 1 : 0
     if (tint) u.tint.value.set(tint.r, tint.g, tint.b)

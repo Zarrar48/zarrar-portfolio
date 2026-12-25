@@ -1,12 +1,14 @@
-import { Data3DTexture, LinearFilter, RedFormat, RepeatWrapping, UnsignedByteType } from 'three'
+import { Data3DTexture, HalfFloatType, LinearFilter, Mesh, OrthographicCamera, PlaneGeometry, RedFormat, RepeatWrapping, RGBAFormat, Scene, ShaderMaterial, UnsignedByteType, WebGL3DRenderTarget } from 'three'
 
 // Shader building blocks shared by everything in the universe.
 export const noise = /* glsl */ `
-uniform highp sampler3D uNoise;
+uniform highp sampler3D uNoise, uGrain;
 float hash(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 vec3 hash3(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
 float vnoise(vec3 p) { vec3 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); return textureLod(uNoise, (i + f + .5) / 64., 0.).r; }
-float fbm3(vec3 p) { return (vnoise(p) * .5 + vnoise(p * 2.03 + 7.1) * .25 + vnoise(p * 4.12 + 21.5) * .125) / .875; }
+// Three sizes of noise in one look (see grain), and how it rises along each axis over a quarter of a unit.
+float fbm3(vec3 p) { return textureLod(uGrain, p / 16., 0.).r; }
+vec3 rise(vec3 p) { return textureLod(uGrain, p / 16., 0.).gba; }
 float fbm(vec3 p) { return fbm3(p) * .875 + vnoise(p * 8.37 + 50.7) * .0625 + vnoise(p * 16.98 + 110.) * .03125; }
 float ridged(vec3 p) { vec4 n = 1. - abs(vec4(vnoise(p), vnoise(p * 2.07 + 4.3), vnoise(p * 4.28 + 13.2), vnoise(p * 8.87 + 31.6)) * 2. - 1.); return dot(n, vec4(.5, .25, .125, .0625)); }`
 
@@ -18,6 +20,34 @@ const map = new Data3DTexture(grid, 64, 64, 64)
 Object.assign(map, { format: RedFormat, type: UnsignedByteType, minFilter: LinearFilter, magFilter: LinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping, wrapR: RepeatWrapping, unpackAlignment: 1, needsUpdate: true })
 export const uNoise = { value: map }
 
+// The grain of stone, wood and iron is three sizes of noise on top of each other, and
+// its slope takes four times that. It is worked out once here, for a block of 16 units
+// that repeats, so a surface needs one look instead of twelve.
+export const uGrain = { value: null }
+export function grain(renderer, low) {
+  const size = low ? 96 : 128
+  const target = new WebGL3DRenderTarget(size, size, size, { depthBuffer: false, format: RGBAFormat, type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping, generateMipmaps: false })
+  target.texture.wrapR = RepeatWrapping
+  const material = new ShaderMaterial({
+    uniforms: { uNoise, uLayer: { value: 0 } }, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy * 2., 0., 1.); }',
+    fragmentShader: `uniform highp sampler3D uNoise; uniform float uLayer; varying vec2 vUv;
+      float one(vec3 p, float n) { vec3 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); vec3 a = mod(i, n), b = mod(i + 1., n); // the corners of the last cell are those of the first
+        #define at(x, y, z) texelFetch(uNoise, ivec3(x, y, z), 0).r
+        return mix(mix(mix(at(a.x, a.y, a.z), at(b.x, a.y, a.z), f.x), mix(at(a.x, b.y, a.z), at(b.x, b.y, a.z), f.x), f.y), mix(mix(at(a.x, a.y, b.z), at(b.x, a.y, b.z), f.x), mix(at(a.x, b.y, b.z), at(b.x, b.y, b.z), f.x), f.y), f.z); }
+      float whole(vec3 p) { return (one(p, 16.) * .5 + one(p * 2. + 7., 32.) * .25 + one(p * 4. + 21., 64.) * .125) / .875; }
+      void main() { vec3 p = vec3(vUv, uLayer) * 16.; float s = whole(p); gl_FragColor = vec4(s, vec3(whole(p + vec3(.25, 0., 0.)), whole(p + vec3(0., .25, 0.)), whole(p + vec3(0., 0., .25))) - s); }`,
+  })
+  const quad = new Mesh(new PlaneGeometry(1, 1), material), scene = new Scene().add(quad), camera = new OrthographicCamera()
+  quad.frustumCulled = false
+  for (let i = 0; i < size; i++) { material.uniforms.uLayer.value = (i + 0.5) / size; renderer.setRenderTarget(target, i); renderer.render(scene, camera) }
+  renderer.setRenderTarget(null)
+  quad.geometry.dispose()
+  material.dispose()
+  uGrain.value = target.texture
+  return target
+}
+
 // The sky is one function, so the black holes can bend the very same sky.
 export const skyColour = /* glsl */ `
 uniform samplerCube uSkyMap; uniform vec3 uTop, uLow, uGlow, uSun; uniform float uVeins, uDance;
@@ -27,8 +57,9 @@ vec3 skyColour(vec3 d) {
   c += mix(uLow, uGlow * .34 + .05, m.r * .6) * m.r * m.r * .95;
   float near = max(dot(d, uSun), 0.);
   c += uGlow * (pow(near, 5.) * .018 + pow(near, 40.) * .04) * (.3 + 1.3 * m.r);
-  // Northern lights: folded curtains that hang over the horizon.
-  if (uVeins > .001) { float az = atan(d.x, d.z), w = texture(uSkyMap, normalize(vec3(d.x, .22, d.z))).r, h = d.y - .05 - .34 * w - .05 * sin(az * 5. + w * 9.); float ray = .62 + .38 * sin(az * 46. + w * 30. + uDance) * sin(az * 17. - w * 12.);
+  // Northern lights: folded curtains that hang over the horizon. They follow a soft picture
+  // of the clouds: every small wisp would draw a hard line up the sky.
+  if (uVeins > .001) { float az = atan(d.x, d.z), w = textureLod(uSkyMap, normalize(vec3(d.x, .22, d.z)), log2(float(textureSize(uSkyMap, 0).x)) - 4.6).r, h = d.y - .05 - .34 * w - .05 * sin(az * 5. + w * 9.); float ray = .62 + .38 * sin(az * 46. + w * 30. + uDance) * sin(az * 17. - w * 12.);
     float lit = smoothstep(-.015, .03, h) * exp(-max(h, 0.) * 5.2) * ray * smoothstep(.12, .55, w); c += mix(vec3(.10, .62, .46), vec3(.20, .22, .62), smoothstep(.02, .42, h)) * lit * uVeins * .30; }
   #ifndef PLAIN
     vec3 q = d * 130., i = floor(q), s = hash3(i); c += vec3(1., .96, .9) * step(.982, s.x) * smoothstep(.40, .0, length(fract(q) - .3 - s * .4)) * s.y * s.y * .8;
