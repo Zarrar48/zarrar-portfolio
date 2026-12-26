@@ -63,9 +63,14 @@ const mountainMaterial = (uniforms, low) => new ShaderMaterial({
       float gully = 1. - abs(vnoise(vec3((round_ + bend_) * .060, vP.y * .010, 1.)) * 2. - 1.), rill = 1. - abs(vnoise(vec3((round_ + bend_ * .6) * .19, vP.y * .022, 5.)) * 2. - 1.); gully = gully * gully * .7 + rill * rill * .3;
       float level = vP.z < brink(vP.x) ? ${HIGH.toFixed(1)} : ${LOW.toFixed(1)}, high = vP.y - (level * .55 - 18.);
       rock *= .62 + .75 * (1. - gully) + .25 * (band - .5);
-      float snow = smoothstep(.44, .66, M.y * .52 + N.y * .26 + (s - .5) * .40 + (s2 - .5) * .16 + (gully - .42) * .34 + smoothstep(-55., 85., high) * .34 - .10);
+      // Snow lies where the ground is flat enough to hold it, and slides into the gullies. On a steep wall only the ledges of the beds carry a line of it.
+      float drift = vnoise(vec3((round_ + bend_ * .3) * .34, vP.y * .045, 9.)), beds = fbm3(vec3(vP.x * .016, vP.y * .17 + s * 1.6, vP.z * .016)), steep = smoothstep(.60, .26, N.y + (s - .5) * .24), fine_ = smoothstep(620., 160., dist);
+      float lie_ = M.y * .55 + N.y * .34 + (drift - .5) * .16 + (s2 - .5) * .16 + (gully - .42) * .42 + smoothstep(-55., 85., high) * .30 - .06, wall_ = M.y * 1.05 + (gully - .40) * .55 + (beds - .5) * .5 + (s2 - .5) * .22 + smoothstep(-20., 130., high) * .22 + .10;
+      float snow = mix(smoothstep(.42, .66, lie_), smoothstep(.46, .84, wall_) * .80, steep);
+      // The bare rock shows its beds, cracks and wet streaks.
+      float crack = smoothstep(.06, .0, abs(vnoise(vec3((round_ + bend_) * .11, vP.y * .035, 3.)) - .5)) + .7 * smoothstep(.05, .0, abs(beds - .5)); rock *= (.55 + .95 * beds) * (.72 + .6 * s2) * (1. - .45 * crack * fine_); rock = mix(rock, rock * vec3(1.18, 1.02, .86), smoothstep(.45, .7, s));
       // Dark woods on the lower slopes
-      float wood = smoothstep(.46, .60, fbm3(vP * .035 + 9.) + (N.y - .55) * .5 - gully * .22) * smoothstep(38., -8., high + (s - .5) * 50.) * smoothstep(5., 14., vP.y - level), tops = vnoise(vP * vec3(.95, .42, .95)); rock = mix(rock, mix(vec3(.0035, .008, .0065), vec3(.017, .032, .024), tops), wood * .92); snow *= 1. - wood * (.86 - .25 * tops); float tide = vP.y - level + (s2 - .5) * 3.; snow *= smoothstep(3., 9., tide + (s - .5) * 8.); vec3 base = mix(rock, vec3(.40, .45, .53), snow) * mix(.5, 1.1, s) * mix(.38, 1., smoothstep(.2, 4.5, tide));
+      float wood = smoothstep(.46, .60, fbm3(vP * .035 + 9.) + (N.y - .55) * .5 - gully * .22) * smoothstep(38., -8., high + (s - .5) * 50.) * smoothstep(5., 14., vP.y - level), tops = vnoise(vP * vec3(.95, .42, .95)); rock = mix(rock, mix(vec3(.0035, .008, .0065), vec3(.017, .032, .024), tops), wood * .92); snow *= 1. - wood * (.86 - .25 * tops); float tide = vP.y - level + (s2 - .5) * 3.; snow *= smoothstep(3., 9., tide + (s - .5) * 8.); vec3 base = mix(rock, vec3(.40, .45, .53) * (.86 + .22 * drift * fine_), snow) * mix(.62, 1.06, s) * mix(.38, 1., smoothstep(.2, 4.5, tide));
       float key = max(dot(M, normalize(vec3(-.62, .52, -.34))), 0.), warm = pow(max(dot(M, normalize(vec3(-.17, .30, .92))), 0.), 2.), above = max(M.y * .5 + .5, 0.);
       vec3 c = base * (vec3(.62, .80, 1.) * key * 1.15 + uGlow * warm * .34 + vec3(.022, .080, .074) * above * uVeins + vec3(.012, .019, .028)) * mix(vec3(1.), vec3(.38, .25, .20), uDusk);
       // The sea breaks at its foot, and a thin breath of spray stands over it.

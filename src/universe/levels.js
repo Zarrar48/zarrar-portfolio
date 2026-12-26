@@ -17,13 +17,13 @@ const plain = (g) => (g.index ? g.index.array : Uint32Array.from({ length: g.att
 
 // The simpler versions are made in a thread of their own. Where there is none, here.
 let thread, jobs = 0
-const open_ = new Map(), sent = new Map() // what is asked for, and the corners the thread has: number
-const alone = (e) => { e?.preventDefault?.(); thread?.terminate(); thread = null; sent.clear(); for (const { job, done } of open_.values()) done(simpler(job)); open_.clear() }
+const waiting = [], open_ = new Map(), sent = new Map() // what is asked for, and the corners the thread has: number
+const alone = (e) => { e?.preventDefault?.(); thread?.terminate(); thread = null; sent.clear(); for (const { job, done } of open_.values()) done(simpler(job)); open_.clear(); waiting.splice(0).forEach((go) => go()) }
 function ask(g, index, scale) {
   if (thread === undefined) {
     try {
       thread = new Worker(new URL('./coarser.js', import.meta.url), { type: 'module' })
-      thread.onmessage = ({ data }) => { open_.get(data.id)?.done(data.made); open_.delete(data.id) }
+      thread.onmessage = ({ data }) => { open_.get(data.id)?.done(data.made); open_.delete(data.id); if (open_.size < 12) waiting.splice(0).forEach((go) => go()) }
       thread.onerror = alone
     } catch { thread = null }
   }
@@ -33,9 +33,11 @@ function ask(g, index, scale) {
     const id = jobs++, known = sent.has(at)
     if (!known) sent.set(at, id)
     open_.set(id, { job, done })
-    thread.postMessage({ id, of: sent.get(at), box: job.box, index, scale, ...(known ? {} : { P: job.P, N: job.N }) })
+    try { thread.postMessage({ id, of: sent.get(at), box: job.box, index, scale, ...(known ? {} : { P: job.P, N: job.N }) }) } catch { alone() } // no memory left for a copy
   })
 }
+// Everything that is asked for lies in memory twice until it is done, so not too much of it at once.
+const drained = () => (open_.size > 24 ? new Promise((go) => { waiting.push(go) }) : null)
 const forget = (corners) => { const drop = [...corners].filter((at) => sent.has(at)).map((at) => sent.get(at)); if (thread && drop.length) thread.postMessage({ drop }); for (const at of corners) sent.delete(at) }
 
 // The list of triangles goes to the graphics card and is let go here.
@@ -144,7 +146,7 @@ export class Levels {
       if (o.isInstancedMesh) o.userData.scale = around(o)
       const heavy = (sizeOf(g) / 3) * (o.isInstancedMesh ? o.count : 1)
       for (const part of (heavy > 1500 && cut(o)) || [o]) { if (part.isInstancedMesh && part !== o) part.userData.scale = around(part); this.add(part, open) }
-      yield
+      yield drained()
     }
   }
 
@@ -167,6 +169,9 @@ export class Levels {
     delete g.userData.list
     this.list.push({ mesh, steps, at: 0, mask: mesh.layers.mask, gone: false, version: instanced ? mesh.instanceMatrix.version : 0, sphere: instanced ? mesh.boundingSphere : g.boundingSphere, one: instanced ? g.boundingSphere.radius * (mesh.userData.scale || 1) : g.boundingSphere.radius })
   }
+
+  // The thread and everything it still holds are let go. If more is asked for, a new one starts.
+  done() { if (!open_.size) { thread?.terminate(); thread = undefined; sent.clear() } }
 
   // Waits until all the simpler versions of something are there.
   async ready(object) {

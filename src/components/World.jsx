@@ -7,7 +7,7 @@ import { again } from '../again'
 import { sound } from '../sound'
 import { showFine, tuning } from '../tuning'
 
-export default function World({ api, onLit, onLand, onReady, onFail, resting, ...events }) {
+export default function World({ api, onLit, onPart, onReady, onFail, resting, swift, ...events }) {
   const canvas = useRef(null)
   const tags = useRef(null)
   const latest = useRef(events)
@@ -28,7 +28,7 @@ export default function World({ api, onLit, onLand, onReady, onFail, resting, ..
         made = await createUniverse({
           canvas: canvas.current, tags: tags.current, projects, skills, services, jobs, icons, still: isStill(), closed: () => gone, undone, picture: again.light ? 'low' : tuning.now.picture, detail: tuning.now, onFine: showFine, play: (...how) => sound.play(...how),
           onLit: () => !gone && onLit(),
-          onLand: (n) => !gone && onLand(n),
+          onProgress: (part) => !gone && onPart(part), swift,
           onStop: on('onStop'), onLayer: on('onLayer'), onWorld: on('onWorld'), onSkill: on('onSkill'), onWear: on('onWear'), onHot: on('onHot'), onStep: on('onStep'), onAir: on('onAir'), onHeavy: on('onHeavy'),
         })
         if (gone || !made) { made?.destroy(); return }
@@ -44,8 +44,7 @@ export default function World({ api, onLit, onLand, onReady, onFail, resting, ..
         return
       }
       again.went()
-      onLand(projects.length)
-      // The last mark burns for a moment before the name appears.
+      // He looks up for a moment before the name appears.
       setTimeout(() => !gone && onReady(), isStill() ? 300 : 900)
     }
     // If the device takes the graphics card away, the world is built once more, in its lightest

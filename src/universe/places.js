@@ -16,16 +16,17 @@ const dusk = () => ({ top: new Color('#0a1016'), low: new Color('#1a2430'), glow
 
 // It stands behind the throne, in the gap of the rock.
 export const HERO_HOLE = { at: v(-1, 13, -122), size: 7.6, x: 0.13, z: -0.16 }
+const HIGH_HOLE = { ...HERO_HOLE, at: v(-1, 43, -122) } // on a narrow screen it stands over the throne
 
 // The World Tree stands before the king, and each realm lies on a great bough of its own,
 // in the order of the map: seen from the throne, from the lowest bough on the left over the
 // crown to the lowest on the right. A hanging way leads there from his ledge, and on from each to the next.
-const seats = [[114, 1, 130], [78, 14, 113], [36, 26, 104], [-10, 34, 90], [-56, 27, 104], [-98, 14, 108], [-132, 2, 82]]
+const seats = [[114, 1, 130], [83, 12, 115], [50, 23, 107], [16, 31, 97], [-18, 34, 91], [-52, 28, 103], [-86, 18, 109], [-118, 8, 99], [-142, -1, 74]]
 export const realmAt = (n) => Array.from({ length: n }, (_, i) => v(...seats[i % seats.length]))
 
 // How far the stone of each place reaches from its middle, so that all of it stands on
 // solid ground.
-export const stoneOf = { loralaiops: 5.55, 'kaamlo-web': 5.8, 'kaamlo-android': 6.15, inkrush: 5.55, nafaflow: 5.75, 'campus-connect': 5.75, 'fusion-trail': 6.1 }
+export const stoneOf = { loralaiops: 5.55, 'kaamlo-web': 5.8, 'kaamlo-android': 6.15, inkrush: 5.55, nafaflow: 5.75, 'campus-connect': 5.75, 'fusion-trail': 6.1, privacyguard: 5.75, 'request-stop': 6.0 }
 
 // How each project is seen, on arrival and from close by: how far round it, how high,
 // how much of it, and the middle of the picture (right and up).
@@ -39,6 +40,8 @@ const looks = {
   nafaflow: [[0.08, 0.09, 6.4, 0.2, 1.6], [-0.50, 0.14, 5.0, 0.6, 1.4]],
   'campus-connect': [[0, 0.17, 6.0, 0, 1.2], [-0.56, 0.28, 5.3, 0, 0.3]],
   'fusion-trail': [[-0.12, 0.08, 6.2, 0, 1.4], [0.48, 0.10, 5.0, 0.2, 0.8]],
+  privacyguard: [[0.08, 0.10, 6.1, 0, 1.2], [-0.42, 0.14, 5.2, 0, 0.9]],
+  'request-stop': [[-0.08, 0.15, 6.9, 0, 1.6], [0.46, 0.18, 5.2, 0, 0.6]],
 }
 
 // Where everything is, and how each stop on the page is seen.
@@ -55,7 +58,7 @@ export function createPlaces({ projects, jobs, forge, eyes }) {
     const fit = (r, share) => (wide ? Math.max(r / (share * half), r / (0.62 * half * aspect)) : Math.max(r / (0.86 * half * aspect), r / (0.42 * half)))
     const base = { kind, n, world: -1, open: 0, ox: 0, oy: 0, near: 0, end: 0, hole: null, ride: null, veins: 0.6, amb: 0.3 }
     const low = wide ? 0 : -0.225
-    if (kind === 'hero') return { ...base, c: wide ? by(-0.90, 1.75, 0) : by(0, 1.75, 0), dist: wide ? 7.6 : 9.0, az: wide ? 0.16 : 0.05, el: -0.02, near: 1, hole: HERO_HOLE, sky: dusk(), key: v(-0.42, 0.62, 0.72).normalize(), keyCol: new Color(3.3, 2.35, 1.6), rim: HERO_HOLE.at.clone().normalize(), rimCol: new Color(5.2, 2.9, 1.4), veins: 0.22, oy: wide ? 0 : -0.15 }
+    if (kind === 'hero') return { ...base, c: wide ? by(-1.30, 1.75, 0) : by(0, 1.75, 0), dist: wide ? 7.6 : 9.0, az: wide ? 0.16 : 0.05, el: -0.02, near: 1, hole: wide ? HERO_HOLE : HIGH_HOLE, sky: dusk(), key: v(-0.42, 0.62, 0.72).normalize(), keyCol: new Color(3.3, 2.35, 1.6), rim: HERO_HOLE.at.clone().normalize(), rimCol: new Color(5.2, 2.9, 1.4), veins: 0.22, oy: wide ? 0 : -0.15 }
     // Beside a bowl of fire, with the northern lights over the mountains.
     if (kind === 'contact') return { ...base, c: wide ? by(-0.62, 1.36, 0.3) : by(-0.68, 1.50, 0.3), dist: wide ? Math.max(5.0, 8.5 / aspect) : Math.max(5.2, 1.22 / (half * aspect)), az: wide ? 0.40 : 0.02, el: -0.01, ox: wide ? 0.25 : 0, oy: wide ? 0 : -0.235, end: 1, sky: { top: new Color('#050a12'), low: new Color('#1a3440'), glow: new Color('#4f8f96') }, key: v(-0.62, 0.42, 0.66).normalize(), keyCol: new Color(2.9, 1.75, 1.0), rim: v(-0.35, 0.55, -0.75).normalize(), rimCol: new Color(0.85, 2.1, 2.2), amb: 0.30, veins: 1.9 }
     if (kind === 'service') {

@@ -13,8 +13,10 @@ const names = {
   'kaamlo-web': ['market square', 'the town', 'kaamlo', 'kamlo', 'marketplace', 'plumber', 'city'],
   'kaamlo-android': ['three doors', 'three phones', 'android', 'phone app', 'mobile app', 'apk'],
   inkrush: ['drawing stone', 'slate', 'inkrush', 'ink rush', 'ink', 'drawing', 'game', 'pictionary'],
-  nafaflow: ['wheel of hours', 'nafaflow', 'nafa', 'salon', 'booking', 'appointment', 'appointments', 'webathon', 'hackathon'],
-  'campus-connect': ['shield hall', 'shields', 'campus', 'campus connect', 'university', 'department', 'student', 'students', 'clubs'],
+  nafaflow: ['wheel of hours', 'nafaflow', 'nafa', 'salon', 'booking', 'appointment', 'appointments'],
+  'campus-connect': ['shield hall', 'shields', 'campus', 'campus connect', 'university', 'community', 'student', 'students', 'clubs'],
+  privacyguard: ['sealed vault', 'vault', 'privacyguard', 'privacy guard', 'privacy safeguard', 'privacy', 'encryption', 'encrypt', 'cipher', 'ciphers', 'personal data'],
+  'request-stop': ['wayside stop', 'wagon', 'request stop', 'shopify store', 'streetwear', 'online store', 'ecommerce', 'hoodie', 'hoodies', 'clothes', 'fashion'],
   'fusion-trail': ['rune gate', 'fusion trail website', 'company website', 'company site', 'free tools', 'fusion site'],
 }
 
@@ -23,18 +25,22 @@ const tech = {
   csharp: ['C#', ['loralaiops', 'inkrush', 'nafaflow', 'campus-connect']],
   dotnet: ['.NET', ['loralaiops', 'inkrush', 'nafaflow', 'campus-connect', 'fusion-trail']],
   blazor: ['Blazor', ['loralaiops']],
-  react: ['React', ['inkrush', 'nafaflow', 'campus-connect']],
+  react: ['React', ['inkrush', 'nafaflow', 'campus-connect', 'privacyguard']],
   reactnative: ['React Native', ['kaamlo-android', 'kaamlo-web']],
   expo: ['Expo', ['kaamlo-android']],
   nextjs: ['Next.js', ['fusion-trail']],
-  typescript: ['TypeScript', ['kaamlo-web', 'kaamlo-android', 'inkrush', 'fusion-trail']],
+  typescript: ['TypeScript', ['kaamlo-web', 'kaamlo-android', 'inkrush', 'fusion-trail', 'privacyguard']],
   tailwind: ['Tailwind CSS', ['campus-connect']],
   signalr: ['SignalR', ['inkrush', 'nafaflow', 'campus-connect']],
   sqlserver: ['SQL Server', ['loralaiops', 'inkrush', 'nafaflow', 'campus-connect']],
-  sqlite: ['SQLite', ['kaamlo-android']],
+  sqlite: ['SQLite', ['privacyguard']],
+  python: ['Python', ['privacyguard']],
+  fastapi: ['FastAPI', ['privacyguard']],
+  shopify: ['Shopify', ['request-stop']],
+  liquid: ['Liquid', ['request-stop']],
   cloudflare: ['Cloudflare', ['campus-connect']],
 }
-const extra = { aws: 'AWS', s3: 'Amazon S3', stripe: 'Stripe', plaid: 'Plaid', webrtc: 'WebRTC', docker: 'Docker', linux: 'Linux', windows: 'Windows Server', jira: 'Jira', bitbucket: 'Bitbucket', git: 'Git', python: 'Python', fastapi: 'FastAPI', postgresql: 'PostgreSQL', postgres: 'PostgreSQL', mysql: 'MySQL', oracle: 'Oracle', flutter: 'Flutter', redis: 'Redis', redux: 'Redux' }
+const extra = { aws: 'AWS', s3: 'Amazon S3', stripe: 'Stripe', plaid: 'Plaid', webrtc: 'WebRTC', docker: 'Docker', linux: 'Linux', windows: 'Windows Server', jira: 'Jira', bitbucket: 'Bitbucket', git: 'Git', postgresql: 'PostgreSQL', postgres: 'PostgreSQL', mysql: 'MySQL', oracle: 'Oracle', flutter: 'Flutter', redis: 'Redis', redux: 'Redux' }
 const work = {
   aws: 'Zarrar hosts on AWS and added Amazon S3 file storage to a software product at Fusion Trail Solutions.',
   s3: 'Zarrar added Amazon S3 file storage to a software product at Fusion Trail Solutions.',
@@ -72,10 +78,6 @@ const open = (label, url) => ({ label, url })
 const mail = { label: 'Write an email', url: `mailto:${links.email}` }
 const resume = { label: 'Unroll the resume', mark: 'scroll', scroll: true }
 
-// As much of an answer as the raven says out loud: the first sentence or two. The recordings
-// are made from the same words (tools/voice/answers.mjs). A dot inside a word ends nothing.
-export const aloud = (text) => { const parts = text.split(/(?<=[.!?])\s+/); return parts[0].length < 70 && parts[1] ? `${parts[0]} ${parts[1]}` : parts[0] }
-
 export const starters = ['What has Zarrar built?', 'Which projects use SQL Server?', 'Can Zarrar host my app?', 'How do I get in touch?']
 
 // The first thing the raven says. It has watched where the visitor has been.
@@ -83,7 +85,7 @@ export function greet(seen) {
   const left = projects.filter((p) => !seen.includes(p.id))
   if (left.length === projects.length) return { text: 'You flew past the whole tree to get to me. Ask me something, or let me take you to the first project.', actions: [fly(left[0].id)] }
   if (left.length) return { text: `You haven't been to ${left[0].name} yet. Shall I take you there, or do you have a question first?`, actions: [fly(left[0].id)] }
-  if (!seen.includes('experience')) return { text: 'You have seen all seven projects, but not the four halls. Shall we fly to the Bifrost?', actions: [fly('experience')] }
+  if (!seen.includes('experience')) return { text: 'You have seen all nine projects, but not the four halls. Shall we fly to the Bifrost?', actions: [fly('experience')] }
   return { text: 'You have been everywhere, friend. Ask me how any of it was built.', actions: [] }
 }
 
@@ -92,7 +94,8 @@ function aboutProject(p, text, words) {
   const layer = p.layers.find((l) => has(text, words, clean(l.name).split(' ').filter((w) => w.length > 3)))
   if (has(text, words, ['database', 'data', 'sql', 'store', 'stored', 'storage', 'schema'])) {
     const d = p.layers.find((l) => l.kind === 'data') ?? p.layers.at(-1)
-    return { text: `${p.name} keeps its data in ${d.tech}. ${d.text}`, actions: [inside(p)] }
+    if (d.plan) return { text: `The interface of ${p.name} is finished. Its backend is a proposal: a .NET 10 API with SQL Server or PostgreSQL behind it.`, actions: [inside(p)] }
+    return { text: /SQL/.test(d.tech) ? `${p.name} keeps its data in ${d.tech.split(',')[0]}. ${d.text}` : `This is how it is in ${p.name}: ${d.text[0].toLowerCase()}${d.text.slice(1)}`, actions: [inside(p)] }
   }
   if (has(text, words, ['tech', 'stack', 'technology', 'technologies', 'built with', 'made with', 'framework', 'language', 'languages', 'backend', 'frontend', 'architecture', 'layers', 'inside'])) {
     return { text: `${p.name} has ${p.layers.length} layers: ${list(p.layers.map((l) => `${l.name} (${l.tech})`))}.`, actions: [inside(p)] }
@@ -105,7 +108,7 @@ function aboutProject(p, text, words) {
     return { text: p.links.length > 1 || !p.links[0][1].includes('contra') ? `You can open ${p.name} here.` : `${p.name} has no public link to try, but its full page is on Contra.`, actions: [...p.links.map(([l, u]) => open(l, u)), ...actions] }
   }
   if (has(text, words, ['role', 'team', 'alone', 'who built', 'teammate', 'responsible', 'part'])) return { text: `About ${p.name}, in Zarrar's words: "${p.role}"`, actions }
-  if (has(text, words, ['test', 'tests', 'tested', 'quality'])) return { text: `${p.name}: ${list(p.facts)}.`, actions }
+  if (has(text, words, ['test', 'tests', 'tested', 'quality'])) return { text: `${p.name}: ${p.facts.join('. ')}.`, actions }
   if (has(text, words, ['offline', 'internet'])) {
     const d = p.layers.find((l) => l.kind === 'device')
     if (d) return { text: d.text, actions }
@@ -125,7 +128,7 @@ export function answer(question, memory = {}) {
   if (ask('kaamlo', 'kamlo')) project = ask('android', 'mobile', 'phone', 'app') ? 'kaamlo-android' : 'kaamlo-web'
   else for (const id in names) if (!project && ask(...names[id])) project = id
   const techs = [...Object.keys(tech), ...Object.keys(extra)].filter((k) => words.some((w) => w === k || (k.length > 5 && close(w, k))))
-  if (/\bmongo|\bphp|laravel|\bjava\b|spring|angular|\bvue|django|ruby|\brust\b|golang|kubernetes|azure|firebase|wordpress|shopify|unity|swift|kotlin/.test(text) && !techs.length && !project) {
+  if (/\bmongo|\bphp|laravel|\bjava\b|spring|angular|\bvue|django|ruby|\brust\b|golang|kubernetes|azure|firebase|wordpress|unity|swift|kotlin/.test(text) && !techs.length && !project) {
     return { text: "That one isn't listed on this portfolio, so I can't say yes. The main tools are C#, ASP.NET Core, React, Next.js and SQL Server. Zarrar can tell you directly.", actions: [mail, fly('skills')] }
   }
 
@@ -185,7 +188,7 @@ export function answer(question, memory = {}) {
   }
   if (ask('payment', 'payments', 'billing', 'bank')) return { text: `${work.stripe} ${work.plaid}`, actions: [fly('experience')] }
   if (ask('project', 'projects', 'built', 'build', 'work', 'portfolio', 'best', 'favourite', 'favorite', 'planets', 'worlds', 'made', 'apps')) {
-    return { text: `Seven projects, each with a place of its own on the tree. They are ${list(projects.map((p) => p.name))}. LoralaiOps is a good first stop for business software, and InkRush is one you can play.`, actions: projects.map((p) => fly(p.id)) }
+    return { text: `Nine projects, each with a place of its own on the tree. They are ${list(projects.map((p) => p.name))}. LoralaiOps is a good first stop for business software, and InkRush is one you can play. PrivacyGuard is open source, and Request Stop shows a Shopify store.`, actions: projects.map((p) => fly(p.id)) }
   }
   if (memory.project && (ask('it', 'that', 'this', 'its') || words.length < 7)) {
     const reply = aboutProject(pick(memory.project), text, words)

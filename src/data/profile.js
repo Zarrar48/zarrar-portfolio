@@ -11,7 +11,7 @@ export const links = {
 }
 
 export const skills = [
-  { name: 'Interface', piece: 'crown', colour: '#6fb4ff', text: 'What people see and use.', tools: [['React', 'react'], ['Next.js', 'nextdotjs'], ['TypeScript', 'typescript'], ['Blazor', 'blazor'], ['Tailwind CSS', 'tailwindcss']] },
+  { name: 'Interface', piece: 'crown', colour: '#6fb4ff', text: 'What people see and use.', tools: [['React', 'react'], ['Next.js', 'nextdotjs'], ['TypeScript', 'typescript'], ['Blazor', 'blazor'], ['Tailwind CSS', 'tailwindcss'], ['Shopify and Liquid', 'shop']] },
   { name: 'Mobile', piece: 'gauntlet', colour: '#c08bff', text: 'Android, iOS and desktop builds.', tools: [['React Native', 'react'], ['Expo', 'expo'], ['Flutter', 'flutter']] },
   { name: 'API and live features', piece: 'breastplate', colour: '#6fe3bd', text: 'Rules, sign-in, calls and chat.', tools: [['C#', 'csharp'], ['ASP.NET Core', 'dotnet'], ['Entity Framework Core'], ['SignalR'], ['WebRTC', 'webrtc'], ['Python', 'python'], ['FastAPI', 'fastapi']] },
   { name: 'Payments and bank data', piece: 'belt', colour: '#ff7a62', text: 'Billing, webhooks and sync.', tools: [['Stripe', 'stripe'], ['Plaid']] },
@@ -24,14 +24,14 @@ export const services = [
   {
     name: 'Web apps and SaaS', mark: 'cairn',
     text: 'One product from the database to the interface, so nothing falls between two people.',
-    points: ['Database, API and web interface', 'Sign-in, roles, permissions and audit logs', 'Reports with Excel and PDF export', 'Offline use, with a sync when the connection returns'],
-    proof: [['loralaiops', 'LoralaiOps runs orders, stock and delivery'], ['campus-connect', 'Campus Connect has roles an admin can edit']],
+    points: ['Database, API and web interface', 'Sign-in, roles, permissions and audit logs', 'Reports with Excel and PDF export', 'Offline use, with a sync when the connection returns', 'Shopify themes the owner can edit without code'],
+    proof: [['loralaiops', 'LoralaiOps runs orders, stock and delivery'], ['campus-connect', 'Campus Connect has roles an admin can edit'], ['request-stop', 'Request Stop is a store on a theme I wrote']],
   },
   {
     name: 'APIs and integrations', mark: 'chain',
-    text: 'Clean .NET APIs, and the outside services your product depends on.',
-    points: ['REST APIs with ASP.NET Core', 'Stripe payments and subscription billing', 'Plaid bank transactions with webhooks and sync history', 'File storage on Amazon S3 or Cloudflare R2'],
-    proof: [['nafaflow', 'NafaFlow has 59 API operations'], ['experience', 'Plaid for a dental billing platform']],
+    text: 'Clean APIs in .NET or Python, and the outside services your product depends on.',
+    points: ['REST APIs with ASP.NET Core or FastAPI', 'Stripe payments and subscription billing', 'Plaid bank transactions with webhooks and sync history', 'File storage on Amazon S3 or Cloudflare R2'],
+    proof: [['nafaflow', 'NafaFlow has 59 API operations'], ['privacyguard', 'PrivacyGuard detects and locks personal data'], ['experience', 'Plaid for a dental billing platform']],
   },
   {
     name: 'Real-time features', mark: 'bolt',
@@ -42,7 +42,7 @@ export const services = [
   {
     name: 'Mobile apps', mark: 'tablet',
     text: 'Android and cross-platform apps that share their logic with the web.',
-    points: ['React Native, Expo and Flutter', 'One codebase for phone and web', 'Data kept on the phone, so it opens without a server', 'Stripe payments inside the app'],
+    points: ['React Native, Expo and Flutter', 'One codebase for phone and web', 'One app with a home for every kind of user', 'Stripe payments inside the app'],
     proof: [['kaamlo-android', 'Kaamlo Android is three apps in one'], ['kaamlo-web', 'Kaamlo Web runs on the same code']],
   },
   {
@@ -61,13 +61,17 @@ export const services = [
 
 // Where each skill was used. Skills without an entry only show their group.
 export const used = {
-  React: ['InkRush, NafaFlow and Campus Connect are built with it.', ['inkrush', 'nafaflow', 'campus-connect']],
+  React: ['InkRush, NafaFlow, Campus Connect and PrivacyGuard are built with it.', ['inkrush', 'nafaflow', 'campus-connect', 'privacyguard']],
   'Next.js': ['The Fusion Trail Solutions website runs on it.', ['fusion-trail']],
-  TypeScript: ['Used in both Kaamlo apps, InkRush and the Fusion Trail website.', ['kaamlo-web', 'inkrush', 'fusion-trail']],
+  TypeScript: ['Used in both Kaamlo apps, InkRush, PrivacyGuard and the Fusion Trail website.', ['kaamlo-web', 'inkrush', 'privacyguard', 'fusion-trail']],
   Blazor: ['LoralaiOps is a Blazor WebAssembly app that also works offline.', ['loralaiops']],
-  'Tailwind CSS': ['Styles Campus Connect in light and dark themes.', ['campus-connect']],
-  'React Native': ['Both Kaamlo apps share one React Native codebase. Also used at BUH Tech.', ['kaamlo-android', 'kaamlo-web', 'experience-4']],
-  Expo: ['Builds the Kaamlo Android app.', ['kaamlo-android']],
+  'Tailwind CSS': ['Styles Campus Connect and PrivacyGuard in light and dark themes.', ['campus-connect', 'privacyguard']],
+  'Shopify and Liquid': ['Request Stop runs on a theme written from scratch, with sections the owner can edit.', ['request-stop']],
+  Python: ['The detection and the ciphers of PrivacyGuard are written in it.', ['privacyguard']],
+  FastAPI: ['Runs the API of PrivacyGuard, on the computer of the person who uses it.', ['privacyguard']],
+  Docker: ['PrivacyGuard starts as a whole with one command.', ['privacyguard']],
+  'React Native': ['The interfaces of both Kaamlo apps share one React Native codebase. Also used at BUH Tech.', ['kaamlo-android', 'kaamlo-web', 'experience-4']],
+  Expo: ['Builds the interface of Kaamlo Android.', ['kaamlo-android']],
   'C#': ['The language behind LoralaiOps, InkRush, NafaFlow and Campus Connect.', ['loralaiops', 'inkrush', 'nafaflow']],
   'ASP.NET Core': ['Runs the APIs of LoralaiOps, InkRush, NafaFlow and Campus Connect.', ['loralaiops', 'inkrush', 'nafaflow']],
   SignalR: ['Keeps InkRush, NafaFlow and Campus Connect live, and carries calls and chat.', ['inkrush', 'nafaflow', 'campus-connect']],

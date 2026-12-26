@@ -1,7 +1,7 @@
 <!doctype html><meta charset="utf-8"><body style="margin:0;background:#345"><script>
 /* Works out two pictures for the free flight, once, so that no visitor has to:
    clouds: 8 clouds, 512 x 256 each. r: light from above, g: from the right, b: from the left, a: how thick.
-   leaves: 4 twigs of an ash, 512 x 512 each. r: light and shade, g: which leaf, b: how far out, a: shape.
+   leaves: 4 sprays of an ash, 512 x 512 each, growing upwards. r: light and shade, g: which leaf, b: how far out, a: shape.
    boughs: 2 boughs of a fir, 512 x 512 each, growing upwards. r: light and shade, g: which twig, b: snow, a: shape. */
 const NOISE = `float h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
 vec3 h33(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
@@ -42,25 +42,49 @@ void main(){vec2 u=(gl_FragCoord.xy-at)/vec2(512.,256.);u.y=1.-u.y;vec3 p=vec3(u
 }
 window.leaves = () => {
   const c = document.createElement('canvas'); c.width = c.height = 1024
-  const g = c.getContext('2d'); let n = 5; const rnd = () => { n = (n * 16807) % 2147483647; return n / 2147483647 }
-  const col = (r, h, d) => `rgb(${Math.max(0, Math.min(255, r))},${h},${d})`
+  const g = c.getContext('2d'); let n = 5; const rnd = () => { n = (n * 16807) % 2147483647; return n / 2147483647 }, some = (a, b) => a + (b - a) * rnd()
+  const col = (r, h, d) => `rgb(${Math.max(0, Math.min(255, Math.round(r)))},${h},${Math.round(d)})`
+  g.lineCap = 'round'
   const leaflet = (x, y, a, long, hue, far, lit) => {
-    g.save(); g.translate(x, y); g.rotate(a); const w = long * .23, sh = 105 + 80 * lit
-    const half = (s, k) => { g.fillStyle = col(sh * k, hue, far); g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(s * w * 1.15, long * .22, s * w * .95, long * .66, 0, long); g.closePath(); g.fill() }
-    half(1, 1.12); half(-1, .80); g.strokeStyle = col(sh * 1.35, hue, far); g.lineWidth = 1.1; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, long * .95); g.stroke()
-    g.strokeStyle = col(sh * .62, hue, far); g.lineWidth = .6; for (let i = 1; i < 6; i++) for (const s of [-1, 1]) { g.beginPath(); g.moveTo(0, long * i * .14); g.lineTo(s * w * .7, long * (i * .14 + .13)); g.stroke() }
+    g.save(); g.translate(x, y); g.rotate(a); const w = long * some(.20, .27), sh = 88 + 104 * lit, curl = some(-.12, .12) * long
+    const half = (s, k) => { g.fillStyle = col(sh * k, hue, far); g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(s * w * 1.2, long * .20, s * w * .95 + curl * .5, long * .68, curl, long); g.quadraticCurveTo(curl * .2, long * .5, 0, 0); g.fill() }
+    half(1, some(1.08, 1.24)); half(-1, some(.70, .86)); g.strokeStyle = col(sh * 1.32, hue, far); g.lineWidth = .8; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(curl * .2, long * .5, curl, long * .95); g.stroke()
     g.restore()
   }
-  const stem = (x, y, a, long, far) => {
-    const hue = Math.floor(rnd() * 255), bend = (rnd() - .5) * .5, lit = .25 + .75 * rnd(); g.save(); g.translate(x, y); g.rotate(a)
-    g.strokeStyle = col(70, hue, far); g.lineWidth = 2.2; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(bend * long * .3, long * .5, bend * long, long * .9); g.stroke()
-    const at = (t) => [2 * (1 - t) * t * bend * long * .3 + t * t * bend * long, 2 * (1 - t) * t * long * .5 + t * t * long * .9]
-    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { const [px, py] = at(.26 + i * .21); leaflet(px, py, -s * (1.05 - i * .10) + (rnd() - .5) * .3, long * (.40 - i * .025), hue, far, lit * (.8 + .3 * rnd())) }
-    const [px, py] = at(1); leaflet(px, py, -bend * .8, long * .40, hue, far, lit); g.restore()
+  // One leaf of an ash: a stalk with five to nine leaflets, which hang a little
+  const leaf = (x, y, a, long, far, lit) => {
+    const hue = Math.floor(rnd() * 255), bend = some(-.35, .35), pairs = 3 + Math.floor(rnd() * 2), all = []
+    g.save(); g.translate(x, y); g.rotate(a)
+    const at = (t) => [2 * (1 - t) * t * bend * long * .3 + t * t * bend * long, 2 * (1 - t) * t * long * .5 + t * t * long * .84]
+    for (let i = 0; i < pairs; i++) for (const s of [-1, 1]) { if (rnd() < .06) continue; all.push([at(.26 + (i * .62) / (pairs - 1)), -s * (1.12 - i * .16) + some(-.22, .22) - bend * .4, long * (.37 - i * .02) * some(.86, 1.12)]) }
+    all.push([at(1), -bend * .8 + some(-.15, .15), long * .38])
+    // Its shadow on what lies below
+    g.globalCompositeOperation = 'source-atop'; g.globalAlpha = .34; for (const [[px, py], q, l] of all) { g.save(); g.translate(px - 5, py + 6); g.rotate(q); g.fillStyle = 'rgb(10,120,120)'; g.beginPath(); g.ellipse(0, l * .5, l * .26, l * .56, 0, 0, 7); g.fill(); g.restore() }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'
+    g.strokeStyle = col(66 + 40 * lit, hue, far); g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(bend * long * .3, long * .5, bend * long, long * .84); g.stroke()
+    for (const [[px, py], q, l] of all) leaflet(px, py, q, l, hue, far, lit * some(.72, 1.12))
+    g.restore()
   }
+  /* A spray: one twig that forks, with leaves at the end of every fork. It grows upwards from the lower
+     edge, so that its outline is ragged and never round. */
   for (let k = 0; k < 4; k++) {
-    g.save(); g.beginPath(); g.rect((k % 2) * 512 + 2, Math.floor(k / 2) * 512 + 2, 508, 508); g.clip(); g.translate((k % 2) * 512 + 256, Math.floor(k / 2) * 512 + 256)
-    for (let ring = 0; ring < 4; ring++) { const N = [17, 15, 11, 6][ring]; for (let i = 0; i < N; i++) { const a = (i / N) * 6.283 + rnd() * .5 + ring, r = [118, 78, 38, 8][ring] * (.75 + .5 * rnd()), long = [122, 112, 104, 96][ring] * (.8 + .35 * rnd()); stem(-Math.sin(a) * r, Math.cos(a) * r, a + (rnd() - .5) * .8, long, 235 - ring * 0 - [0, 50, 100, 150][3 - ring]) } }
+    g.save(); g.beginPath(); g.rect((k % 2) * 512 + 3, Math.floor(k / 2) * 512 + 3, 506, 506); g.clip(); g.translate((k % 2) * 512 + 256, Math.floor(k / 2) * 512 + 508)
+    const ends = [], wood = [], fork = (x, y, a, long, thick, deep) => {
+      const b = a + some(-.22, .22), ex = x - Math.sin(b) * long, ey = y - Math.cos(b) * long
+      wood.push([deep, thick, x, y, x - Math.sin(a) * long * .5, y - Math.cos(a) * long * .5, ex, ey])
+      for (let t = deep ? .2 : .45; t < 1; t += deep > 1 ? .24 : .30) ends.push([x + (ex - x) * t, y + (ey - y) * t, b + (rnd() < .5 ? -1 : 1) * some(.5, 1.25)])
+      if (deep > 2) return ends.push([ex, ey, b])
+      const m = deep ? 2 : 3; for (let i = 0; i < m; i++) fork(ex, ey, b + ((i + .5) / m - .5) * some(1.7, 2.5), long * some(.62, .86), thick * .62, deep + 1)
+      if (rnd() < .8) { const t = some(.35, .7); fork(x + (ex - x) * t, y + (ey - y) * t, b + (rnd() < .5 ? -1 : 1) * some(.75, 1.2), long * some(.6, .8), thick * .55, deep + 1) }
+    }
+    fork(0, 0, some(-.12, .12), 118, 6, 0)
+    // From the back to the front: the back ones are dark, and lie further in
+    const all = ends.flatMap((e) => Array.from({ length: 2 }, () => [e[0] + some(-16, 16), e[1] + some(-16, 16), e[2] + some(-.7, .7), rnd()])).filter(([, y]) => y < -64).sort((p, q) => p[3] - q[3])
+    // The whole spray fits into its square: a leaf that ends at the edge would look cut with scissors.
+    const wide = Math.max(...all.map(([x]) => Math.abs(x))) + 66, high = Math.max(...all.map(([, y]) => -y)) + 66
+    g.scale(Math.min(1.25, 250 / wide), Math.min(1.25, 500 / high))
+    for (const [deep, thick, x, y, mx, my, ex, ey] of wood) { g.strokeStyle = `rgb(${50 + deep * 8},128,120)`; g.lineWidth = thick; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(mx, my, ex, ey); g.stroke() }
+    for (const [x, y, a, z] of all) { const out = Math.min(1, Math.hypot(x, y + 200) / 240); leaf(x, y, Math.PI - a + some(-.2, .2), some(58, 82) * (1 - .12 * out), 70 + 150 * Math.max(out * .8, z * .7), .10 + .90 * z ** .8 * some(.7, 1)) }
     g.restore()
   }
   return c.toDataURL('image/png').split(',')[1]

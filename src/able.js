@@ -39,3 +39,16 @@ export function able() {
     return measure(gl) < 14
   } catch { return false } finally { gl?.getExtension('WEBGL_lose_context')?.loseContext() }
 }
+
+// Can this browser draw in 3D at all? 'none': it does not know how. 'off': it knows, but
+// that is switched off or blocked on this device. The answer stays the same for the whole visit.
+let known
+export function webgl() {
+  if (known) return known
+  if (!window.WebGL2RenderingContext) return (known = 'none')
+  let gl = null
+  try { gl = document.createElement('canvas').getContext('webgl2') } catch { /* blocked */ }
+  known = gl ? 'yes' : 'off'
+  gl?.getExtension('WEBGL_lose_context')?.loseContext()
+  return known
+}

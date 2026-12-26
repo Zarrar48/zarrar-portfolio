@@ -8,7 +8,7 @@ import Taproot from './Taproot'
 import { Chat } from './Guide'
 import { jobs, links, services, skills } from '../data/profile'
 import { projects } from '../data/projects'
-import { inPart, onTree, paintings, scene } from '../data/paintings'
+import { inPart, layout, onTree, paintings, scene } from '../data/paintings'
 import { placeOf } from '../data/route'
 import { getScene, getShots } from '../data/shots'
 import { paintAll } from '../brush'
@@ -28,19 +28,19 @@ function Ways() {
   return <nav aria-label="Sections">{parts.map(([id, label]) => <a key={id} className="link" href={`#${id}`} aria-current={here === id || undefined} onClick={go(id)}>{label}</a>)}</nav>
 }
 
-// A phone gets the part around the subject, nearly square; every other screen the whole scene.
+// An upright screen gets the part around the subject, nearly square; every other one the whole scene.
 function Picture({ of }) {
   return (
     <picture>
-      <source type="image/avif" media="(max-width: 820px)" srcSet={scene(of, '-t.avif')} width="900" height="1019" />
+      <source type="image/avif" media="(max-aspect-ratio: 11/10)" srcSet={scene(of, '-t.avif')} width="900" height="1019" />
       <source type="image/avif" srcSet={`${scene(of, '-s.avif')} 1200w, ${scene(of, '.avif')} 1920w`} sizes="100vw" />
       <img src={scene(of, '-s.webp')} width="1920" height="1200" alt={paintings[of].alt} loading="lazy" decoding="async" />
     </picture>
   )
 }
 
-// The first broad strokes under a section, in the colours of its painting. They reach under
-// the sections above and below, so the page is one long canvas without a seam.
+// The first broad strokes under a section, in the colours of its painting. They stand still
+// with it, and reach under the sections above and below, so nowhere is there a seam.
 const Ground = ({ of }) => (
   <picture className="ground" aria-hidden="true">
     <source type="image/avif" media="(max-width: 700px)" srcSet={scene(`ground-${of}`, '-s.avif')} />
@@ -50,54 +50,58 @@ const Ground = ({ of }) => (
 
 // What the visitor is about to see, in one breath. The words heat up like iron in the forge
 // as the page moves; the browser ties them to the scroll by itself.
-const oath = 'I start with the data. Then comes the API that guards it, then the screens people use all day, and in the end the server it runs on. Below are seven projects I built or helped to build, from the order desk of an olive oil brand to a drawing game for twenty.'.split(' ')
+const oath = 'I start with the data. Then comes the API that guards it, then the screens people use all day, and in the end the server it runs on. Below are nine projects I built or helped to build, from the order desk of an olive oil brand to a drawing game for twenty.'.split(' ')
 const Oath = () => <section className="oath"><p>{oath.map((word, i) => <span key={i} style={{ '--w': (i / oath.length).toFixed(3) }}>{word} </span>)}</p></section>
 
-// A painting that is painted as it comes into view, and unpainted on the way back. Its fires
-// keep burning while it is finished.
+// A painting. Its place holds still while the page moves the brush, forth and back (brush.js).
+// Its fires burn while it is finished.
 function Painting({ of, children }) {
   return (
     <figure className="painting" data-ink data-painting={of}>
-      <Picture of={of} />
-      {paintings[of].fires.map(([x, y, s = 1]) => <i key={x} className="fire" style={{ '--x': `${x}%`, '--part': `${inPart(of, x).toFixed(1)}%`, top: `${y}%`, '--s': s, '--d': `${-x * 0.13}s` }}><u /><u /><u /></i>)}
-      {children}
+      <div className="frame"><div className="canvas">
+        <Picture of={of} />
+        {paintings[of].fires.map(([x, y, s = 1]) => <i key={x} className="fire" style={{ '--x': `${x}%`, '--part': `${inPart(of, x).toFixed(1)}%`, top: `${y}%`, '--s': s, '--d': `${-x * 0.13}s` }}><u /><u /><u /></i>)}
+        {children}
+      </div></div>
     </figure>
   )
 }
 // Where the words stand: across from the subject of the painting.
 const side = (of) => (paintings[of].at < 50 ? ' turned' : '')
 
-// The whole tree, with a sign at each of the seven realms.
+// The whole tree, with a sign at each of the nine realms.
 const Tree = () => (
-  <section className="tree scene">
+  <section className="tree scene" data-hold>
     <Ground of="tree" />
     <Painting of="tree" />
-    <nav aria-label="Projects">
-      {projects.map((p, i) => <a key={p.id} href={`#${p.id}`} onClick={go(p.id)} className={i > 4 || !i ? 'left' : undefined} style={{ '--x': `${onTree[i][0]}%`, '--y': `${onTree[i][1]}%`, '--tint': p.color, '--i': i }}><Mark of={p.id} size={24} /><span>{p.name}</span></a>)}
-    </nav>
+    <nav className="signs" aria-label="Projects"><div className="canvas">
+      {projects.map((p, i) => <a key={p.id} href={`#${p.id}`} onClick={go(p.id)} className={i < 4 || i > 7 ? 'left' : undefined} style={{ '--x': `${onTree[i][0]}%`, '--y': `${onTree[i][1]}%`, '--up': `${onTree[i][2]}vw`, '--tint': p.color, '--i': i }}><Mark of={p.id} size={24} /><span>{p.name}</span></a>)}
+    </div></nav>
   </section>
 )
 
 function Tale({ project: p, onOpen }) {
-  const count = getShots(p.id).length, shown = getScene(p).slice(0, 3)
+  const as = layout[p.id] ?? 'beside', count = getShots(p.id).length, shown = getScene(p).slice(0, as === 'reel' ? 6 : 3)
   return (
-    <article id={p.id} data-part="loralaiops" className={`tale scene${side(p.id)}`} style={{ '--tint': p.color }}>
+    <article id={p.id} data-part="loralaiops" className={`tale scene ${as}${side(p.id)}`} data-hold style={{ '--tint': p.color }}>
       <Ground of={p.id} />
       <Painting of={p.id} />
-      <div className="told">
-        <Sign of={p.id}>{p.kind}</Sign>
-        <h2>{p.name}</h2>
-        <p className="lead">{p.summary}</p>
-        <p className="role">{p.role}</p>
-        <p className="facts">{p.facts.map((f) => <span key={f}>{f}</span>)}</p>
-        {p.note && <p className="note">{p.note}</p>}
+      <div className="told"><div className="words">
+        <div className="name"><div><Sign of={p.id}>{p.kind}</Sign><h2>{p.name}</h2><p className="lead">{p.summary}</p></div></div>
+        <div className="proofs">
+          <p className="role">{p.role}</p>
+          <p className="facts">{p.facts.map((f) => <span key={f}>{f}</span>)}</p>
+          {p.note && <p className="note">{p.note}</p>}
+        </div>
         <dl className="made">{p.layers.map((l) => <div key={l.name}><dt>{l.name}</dt><dd>{l.tech}</dd></div>)}</dl>
         <p className="links">
           {p.links.map(([label, url]) => <a key={url} className="link" href={url} target="_blank" rel="noreferrer">{label}</a>)}
           {p.video && <button type="button" className="link" onClick={() => onOpen(p.id, 'video')}>Watch the intro</button>}
         </p>
-      </div>
-      <div className="shots" style={{ '--m': Math.max(...shown.map((s) => s.w / s.h)).toFixed(3) }}>
+      </div></div>
+      <div className={`shots${shown.every((s) => s.w < s.h) ? ' phones' : ''}`} style={{ '--m': Math.max(...shown.map((s) => s.w / s.h)).toFixed(3), '--sum': shown.reduce((n, s) => n + s.w / s.h, 0).toFixed(3), '--count': shown.length }}>
+        <div className="pass">
+        {as === 'reel' && <img className="back" src={scene(`ground-${p.id}`, '.avif')} width="1100" height="1375" alt="" loading="lazy" decoding="async" />}
         <div className="strip-of">
           {shown.map((s) => (
             <button key={s.name} type="button" style={{ '--r': (s.w / s.h).toFixed(3) }} onClick={() => onOpen(p.id, s.name)}>
@@ -106,6 +110,7 @@ function Tale({ project: p, onOpen }) {
           ))}
         </div>
         <button type="button" className="btn small" onClick={() => onOpen(p.id, p.scene[0])}>All {count} screens</button>
+        </div>
       </div>
     </article>
   )
@@ -127,7 +132,7 @@ export default function Saga({ onFlip, onOpen, onScroll, onSay }) {
     const el = page.current
     if (isStill()) return undefined
     el.classList.add('live')
-    const rest = paintAll([...el.querySelectorAll('[data-ink]')])
+    const rest = paintAll(el)
     // The first picture has depth: its layers follow the page and the pointer.
     const hero = el.querySelector('.saga-top')
     let due = 0, x = 0, y = 0, px = 0, py = 0, at = scrollY
@@ -142,7 +147,7 @@ export default function Saga({ onFlip, onOpen, onScroll, onSay }) {
     const later = () => { due ||= requestAnimationFrame(draw) }
     // The top row of the header steps aside on the way down, on phones.
     const beam = el.querySelector('.nav')
-    const moved = () => { const go = scrollY - at; if (Math.abs(go) > 3 || scrollY < 200) beam.classList.toggle('tucked', go > 0 && scrollY > 260); at = scrollY; later() }
+    const moved = () => { const go = scrollY - at; if (Math.abs(go) > 3 || scrollY < 200) beam.classList.toggle('tucked', go > 0 && scrollY > 260); at = scrollY; hero.classList.toggle('past', at > innerHeight * 1.1); later() }
     const point = (e) => { if (e.pointerType !== 'mouse') return; x = e.clientX / innerWidth - 0.5; y = e.clientY / innerHeight - 0.5; later() }
     addEventListener('scroll', moved, { passive: true })
     addEventListener('pointermove', point, { passive: true })
@@ -152,7 +157,7 @@ export default function Saga({ onFlip, onOpen, onScroll, onSay }) {
   return (
     <div className="saga" ref={page}>
       <header className="nav">
-        <a className="me" href="#top" onClick={go('top')}><img src="/logo.webp" width="96" height="96" alt="" /><span className="named">Zarrar</span></a>
+        <a className="me" href="#top" onClick={go('top')}><img src="/emblem-s.svg" width="96" height="96" alt="" /><span className="named">Zarrar</span></a>
         <Ways />
         <button type="button" className="link scroll" onClick={onScroll} aria-haspopup="dialog"><Mark of="scroll" size={22} /><span>Resume</span></button>
         <Flip to="3d" onFlip={onFlip} plate />
@@ -183,14 +188,17 @@ export default function Saga({ onFlip, onOpen, onScroll, onSay }) {
 
         {projects.map((p) => <Tale key={p.id} project={p} onOpen={onOpen} />)}
 
-        <section id="services" data-part="services" className={`craft scene${side('forge')}`} style={{ '--tint': placeOf('services').tint }}>
+        <section id="services" data-part="services" className={`craft scene${side('forge')}`} data-hold style={{ '--tint': placeOf('services').tint }}>
           <Ground of="forge" />
           <Painting of="forge" />
-          <div className="told"><Sign of="services">What I can do for you</Sign><h2>Hire me for this.</h2></div>
+          <div className="told"><div className="words">
+            <div className="name"><div><Sign of="services">What I can do for you</Sign><h2>Hire me for this.</h2></div></div>
+            <ul className="index">{services.map((s, i) => { const at = i ? `services-${i + 1}` : 'ledger'; return <li key={s.name}><a href={`#${at}`} onClick={go(at)}><Mark of={s.mark} size={24} />{s.name}</a></li> })}</ul>
+          </div></div>
           {/* The smith's ledger: one line for each kind of work, on calm dark iron. */}
           <ol className="ledger">
             {services.map((s, i) => (
-              <li key={s.name} id={i ? `services-${i + 1}` : undefined}>
+              <li key={s.name} id={i ? `services-${i + 1}` : 'ledger'}>
                 <div className="work"><Mark of={s.mark} size={38} /><h3>{s.name}</h3><p>{s.text}</p></div>
                 <ul className="points">{s.points.map((x) => <li key={x}>{x}</li>)}</ul>
                 <p className="seen-in">{s.proof.map(([to, label]) => <a key={label} className="link" href={`#${to}`} onClick={go(to)}><Mark of={to} size={20} /><span>{label}</span></a>)}</p>
@@ -199,12 +207,11 @@ export default function Saga({ onFlip, onOpen, onScroll, onSay }) {
           </ol>
         </section>
 
-        <section id="skills" data-part="skills" className={`kit scene${side('armory')}`} style={{ '--tint': placeOf('skills').tint }}>
+        <section id="skills" data-part="skills" className={`kit scene${side('armory')}`} data-hold style={{ '--tint': placeOf('skills').tint }}>
           <Ground of="armory" />
           <Painting of="armory" />
-          <div className="told">
-            <Sign of="skills">Skills</Sign>
-            <h2>What I work with.</h2>
+          <div className="told"><div className="words">
+            <div className="name"><div><Sign of="skills">Skills</Sign><h2>What I work with.</h2></div></div>
             <ul className="groups">
               {skills.map((g, k) => (
                 <li key={g.name} id={k ? `skills-${k + 1}` : undefined} style={{ '--tint': g.colour }}>
@@ -213,55 +220,67 @@ export default function Saga({ onFlip, onOpen, onScroll, onSay }) {
                 </li>
               ))}
             </ul>
-          </div>
+          </div></div>
         </section>
 
         <section id="experience" data-part="experience" className="halls" style={{ '--tint': placeOf('experience').tint }}>
-          <div className="told"><Sign of="experience">Experience</Sign><h2>Where I have worked.</h2></div>
           <ol>
             {jobs.map((job, i) => (
-              <li key={job.company} id={i ? `experience-${i + 1}` : undefined} className={`job scene${side(`hall-${i + 1}`)}`} style={{ '--tint': job.tint }}>
+              <li key={job.company} id={i ? `experience-${i + 1}` : undefined} className={`job${i % 2 ? ' turned' : ''}`} data-hold style={{ '--tint': job.tint }}>
                 <Ground of={`hall-${i + 1}`} />
-                <Painting of={`hall-${i + 1}`} />
-                <div className="told">
-                  <h3>{job.role}</h3>
-                  <p className="company">{job.company}<span>{job.dates}</span></p>
-                  <ul className="points">{job.points.map((x) => <li key={x}>{x}</li>)}</ul>
-                  <ul className="chips" aria-label="Tools">{job.tools.map((t) => <li key={t}>{t}</li>)}</ul>
+                {/* The visitor stands before the open door. The page walks in, and the work is told inside. */}
+                <div className="hallway">
+                  {!i && <div className="told title"><Sign of="experience">Experience</Sign><h2>Where I have worked.</h2></div>}
+                  <div className="hold"><div className="stand">
+                  <div className="door">
+                    <Painting of={`hall-${i + 1}`} />
+                    <figure className="within"><Picture of={`in-${i + 1}`} /></figure>
+                  </div>
+                  <div className="told before">
+                    <h3>{job.role.split(/(Full-Stack)/).map((w, k) => (k % 2 ? <span key={k} className="one">{w}</span> : w))}</h3>
+                    <p className="company">{job.company}<span>{job.dates}</span></p>
+                    <p className="lead">{job.short}</p>
+                  </div>
+                  </div></div>
+                  <div className="told after">
+                    <p className="rite">{job.rite.name}</p>
+                    <ul className="points">{job.points.map((x, n) => <li key={x} style={{ '--k': n }}>{x}</li>)}</ul>
+                    <ul className="chips" aria-label="Tools" style={{ '--k': job.points.length }}>{job.tools.map((t) => <li key={t}>{t}</li>)}</ul>
+                  </div>
                 </div>
               </li>
             ))}
           </ol>
         </section>
 
-        <section id="guide" data-part="guide" className={`ask scene${side('raven')}`} style={{ '--tint': placeOf('guide').tint }}>
+        <section id="guide" data-part="guide" className={`ask scene${side('raven')}`} data-hold style={{ '--tint': placeOf('guide').tint }}>
           <Ground of="raven" />
           <Painting of="raven" />
-          <div className="told guide">
-            <Sign of="guide">Questions</Sign>
-            <h2>Ask the raven.</h2>
-            <p className="lead">It knows this portfolio and nothing else. It answers right here in your browser, without an outside AI.</p>
+          <div className="told guide"><div className="words">
+            <div className="name"><div><Sign of="guide">Questions</Sign><h2>Ask the raven.</h2><p className="lead">It knows this portfolio and nothing else. It answers right here in your browser, without an outside AI.</p></div></div>
             <Chat onOpen={onOpen} onEnter={(id) => onOpen(id)} onSay={onSay} onTrick={() => {}} onScroll={onScroll} />
-          </div>
+          </div></div>
         </section>
 
-        <section id="contact" data-part="contact" className={`call scene${side('beacon')}`} style={{ '--tint': placeOf('contact').tint }}>
+        <section id="contact" data-part="contact" className={`call scene${side('beacon')}`} data-hold style={{ '--tint': placeOf('contact').tint }}>
           <Ground of="beacon" />
           <Painting of="beacon"><Hologram sign={lit} style={{ '--x': `${paintings.beacon.fires[0][0]}%`, '--part': `${inPart('beacon', paintings.beacon.fires[0][0]).toFixed(1)}%`, bottom: `${100 - paintings.beacon.fires[0][1]}%` }} /></Painting>
-          <div className="told">
-            <Sign of="contact">Contact</Sign>
-            <h2>Light the beacon.</h2>
-            <p className="lead">Tell me what you&apos;re building, or what needs fixing.</p>
+          <div className="told"><div className="words">
+            <div className="name"><div><Sign of="contact">Contact</Sign><h2>Light the beacon.</h2><p className="lead">Tell me what you&apos;re building, or what needs fixing.</p></div></div>
             <p className="mail"><a href={`mailto:${links.email}`} {...light('email')}>{links.email}</a><button type="button" className="btn small" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button></p>
             <ul className="platforms">{links.platforms.map((p) => <li key={p.name}><a href={p.url} target="_blank" rel="noreferrer" {...light(p.name.toLowerCase())}><Platform of={p} size={20} /><b>{p.name}</b><span>{p.note}</span></a></li>)}</ul>
             <div className="who">
               <img src="/me.webp" width="720" height="900" alt="Muhammad Zarrar Shabbir" loading="lazy" />
               <p><b>Muhammad Zarrar Shabbir</b><span>Sargodha, Pakistan. I work remotely.</span><a href={`tel:${links.phone.replace(/ /g, '')}`}>{links.phone}</a></p>
             </div>
-          </div>
+          </div></div>
         </section>
         <Taproot />
       </main>
+      <footer className="foot">
+        <p suppressHydrationWarning>© {new Date().getFullYear()} Muhammad Zarrar Shabbir</p>
+        <a className="link" href="#top" onClick={go('top')}>Back to the top</a>
+      </footer>
     </div>
   )
 }

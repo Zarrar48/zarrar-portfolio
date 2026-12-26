@@ -13,8 +13,10 @@ import { threeDoors } from './doors'
 import { slate } from './slate'
 import { wheel } from './wheel'
 import { shieldHall } from './shieldhall'
+import { vault } from './vault'
+import { wayside } from './wayside'
 
-// What stands on each stone of the tree: seven places, and every one shows what its
+// What stands on each stone of the tree: nine places, and every one shows what its
 // project does. The real screen is a part of the building. Measures are in metres,
 // K of them in one unit of the world. A scene looks along +z, to whoever arrives.
 export const K = 2.2
@@ -169,7 +171,7 @@ function* gatehouse({ kit, low, hang, shared }) {
   }
 }
 
-const made = { loralaiops: mill, 'kaamlo-web': town, 'kaamlo-android': threeDoors, inkrush: slate, nafaflow: wheel, 'campus-connect': shieldHall, 'fusion-trail': gatehouse }
+const made = { loralaiops: mill, 'kaamlo-web': town, 'kaamlo-android': threeDoors, inkrush: slate, nafaflow: wheel, 'campus-connect': shieldHall, 'fusion-trail': gatehouse, privacyguard: vault, 'request-stop': wayside }
 
 // parts: the pieces that belong to each layer of the project. at: where the name of
 // each layer goes. screen: the real screen, that can be stepped into.

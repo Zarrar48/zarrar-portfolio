@@ -17,7 +17,7 @@ export default function Nav({ stop, seen, world, onEnter, onScroll, onFly, onFli
   return (
     <>
       <header className="nav">
-        <a className="me" href="#top" onClick={(e) => go(e, 'top')}><img src="/logo.webp" width="96" height="96" alt="" /><span className="named">Zarrar</span></a>
+        <a className="me" href="#top" onClick={(e) => go(e, 'top')}><img src="/emblem-s.svg" width="96" height="96" alt="" /><span className="named">Zarrar</span></a>
         <button type="button" className="link scroll" onClick={onScroll} aria-haspopup="dialog" aria-label="Resume"><Mark of="scroll" size={22} /><span className="called">Resume</span></button>
         <a className="link ask-raven" href="#guide" onClick={(e) => go(e, 'guide')} aria-label="Ask the raven"><Mark of="guide" size={22} /><span className="called">Ask<span className="long"> the raven</span></span></a>
         <button type="button" className={`link sound${quiet ? ' off' : ''}`} popoverTarget="tuning" aria-label="Settings: sound and graphics" title="Sound and graphics"><Mark of="horn" size={24} /><svg className="waves" viewBox="0 0 12 24" aria-hidden="true">{quiet ? <path d="M2 8l8 8M10 8l-8 8" /> : <path d="M2 9c1.500 2 1.500 4 0 6M6 6c3 4 3 8 0 12" />}</svg><span className="called long">Settings</span></button>

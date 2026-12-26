@@ -43,7 +43,7 @@ export function yard(kit) {
     lamp(x, y, z) { lamps.push(spot(x, y, z)); return self },
     done(shingle = {}) {
       const out = {}, made = { roof: () => kit.tiles(shingle), wall: () => kit.staves(), stone: () => kit.blocks(), cut: () => kit.stones(), shake: () => kit.shakes(shingle), iron: () => kit.iron(), gold: () => kit.metal(kit.outside, 0.85), rope: () => kit.rope(), board: () => kit.timber(), deck: () => kit.timber(true), carve: () => carvedWood(kit, kit.outside), turned: () => piece(kit.outside, `bool inner_ = false; oak(vO * vec3(2.2, 1.4, 2.2), vec3(0., 1., 0.), close, N, base, rough); base *= .95; ${kit.snowy.replace('* .72', '* .4')} ${kit.heart} ${kit.fade}`, { extra: kit.extra }) }
-      for (const k of Object.keys(bins)) if (bins[k].length) { const g = OWN.includes(k) ? mergeGeometries(bins[k]) : flat(bins[k]); out[k] = k === 'curl' ? kit.curls(g) : new Mesh(g, made[k]()) }
+      for (const k of Object.keys(bins)) if (bins[k].length) { const g = OWN.includes(k) ? mergeGeometries(bins[k]) : flat(bins[k]); out[k] = k === 'curl' ? kit.curls(g) : new Mesh(g, made[k]()); bins[k] = [] } // the single parts are done with
       if (beams.length) out.wood = kit.wood(kit.outside, beams)
       if (panes.length) out.panes = kit.panes(panes)
       const candles = []

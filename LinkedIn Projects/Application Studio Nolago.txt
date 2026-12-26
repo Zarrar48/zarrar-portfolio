@@ -1,0 +1,45 @@
+Hi,
+
+I'm Muhammad Zarrar Shabbir, a full-stack developer and team lead with 5+ years of experience. I plan and build sites from the page structure to the server, and I'm happy to build to your design direction.
+
+SIMILAR WORK
+I haven't built an industrial supplier's site yet, but I know product-heavy B2B work. These three I can show you:
+- Fusion Trail Solutions (www.fusiontrailsolutions.com): our company website, co-built with my team in Next.js. It has more than 40 tool pages, reads its content from an API, and I'd point to it for page structure, sitemap, metadata and analytics.
+- LoralaiOps (https://contra.com/p/AXNNO2UN-loralai-ops-orders-stock-and-delivery-for-an-olive-oil-brand): an order and stock portal I built for an olive oil brand. It shows how I handle product data and access by role, which is what your gated files need.
+- Kaamlo Web (https://contra.com/p/EmA3QBAR-kaamlo-web-services-marketplace-and-operations-prototype): a marketplace prototype with 25 services and their rate cards, all filled from shared templates.
+
+I've also worked on these, without a public link:
+- CMS projects. They're under NDA, so I can't share names or screens, but I'm glad to talk through how I'd set yours up.
+- A pharma distribution system, built as a side project.
+- Product and market research tools for e-commerce sellers, also under NDA.
+
+RECOMMENDED PLATFORM
+Next.js with Payload CMS and a Postgres database.
+- The client's team edits products in plain forms: name, group, industry, image or drawing, spec text, manufacturer link, spec sheet. The layout can't be broken by accident.
+- Payload can limit who may open a file, so spec sheets and CAD files can stay private to selected customers.
+- It has official add-ons for redirects and SEO.
+- It's open source with no licence fee, and it isn't tied to one hosting company.
+If the project needs backend work beyond the CMS, such as a link to the client's stock or order system, I build that in .NET Core.
+
+PRICE
+These are starting points, and I'm open to discussing them once we've gone through the scope together.
+- Core site: around $4,800 fixed. That covers structure and navigation, up to 7 page templates, the CMS, up to 40 products entered, manufacturer links, gated downloads, redirects, analytics, launch, handoff and one training session.
+- Changes and pages beyond that: around $30 per hour.
+- If the budget is tighter, we can launch with fewer products or templates and add the rest later.
+- 3D pilot: quoted separately once I've seen a CAD file. My own portfolio runs a 3D world in the browser: https://zarrar-portfolio.vercel.app
+
+TIMELINE
+- Jan 4 to 8: review of the old site, list of its URLs, structure and navigation. I need access to the current site, the product list and your design direction.
+- Jan 11 to 22: templates and CMS on a private preview link. I need 5 to 10 finished products with photos and copy.
+- Jan 25 to Feb 5: gated downloads, manufacturer links, redirects and content. I need the remaining copy, photos and spec sheets by Jan 29.
+- Feb 8 to 12: testing on phones, speed and SEO checks. I need one combined round of feedback.
+- Feb 15 to 19: fixes, launch and training.
+- Feb 22 to 26: spare week, in case content or approvals run late.
+
+DOMAIN AND HOSTING
+Yes, I handle both. I'd first look up where the domain and site are held, then take a full backup, build the new site alongside the old one, and switch only after you approve it. The company's email settings are checked before the switch so mail keeps arriving.
+
+Two questions: roughly how many products should be live at launch, and how many customers need access to the private files?
+
+Best regards,
+Muhammad Zarrar Shabbir

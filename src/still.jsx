@@ -8,4 +8,4 @@ import Welcome from './components/Welcome'
 // painted page, and the first moment of the welcome screen.
 const none = () => {}
 export const page = () => renderToString(<StrictMode><Shelter>{(n) => <App key={n} />}</Shelter></StrictMode>)
-export const gate = () => renderToStaticMarkup(<Welcome stage="loading" lit={false} crowned={0} onEnter={none} onScroll={none} onFlip={none} />)
+export const gate = () => renderToStaticMarkup(<Welcome stage="loading" lit={false} part={0} onEnter={none} onScroll={none} onFlip={none} />)

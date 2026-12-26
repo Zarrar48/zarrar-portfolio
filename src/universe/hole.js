@@ -65,11 +65,13 @@ export class Hole {
         }
         float b0 = b1; vec3 back = fell || b0 < 2.6 ? vec3(0.) : skyColour(normalize(v * uRot)) * smoothstep(2.60, 2.78, b0);
         vec3 way = normalize(cross(ro, rd)); float around_ = atan(way.x + way.z, way.y), live = .72 + .55 * vnoise(vec3(cos(around_) * 2.4, sin(around_) * 2.4, uTime * .9)); back += mix(uWarm, uHot, .4 + .5 * uGulp) * (exp(-pow((b0 - 2.64) * 17., 2.)) * live * (.85 + 2.2 * uGulp) + exp(-abs(b0 - 2.64) * 5.) * .10 * (live + 2. * uGulp)) * uPower;
-        col += (1. - A) * back;
-        gl_FragColor = vec4(min(col, vec3(24.)), max(smoothstep(0., .45, edge), A));
+        // The bent sky is only seen close around it. Further out it lets through what is really there: the sea and the mountains.
+        float w = smoothstep(0., .45, edge) * smoothstep(6.4, 3.0, b0);
+        col += (1. - A) * w * back;
+        gl_FragColor = vec4(min(col, vec3(24.)), A + (1. - A) * w);
       }`, { defines: { STEPS: low ? 56 : 110, ...(low ? {} : { FINE: 1 }) }, transparent: false })
     this.quad = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
-      uniforms: { map: { value: this.target.texture }, uPx: { value: new Vector2() }, uSoft: { value: 0.0045 } }, transparent: true, depthWrite: false,
+      uniforms: { map: { value: this.target.texture }, uPx: { value: new Vector2() }, uSoft: { value: 0.0045 } }, transparent: true, premultipliedAlpha: true, depthWrite: false,
       vertexShader: 'void main() { vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), u = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]); float s = length(modelMatrix[0].xyz); vec4 p = projectionMatrix * viewMatrix * vec4(modelMatrix[3].xyz + (r * position.x + u * position.y) * s, 1.); gl_Position = p; }',
       fragmentShader: 'uniform sampler2D map; uniform vec2 uPx; uniform float uSoft; void main() { // far behind the throne, so it is a little out of focus\nvec2 p = gl_FragCoord.xy * uPx, r = uSoft * vec2(uPx.x / uPx.y, 1.); vec4 c = texture2D(map, p) * .16; for (int i = 0; i < 12; i++) { float f = float(i), a = f * 2.39996; c += texture2D(map, p + vec2(cos(a), sin(a)) * sqrt((f + .5) / 12.) * r) * .07; } gl_FragColor = c; }',
     }))
@@ -82,10 +84,10 @@ export class Hole {
     const wide = low ? 288 : 512, far = 27 // how far away, counted in its own size
     this.small = new WebGLRenderTarget(wide, wide, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter })
     this.far = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
-      uniforms: { map: { value: this.small.texture }, uShow: { value: 0 }, uHaze: sky.uniforms.uLow }, transparent: true, depthWrite: false,
+      uniforms: { map: { value: this.small.texture }, uShow: { value: 0 }, uHaze: sky.uniforms.uLow }, transparent: true, premultipliedAlpha: true, depthWrite: false,
       vertexShader: 'varying vec2 vUv; varying vec3 vDir; void main() { vUv = uv; vDir = mat3(modelMatrix) * position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * (vDir + modelMatrix[3].xyz), 1.); gl_Position = p.xyww; }',
       // The air in front of it takes some of its light, most of it low over the land.
-      fragmentShader: 'varying vec2 vUv; varying vec3 vDir; uniform sampler2D map; uniform float uShow; uniform vec3 uHaze; void main() { vec4 c = texture2D(map, vUv); float r = length(vUv * 2. - 1.); gl_FragColor = vec4(mix(c.rgb, uHaze * .20, .16 + .20 * smoothstep(.1, -.9, vUv.y * 2. - 1.)), c.a * smoothstep(1., .80, r) * uShow); }',
+      fragmentShader: 'varying vec2 vUv; varying vec3 vDir; uniform sampler2D map; uniform float uShow; uniform vec3 uHaze; void main() { vec4 c = texture2D(map, vUv); float r = length(vUv * 2. - 1.); gl_FragColor = vec4(mix(c.rgb, uHaze * .20 * c.a, .16 + .20 * smoothstep(.1, -.9, vUv.y * 2. - 1.)), c.a) * smoothstep(1., .80, r) * uShow; }',
     }))
     this.far.frustumCulled = false
     this.far.renderOrder = -5

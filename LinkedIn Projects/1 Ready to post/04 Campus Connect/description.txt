@@ -1,14 +1,14 @@
 PROJECT NAME
-Campus Connect: community app for a student department
+Campus Connect: community platform with clubs and events
 
 DESCRIPTION
-Campus Connect brings clubs, discussions, announcements and events for a computer science department into one web app.
+Campus Connect brings clubs, discussions, announcements and events together in one place.
 
 Main features:
 - Clubs with posts, comments, votes, mentions and tags
 - Event calendar and official announcements
-- Admin, moderator and student roles with editable permissions
-- Club suggestions based on each student's activity
+- Admin, moderator and member roles with editable permissions
+- Club suggestions based on each member's activity
 - Installable on phones
 
 I built it with .NET 10, React, TypeScript and SQL Server. All accounts and posts shown are demo data.

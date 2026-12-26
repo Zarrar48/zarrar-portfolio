@@ -274,6 +274,7 @@ export const sound = {
   async prepare() {
     if (ctx || quiet) return
     for (const [kind, long, c] of [['echo', 3.4, 0], ['echo', 3.4, 1], ['echo', 4.2, 0], ['echo', 4.2, 1], ['hiss', 3, 0]]) { list(kind, Math.floor(48000 * long), c, true); await new Promise((r) => { setTimeout(r, 30) }) }
+    sound.poise() // put together now, silent and asleep until the first click
   },
   // The finger is on the button: everything is put together before it lets go.
   poise() { if (!ctx && !quiet) try { build() } catch { ctx = null } },

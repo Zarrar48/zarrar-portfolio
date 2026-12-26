@@ -5,8 +5,10 @@ import { tales } from '../data/sayings'
 import { viewing, views as sights } from '../data/views'
 import { useMedia } from '../hooks'
 import { sound } from '../sound'
+import { phone } from '../turn'
 import { tuning } from '../tuning'
 import { expect, hush, pieceAt, speak, tells } from '../voice'
+import Helm from './Helm'
 import Mark from './Mark'
 
 // Keys by where they are, not by what is printed on them: right, forward, up.
@@ -23,7 +25,7 @@ const jobOf = (id) => (id.startsWith('experience') ? jobs[Number(id.split('-')[1
 // Where every place lies on the chart, in percent, as the king sees it from his throne: he
 // sits at the foot, the World Tree stands before him, and the Bifrost leaves to the left.
 const realms = landings.filter((l) => l.project), halls = landings.filter((l) => l.mark === 'experience')
-const arc = [[41, 60], [46, 42], [55, 28], [66, 21], [77, 28], [87, 42], [93, 61]]
+const arc = [[41, 61], [44, 46], [50, 33], [58, 24], [67, 20], [76, 24], [84, 33], [90, 46], [93, 61]]
 const spotOn = { skills: [64, 80], services: [57, 89], guide: [71, 89], contact: [64, 95], ...Object.fromEntries(realms.map((l, i) => [l.id, arc[i % arc.length]])), ...Object.fromEntries(halls.map((l, i) => [l.id, [47 - i * 13, i % 2 ? 79 : 83]])) }
 Object.assign(spotOn, { 'view-court': [71, 78], 'view-horn': [49, 95], 'view-gate': [82, 73], 'view-ship': [86, 11], 'view-wyrm': [20, 94], 'view-well': [40, 13], 'view-crown': [66, 7.5] })
 const line = (ids) => ids.map((id) => spotOn[id].join(',')).join(' ')
@@ -145,7 +147,7 @@ function Film({ id, touch, onCut }) {
 // away: the visitor is inside of a project, and comes back to the air afterwards.
 export default function Flight({ world, near: at, away, onClose, onEnter }) {
   const [near, how] = at?.split('/') ?? [null], within = how === 'in', sits = how === 'sit'
-  const touch = useMedia('(pointer: coarse)')
+  const touch = useMedia('(pointer: coarse)'), small = useMedia(phone), tall = useMedia('(orientation: portrait)')
   const box = useRef(null)
   const pins = useRef({})
   const stick = useRef(null)
@@ -153,6 +155,7 @@ export default function Flight({ world, near: at, away, onClose, onEnter }) {
   const held = useRef(new Set())
   const fingers = useRef(new Map())
   const aim = useRef(null)
+  const pad = useRef({ x: 0, y: 0, up: 0, fast: false, over: false }) // what the thumbs hold
   const mouse = useRef({ on: false, x: 0, y: 0 })
   const [lit, setLit] = useState(kept)
   const [moved, setMoved] = useState(() => taught)
@@ -367,6 +370,11 @@ export default function Flight({ world, near: at, away, onClose, onEnter }) {
   const was = useRef(away)
   useEffect(() => { if (was.current && !away) { box.current.focus({ preventScroll: true }); grab(); sound.place(near ?? 'top') } was.current = away })
 
+  // Faster on its own flies straight on.
+  const push = (part) => {
+    const p = Object.assign(pad.current, part), quick = p.fast || p.over
+    world.current?.steer(p.x, quick && !p.x && !p.y ? 1 : p.y, p.up, quick)
+  }
   // Mouse: a press on a sign goes there, a press anywhere else flies ahead as long as it is
   // held. Fingers: the left thumb steers, the right one looks around, two come closer.
   const press = (e) => {
@@ -404,30 +412,30 @@ export default function Flight({ world, near: at, away, onClose, onEnter }) {
     f.far = Math.max(f.far, Math.hypot(f.x - f.x0, f.y - f.y0))
     if (f.left && f.far > 7) {
       const x = (f.x - f.x0) / REACH, y = (f.y0 - f.y) / REACH, m = Math.max(1, Math.hypot(x, y)), s = stick.current
-      world.current?.steer(x / m, y / m, mouse.current.lift ?? 0, m > 1.7)
+      push({ x: x / m, y: y / m, over: m > 1.7 })
       if (!moved) setMoved(true)
       s.classList.add('on')
       s.style.transform = `translate(${f.x0}px, ${f.y0}px)`
       s.style.setProperty('--x', `${((x / m) * 38).toFixed(1)}px`)
       s.style.setProperty('--y', `${((-y / m) * 38).toFixed(1)}px`)
-      f.pull = [x / m, y / m]
     }
   }
   const release = (e) => {
     if (e.pointerType === 'mouse') { if (mouse.current.on) { mouse.current.on = false; steer() } return }
     const f = fingers.current.get(e.pointerId)
     if (!fingers.current.delete(e.pointerId)) return
-    if (f.left) { stick.current?.classList.remove('on'); world.current?.steer(0, 0, mouse.current.lift ?? 0, false) }
+    if (f.left) { const s = stick.current; if (s) { s.classList.remove('on'); s.style.transform = ''; s.style.setProperty('--x', '0px'); s.style.setProperty('--y', '0px') } push({ x: 0, y: 0, over: false }) }
     if (f.far <= 9 && !fingers.current.size && e.type === 'pointerup') { world.current?.flyToward(e.clientX, e.clientY); setMoved(true) }
   }
-  const lifting = (up) => {
-    const set = (v) => { mouse.current.lift = v; const f = [...fingers.current.values()].find((o) => o.left)?.pull ?? [0, 0]; world.current?.steer(f[0], f[1], v, false) }
-    return { onPointerDown: (e) => { e.currentTarget.setPointerCapture(e.pointerId); setMoved(true); set(up) }, onPointerUp: () => set(0), onPointerCancel: () => set(0), onContextMenu: (e) => e.preventDefault() }
-  }
+  const lifting = (up) => ({ onPointerDown: (e) => { e.currentTarget.setPointerCapture(e.pointerId); setMoved(true); push({ up }) }, onPointerUp: () => push({ up: 0 }), onPointerCancel: () => push({ up: 0 }), onContextMenu: (e) => e.preventDefault() })
   const back = (act) => () => { act(); box.current.focus({ preventScroll: true }) }
+  // What the large button on a phone does here
+  const act = !small ? null
+    : here ? { tint: here.tint, mark: here.mark, ...(here.project ? { label: 'Enter', run: () => enter(near) } : job ? { label: within ? 'Fly out' : 'Fly in', run: back(() => fly(near)) } : { label: 'Land', run: () => land(near) }) }
+      : sight ? { tint: sight.tint, mark: 'view', label: sits ? 'Fly on' : sight.sit ? 'Sit' : 'Watch', run: back(() => see(near)) } : null
 
   return (
-    <div className={`flight${leaving ? ' leaving' : ''}${locked ? ' locked-in' : ''}${chart ? ' charting' : ''}${film || away ? ' filming' : ''}${within ? ' within' : ''}`} inert={away} role="region" aria-label="Flight over the portfolio">
+    <div className={`flight${leaving ? ' leaving' : ''}${locked ? ' locked-in' : ''}${chart ? ' charting' : ''}${film || away ? ' filming' : ''}${within ? ' within' : ''}${small ? ' by-hand' : ''}`} inert={away} role="region" aria-label="Flight over the portfolio">
       <div ref={box} className="flight-field" tabIndex={-1} onPointerDown={press} onPointerMove={move} onPointerUp={release} onPointerCancel={release} onPointerLeave={() => { mouse.current.edge = null; mouse.current.seen = false }} onContextMenu={(e) => e.preventDefault()} />
       <div className="atlas-bar">
         <p><Mark of="guide" size={34} /><b>The raven&apos;s flight</b><span aria-live="polite">{all ? 'Every fire burns.' : `${lit.length} of ${landings.length} fires lit`}</span></p>
@@ -453,7 +461,7 @@ export default function Flight({ world, near: at, away, onClose, onEnter }) {
       {locked && <i className="sight" aria-hidden="true" />}
       <div ref={stick} className="stick" aria-hidden="true"><i /></div>
       <button type="button" className="radar" aria-label="Open the chart" onClick={open}><canvas ref={radar} /><kbd>M</kbd></button>
-      {touch ? (
+      {small ? <Helm act={act} onHold={(part) => { setMoved(true); push(part) }} /> : touch ? (
         <div className="lifts">
           <button type="button" className="round" aria-label="Fly up" {...lifting(1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7" /></svg></button>
           <button type="button" className="round" aria-label="Fly down" {...lifting(-1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" /></svg></button>
@@ -474,7 +482,8 @@ export default function Flight({ world, near: at, away, onClose, onEnter }) {
         </div>
       )}
       <div className="flight-foot" aria-live="polite">
-        {touch && !moved && <p className="flight-hint">Left thumb flies, right thumb looks around. Tap a sign to go there.</p>}
+        {small && tall && !moved ? <p className="flight-hint turn"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="10" y="4" width="12" height="24" rx="2.5" /></svg>Turn your phone on its side to see more.</p>
+          : touch && !moved && <p className="flight-hint">Left thumb flies, right thumb looks around. Tap a sign to go there.</p>}
         {all && !said ? (
           <div className="flight-card" key="all" style={{ '--tint': '#ffb35c' }}>
             <Mark of="contact" size={42} />
@@ -486,16 +495,16 @@ export default function Flight({ world, near: at, away, onClose, onEnter }) {
             <Mark of={here.mark} size={42} />
             <div><h2>{here.myth}</h2><p><b>{here.name}</b><span key={told}>{within ? (job.points[told] ?? 'Fly past a light, and it shows a part of the work.') : here.text}</span></p></div>
             <div className="actions">
-              <button type="button" className={here.project || (job && !within) ? 'btn' : 'btn solid'} onClick={() => land(near)}>Land here{!touch && <kbd>E</kbd>}</button>
-              {job && <button type="button" className={within ? 'btn' : 'btn solid'} onClick={back(() => fly(near))}>{within ? 'Fly out' : 'Fly inside'}{!touch && <kbd>F</kbd>}</button>}
-              {here.project && <button type="button" className="btn solid" onClick={() => enter(near)}>Step inside{!touch && <kbd>F</kbd>}</button>}
+              <button type="button" className={`${here.project || (job && !within) ? 'btn' : 'btn solid'}${small && !here.project && !job ? ' spare' : ''}`} onClick={() => land(near)}>Land here{!touch && <kbd>E</kbd>}</button>
+              {job && !small && <button type="button" className={within ? 'btn' : 'btn solid'} onClick={back(() => fly(near))}>{within ? 'Fly out' : 'Fly inside'}{!touch && <kbd>F</kbd>}</button>}
+              {here.project && !small && <button type="button" className="btn solid" onClick={() => enter(near)}>Step inside{!touch && <kbd>F</kbd>}</button>}
             </div>
           </div>
         ) : sight ? (
           <div className="flight-card" key={near} style={{ '--tint': sight.tint }}>
             <Mark of="view" size={42} />
             <div><h2>{sight.name}</h2><p>{sits ? (touch ? 'Look around as long as you like. The left thumb flies on.' : 'Look around as long as you like. Any key that flies takes off again.') : sight.text}</p></div>
-            <div className="actions"><button type="button" className={sits ? 'btn' : 'btn solid'} onClick={back(() => see(near))}>{sits ? 'Fly on' : sight.sit ? 'Sit down' : 'Watch'}{!touch && <kbd>E</kbd>}</button>{sits && !sight.sit && <button type="button" className="btn" onClick={back(() => watch(near))}>Watch again{!touch && <kbd>F</kbd>}</button>}</div>
+            <div className="actions"><button type="button" className={`${sits ? 'btn' : 'btn solid'}${small ? ' spare' : ''}`} onClick={back(() => see(near))}>{sits ? 'Fly on' : sight.sit ? 'Sit down' : 'Watch'}{!touch && <kbd>E</kbd>}</button>{sits && !sight.sit && <button type="button" className="btn" onClick={back(() => watch(near))}>Watch again{!touch && <kbd>F</kbd>}</button>}</div>
           </div>
         ) : null}
       </div>

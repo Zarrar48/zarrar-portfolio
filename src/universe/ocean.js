@@ -8,7 +8,7 @@ import { pass } from './post'
    down to a second sea, far under the realms. Nothing hides in mist: water is dark and
    shines, breaks at every rock, and the clouds hang high above it (see clouds.js). */
 export const HIGH = -11, LOW = -106 // how high the two seas stand
-export const ABOVE = v(0.06, 0.34, -1).normalize() // where the black hole stands: behind the throne, over the peaks
+export const ABOVE = v(0.10, 0.64, -1).normalize() // where the black hole stands: behind the throne, high in the open sky, so that no peak touches it from anywhere
 const MOON = v(-0.62, 0.52, -0.34).normalize()
 
 // The brink: the high sea lies at smaller z than this.

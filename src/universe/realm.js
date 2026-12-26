@@ -5,6 +5,7 @@ import { createHeart } from './hearts'
 import { piece } from './kit'
 import { mason } from './mason'
 import { barkMaterial, limb } from './tree'
+import { sized } from './wood'
 
 const v = (x, y, z) => new Vector3(x, y, z)
 const rnd = (i, k = 1) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x) }
@@ -62,7 +63,7 @@ export class Realm {
     this.paving = new Mesh(pave(w, low, index), this.stone.material)
     yield
     // Two iron fire bowls, left and right of the way in
-    const { front } = gate(index), bowls = [-1, 1].map((s) => v(Math.sin(front + s * 0.60) * 0.80 * w, 0, Math.cos(front + s * 0.60) * 0.80 * w))
+    const { front } = gate(index), sides = project.id === 'request-stop' ? [-0.66, 0.16] : [-0.60, 0.60], bowls = sides.map((a) => v(Math.sin(front + a) * 0.80 * w, 0, Math.cos(front + a) * 0.80 * w)) // not before the wagon
     const iron = new Mesh(mergeGeometries(bowls.flatMap((b) => [
       new LatheGeometry([[0, 1.02], [0.16, 1.05], [0.32, 1.18], [0.40, 1.36], [0.42, 1.36], [0.36, 1.14], [0.18, 0.98], [0, 0.95]].map(([x, y]) => new Vector2(Math.max(0.0001, x), y)).reverse(), low ? 16 : 30),
       new TorusGeometry(0.27, 0.022, 6, 24).rotateX(Math.PI / 2).translate(0, 0.45, 0),
@@ -73,13 +74,18 @@ export class Realm {
     this.bowls = new Group()
     this.bowls.add(iron, this.fire.mesh)
     yield
-    // Roots that hold it
-    const holds = low ? 5 : 8, list = [], keep = project.id === 'fusion-trail' ? [-1, 1].map((k) => this.angle + Math.atan2(k * 9.2, -3)) : []
+    // The hand of the tree. Out of the wrist of the great bough (see growTree) grow fingers of root. They
+    // spread under the stone, lie close along its belly, and close over the rim.
+    const holds = low ? 5 : 7, list = [], shut = [gate(index).come, gate(index).go], keep = project.id === 'fusion-trail' ? [-1, 1].map((k) => this.angle + Math.atan2(k * 9.2, -3)) : []
     for (let i = 0; i < holds; i++) {
-      let a = (i / holds) * Math.PI * 2 + rnd(i, side) * 0.5
-      for (const b of keep) { const d = Math.atan2(Math.sin(a - b), Math.cos(a - b)); if (Math.abs(d) < 0.40) a += Math.sign(d) * 0.40 - d } // not through a tower
-      const at = (r, y, da = 0) => v(Math.sin(a + da) * r * w, y, Math.cos(a + da) * r * w), turn = (rnd(i, 3) - 0.5) * 0.7, bent = (rnd(i, 9) - 0.5) * 0.22
-      list.push(limb([at(0.05, -5.6, -turn), at(0.16, -4.5, -turn * 0.8), at(0.60, -3.1, -turn * 0.6), at(0.98, -1.5, -turn * 0.2), at(1.045, -0.45), at(0.985, 0.10, turn * 0.25), at(0.90, 0.10, turn * 0.42 + bent * 0.6), at(0.82 - rnd(i, 5) * 0.06, 0.07, turn * 0.6 - bent * 0.5), at(0.74 - rnd(i, 5) * 0.10, 0.05, turn * 0.8 + bent), at(0.66 - rnd(i, 6) * 0.16, -0.04, turn * 0.95 - bent * 0.4)], 0.34 + rnd(i, 7) * 0.16, 0.022, { along: low ? 26 : 46, around: low ? 7 : 11, seed: i * 3 + side, ribs: 3 }))
+      let a = (i / holds) * Math.PI * 2 + (rnd(i, side + index) - 0.5) * 0.34 + index
+      for (const [b, wide] of [...shut.map((x) => [x, 0.36]), ...keep.map((x) => [x, 0.40])]) { const d = Math.atan2(Math.sin(a - b), Math.cos(a - b)); if (Math.abs(d) < wide) a += (Math.sign(d) || 1) * wide - d } // not in a way, and not through a tower
+      const turn = (rnd(i, 3) - 0.5) * 0.5, long = rnd(i, 5), R = (low ? 0.80 : 0.72) + rnd(i, 7) * 0.22, at = (r, y, da = 0) => v(Math.sin(a + da) * r, y, Math.cos(a + da) * r)
+      const pts = [at(0.35, -9.4, -turn), at(0.95, -7.7, -turn * 0.9), at(w * 0.36, -5.35, -turn * 0.7), at(w * 0.70, -3.30, -turn * 0.45), at(w * 0.985, -1.72, -turn * 0.2), at(w * 1.075, -0.62), at(w * 1.045, 0.10, turn * 0.10), at(w * 0.955, 0.17, turn * 0.24), at(w * (0.885 - long * 0.05), 0.07, turn * 0.38), at(w * (0.83 - long * 0.09), -0.05, turn * 0.52)]
+      const size = sized(pts, [R * 1.25, R * 1.10, R * 0.92, R * 0.94, R * 0.72, R * 0.66, R * 0.46, R * 0.40, R * 0.24, R * 0.09]) // thicker at its joints, like a finger
+      list.push(limb(pts, R, 0.05, { size, along: low ? 30 : 58, around: low ? 8 : 13, seed: i * 3 + side, ribs: 3, rough: 1.2, tile: 2.4 }))
+      // A thinner one leaves it below the rim and holds on beside it
+      if (!low && i % 2 === 0) { const e = i % 4 ? -1 : 1, da = e * 0.30; list.push(limb([at(w * 0.62, -3.75, -turn * 0.5), at(w * 0.84, -2.50, da * 0.35), at(w * 1.00, -1.45, da * 0.75), at(w * 1.055, -0.70, da), at(w * 1.045, -0.18, da * 1.2), at(w * 0.985, 0.08, da * 1.38), at(w * 0.92, 0.04, da * 1.5)], R * 0.52, 0.05, { along: 34, around: 9, seed: i * 5 + side, ribs: 3, onto: [list.at(-1).userData.limb], tile: 2.4 })) }
       yield
     }
     bark ??= barkMaterial(shared, low, v(0.36, 0.95, 1.55))

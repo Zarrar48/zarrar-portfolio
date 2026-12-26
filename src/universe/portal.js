@@ -49,7 +49,7 @@ export function createPortal(given, project, shot, step, loadMap, low, { w, h, s
     uniforms: { ...uniforms, uSize: { value: new Vector2(w / metre, h / metre) }, uRound: { value: round / metre } }, vertexShader: `varying vec2 vUv; varying float vFold; uniform float uTime; ${wind} void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(blow(position), 1.); }`,
     fragmentShader: `varying vec2 vUv; varying float vFold; uniform sampler2D map, uPaint; uniform vec4 uPart; uniform vec2 uSize; uniform float uUp, uWork, uClear, uLit, uSway, uRound; uniform vec3 uLens; ${noise} ${canvas}
       void main() {
-        vec2 size = uSize, at = uPart.xy + vUv * uPart.zw, e = min(vUv, 1. - vUv) * size; if (uRound > 0. && length(max(uRound - e, 0.)) > uRound) discard; vec3 pic = texture2D(map, at).rgb, c = pic;
+        vec2 size = uSize, at = uPart.xy + vUv * uPart.zw, e = min(vUv, 1. - vUv) * size; if (uRound > 0. && length(max(uRound - e, 0.)) > uRound) discard; vec3 pic = texture2D(map, at, -.7).rgb, c = pic;
         float rough = vnoise(vec3(vUv * size * 3.2, 5.)) - .5, lens = 1. - smoothstep(uLens.z - .22, uLens.z, length((vUv - uLens.xy) * size) + rough * .42), clear = max(uClear, lens * step(.05, uLens.z));
         if (clear < .999) { vec4 p = painted(uPaint, vUv, size); vec3 art = p.a > .01 ? p.rgb : sketched(map, at, vUv, size, uWork * 5.); c = mix(art, pic, clear); }
         c *= mix(vec3(.74, .70, .63), vec3(.80), clear) * mix(.55, 1., smoothstep(0., .10, min(e.x, e.y))) * uLit; if (uSway > 0.) c *= clamp(1. - vFold * 1.5, .55, 1.12) * (.94 + .06 * smoothstep(.0, .02, abs(fract(vUv.x * 7.) - .5))); gl_FragColor = vec4(c, .004);
@@ -74,8 +74,8 @@ export function createPortal(given, project, shot, step, loadMap, low, { w, h, s
       if (seen && easel.owner !== group) { easel.start(group, map, [0, 1 - part, 1, part], w / h); work = 0 }
       const mine = easel.owner === group
       u.uPaint.value = easel.texture
-      u.uClear.value = !mine ? 1 : work < 1 ? 0 : Math.min(0.62, u.uClear.value + dt * 0.5) // the paint dries, and the words can be read
-      if (mine && work < 1) { work = Math.min(1, work + dt / 4.2); u.uWork.value = work; easel.paint(Math.max(0, work - 0.10) / 0.90) }
+      u.uClear.value = !mine ? 1 : work < 1 ? 0 : Math.min(0.94, u.uClear.value + dt * 0.7) // the paint dries, and the picture is sharp
+      if (mine && work < 1) { work = Math.min(1, work + dt / 3.1); u.uWork.value = work; easel.paint(Math.max(0, work - 0.10) / 0.90) }
       const to = aim.on ? 1.05 : 0, k = 1 - Math.exp(-dt * 6), l = u.uLens.value
       if (l.z < 0.1) l.set(aim.x, aim.y, l.z)
       l.set(l.x + (aim.x - l.x) * k * 1.6, l.y + (aim.y - l.y) * k * 1.6, l.z + (to - l.z) * k)

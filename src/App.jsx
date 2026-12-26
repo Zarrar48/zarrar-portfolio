@@ -22,10 +22,11 @@ import { projects } from './data/projects'
 import { getItems } from './data/shots'
 import { place, placeAt } from './data/route'
 import { sections } from './data/paintings'
-import { able } from './able'
+import { able, webgl } from './able'
 import { again } from './again'
 import { flyTo, isStill, setBack, setWarp, stopY, useGlide, useHeader, useKeep } from './hooks'
 import { sound } from './sound'
+import { sideways, upright } from './turn'
 import { hush, lasts, nevermind, speak } from './voice'
 
 // Always start at the welcome screen, also after a reload.
@@ -41,7 +42,8 @@ export default function App() {
   const world = useRef(null)
   const hot = useRef(null)
   const [lit, setLit] = useState(false) // the king is on screen
-  const [crowned, setCrowned] = useState(0) // how many points of the crown are home
+  const [part, setPart] = useState(0) // how much of the world is there, 0 to 1
+  const [swift, setSwift] = useState(false) // it opens behind a painting, without the welcome
   const [stage, setStage] = useState('loading') // loading, ready, inside
   const [stop, setStop] = useState(0)
   const [viewer, setViewer] = useState(null)
@@ -57,6 +59,7 @@ export default function App() {
   const [view, setView] = useState(() => (typeof document === 'undefined' ? '2d' : document.documentElement.dataset.view ?? '3d'))
   const [asked, setAsked] = useState(view === '3d') // the world is only built when somebody wants to see it
   const [short, setShort] = useState(false) // it did not open
+  const [blind, setBlind] = useState(null) // why this browser can't draw in 3D: 'none' or 'off'
   const [heavy, setHeavy] = useState(false) // the world is too much for this device
   const [greet, setGreet] = useState(view === '2d') // the painted page says who it is about
   const [offer, setOffer] = useState(false) // this device can show the world as well
@@ -64,7 +67,7 @@ export default function App() {
   const turning = useRef(false)
   const loaded = useRef(null)
   const inside = stage === 'inside' && view === '3d'
-  useGlide(inside && !visit && !viewer && !scroll && !flight)
+  useGlide((inside || view === '2d') && !visit && !viewer && !scroll && !flight, view)
   useHeader(view === '3d' && inside)
   useKeep(inside || view === '2d', view === '3d' ? '.page [data-stop]' : '.saga :is(section, article, li)[id]')
 
@@ -80,8 +83,15 @@ export default function App() {
     try { if (sessionStorage.getItem('offered')) return undefined } catch { /* private window */ }
     let idle = 0
     // On a narrow screen it would lie over the first buttons, so there it waits until the page moves on.
-    const past = () => { if (scrollY > innerHeight * 0.6) { removeEventListener('scroll', past); if (!turning.current) setOffer(true) } }
-    const look = () => { if (turning.current || !able()) return; if (innerWidth >= 1000 || scrollY > innerHeight * 0.6) setOffer(true); else addEventListener('scroll', past, { passive: true }) }
+    let word = () => {}
+    const past = () => { if (scrollY > innerHeight * 0.6) { removeEventListener('scroll', past); if (!turning.current) word() } }
+    const look = () => {
+      if (turning.current) return
+      const can = webgl()
+      if (can === 'yes' && !able()) return
+      word = can === 'yes' ? () => setOffer(true) : () => { setBlind(can); try { sessionStorage.setItem('offered', '1') } catch { /* private window */ } }
+      if (innerWidth >= 1000 || scrollY > innerHeight * 0.6) word(); else addEventListener('scroll', past, { passive: true })
+    }
     const wait = setTimeout(() => { if (window.requestIdleCallback) idle = requestIdleCallback(look, { timeout: 4000 }); else look() }, 1200)
     return () => { clearTimeout(wait); window.cancelIdleCallback?.(idle); removeEventListener('scroll', past) }
   }, [view, greet, asked])
@@ -153,8 +163,8 @@ export default function App() {
     world.current.deliver(land)
   }, [view])
   const quietly = useCallback(() => setLanded(false), [])
-  const takeOff = useCallback(() => { setBack(null); setNear(null); setFlight(true) }, [])
-  const touchDown = useCallback((id) => { setFlight(false); if (id) { setBack({ from: 'sky' }); const el = document.getElementById(id); el.tabIndex = -1; el.focus({ preventScroll: true }) } }, [])
+  const takeOff = useCallback(() => { sideways(); setBack(null); setNear(null); setFlight(true) }, [])
+  const touchDown = useCallback((id) => { upright(); setFlight(false); if (id) { setBack({ from: 'sky' }); const el = document.getElementById(id); el.tabIndex = -1; el.focus({ preventScroll: true }) } }, [])
 
   const openItems = useCallback((id, name) => {
     const project = find(id)
@@ -164,6 +174,7 @@ export default function App() {
 
   const flip = async (to) => {
     if (turning.current) return
+    if (to === '3d' && webgl() !== 'yes') { setOffer(false); setShort(false); setBlind(webgl()); return }
     turning.current = true
     try { sessionStorage.setItem('view', to); sessionStorage.setItem('offered', '1') } catch { /* private window */ }
     setShort(false); setHeavy(false); setOffer(false); setGreet(false)
@@ -173,13 +184,13 @@ export default function App() {
         sound.leave()
         const id = inside ? inWorld() : 'top'
         await passage.current.cover(id)
-        flushSync(() => { setView('2d'); setFlight(false); setBack(null); if (stage !== 'inside') { setAsked(false); setStage('loading'); setLit(false); setCrowned(0) } })
+        flushSync(() => { setView('2d'); setFlight(false); setBack(null); if (stage !== 'inside') { setAsked(false); setStage('loading'); setLit(false); setPart(0); setSwift(false) } })
         world.current?.rest(true)
         setWarp(null)
         scrollTo({ top: id === 'top' ? 0 : stopY(document.querySelector(`.saga #${id}`)), behavior: 'instant' })
         // This one is painted already.
         const own = passage.current.place(id)
-        own?.classList.add('seen', 'dry')
+        own?.classList.add('sighted', 'dry')
         await Promise.race([own?.querySelector('img')?.decode().catch(() => {}), new Promise((r) => { setTimeout(r, 900) })])
         await frames(2)
         await passage.current.settle(id)
@@ -187,7 +198,7 @@ export default function App() {
         const id = onSaga()
         await passage.current.lift(id)
         const waits = world.current ? null : new Promise((yes, no) => { loaded.current = { yes, no } })
-        flushSync(() => { setView('3d'); setAsked(true) })
+        flushSync(() => { setView('3d'); setAsked(true); if (waits) setSwift(true) })
         if (waits) { passage.current.wait(true); await waits }
         flushSync(() => setStage('inside'))
         const el = document.querySelector(`.page #${id}`)
@@ -207,8 +218,8 @@ export default function App() {
   }
   // The world could not be built: back to the painted page, with a word about it.
   const fail = () => {
-    setAsked(false); setView('2d'); setLit(false); setCrowned(0)
-    again.stay(); setOffer(false); setShort(true)
+    setAsked(false); setView('2d'); setLit(false); setPart(0); setSwift(false)
+    again.stay(); setOffer(false); if (webgl() === 'yes') setShort(true); else setBlind(webgl())
     loaded.current?.no(new Error('no 3D'))
   }
   const awake = () => { if (loaded.current) loaded.current.yes(); else setStage((s) => (s === 'loading' ? 'ready' : s)) }
@@ -238,7 +249,8 @@ export default function App() {
         onHeavy={() => { try { localStorage.setItem('heavy', '1') } catch { /* private window */ } setHeavy(true) }}
         api={world}
         onLit={() => setLit(true)}
-        onLand={setCrowned}
+        onPart={setPart}
+        swift={swift}
         onReady={awake}
         onStop={setStop}
         onLayer={chooseLayer}
@@ -251,7 +263,7 @@ export default function App() {
       />}
       {asked && <Crossing />}
       <Herald here={spot} active={inside && !visit && !viewer && !scroll && !flight} />
-      {asked && view === '3d' && <Welcome onFlip={flip} stage={stage} lit={lit} crowned={crowned} onEnter={enter} onScroll={unroll} />}
+      {asked && view === '3d' && <Welcome onFlip={flip} stage={stage} lit={lit} part={part} onEnter={enter} onScroll={unroll} />}
       {asked && <div className={`page${visit ? ' away' : ''}`} hidden={view === '2d'} inert={!inside || flight}>
         <Nav onFlip={flip} stop={stop} seen={seen} world={world} onEnter={enterProject} onScroll={unroll} onFly={lit && !isStill() ? takeOff : null} />
         <Journey
@@ -267,7 +279,12 @@ export default function App() {
         />
       </div>}
       {asked && view === '3d' && <Tuning />}
-      <Passage api={passage} lit={lit} crowned={crowned} />
+      <Passage api={passage} part={part} />
+      {blind && view === '2d' && !viewer && !scroll && <div className="landed offer" role="status">
+        <Mark of="world" size={42} />
+        <p><b>{blind === 'none' ? 'This browser has no WebGL support.' : 'WebGL is turned off in this browser.'}</b><span>{blind === 'none' ? 'The 3D world needs WebGL 2. It opens in a current Chrome, Edge, Firefox or Safari. Everything is here in 2D too.' : 'The 3D world needs it. Switch on graphics acceleration in the browser’s settings and restart it. Everything is here in 2D too.'}</span></p>
+        <div><button type="button" className="btn solid small" onClick={() => setBlind(null)}>Stay in 2D</button></div>
+      </div>}
       {short && view === '2d' && !viewer && !scroll && <div className="landed offer" role="status">
         <Mark of="world" size={42} />
         <p><b>The 3D world did not open.</b><span>{again.light ? 'It did not open in its lightest form either. If graphics acceleration is off in your browser’s settings, switch it on and try again.' : 'It may be too much for this device. You can open it anyway, in a lighter form.'}</span></p>

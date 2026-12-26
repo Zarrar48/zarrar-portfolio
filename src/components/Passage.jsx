@@ -10,7 +10,7 @@ const out = (k) => 1 - (1 - k) ** 3
 const picture = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i }
 const kept = {}
 // The same files the page takes, so nothing is loaded twice.
-const load = (name) => (kept[name] ??= picture(scene(name, `${name.startsWith('top') ? (innerWidth > 700 ? '' : '-s') : innerWidth > 820 ? '' : '-t'}.avif`)).catch(() => picture(scene(name, '-s.webp'))).catch((e) => { delete kept[name]; throw e }))
+const load = (name) => (kept[name] ??= picture(scene(name, `${name.startsWith('top') ? (innerWidth > 700 ? '' : '-s') : innerWidth / innerHeight > 1.1 ? '' : '-t'}.avif`)).catch(() => picture(scene(name, '-s.webp'))).catch((e) => { delete kept[name]; throw e }))
 const bristles = () => (kept.bristles ??= picture('/painted/strokes.webp').catch((e) => { delete kept.bristles; throw e }))
 async function painted(id) {
   const name = paintingOf(id)
@@ -45,7 +45,7 @@ const strokes = () => {
 // The way between the painted page (2D) and the world (3D). The scene in front of the
 // visitor is painted over by hand, and the painting takes its place on the page.
 // The other way, the painting grows and its strokes are washed off again.
-export default function Passage({ api, lit, crowned }) {
+export default function Passage({ api, part }) {
   const canvas = useRef(null)
   const [on, setOn] = useState(false)
   const [waiting, setWaiting] = useState(false)
@@ -102,7 +102,7 @@ export default function Passage({ api, lit, crowned }) {
   return (
     <div className={`passage${on ? ' on' : ''}${waiting ? ' waiting' : ''}`} aria-hidden={!waiting}>
       <canvas ref={canvas} />
-      {waiting && <div className="loader"><Forging lit={lit} crowned={crowned} /></div>}
+      {waiting && <Forging part={part} />}
     </div>
   )
 }

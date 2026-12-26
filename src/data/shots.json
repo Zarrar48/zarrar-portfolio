@@ -582,5 +582,129 @@
    "w": 640,
    "h": 1385
   }
+ ],
+ "request-stop": [
+  {
+   "f": "home",
+   "t": "Home page",
+   "w": 1600,
+   "h": 2498
+  },
+  {
+   "f": "collection",
+   "t": "Collection",
+   "w": 1600,
+   "h": 2063
+  },
+  {
+   "f": "filters",
+   "t": "Filters",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "product",
+   "t": "Product page",
+   "w": 1600,
+   "h": 2063
+  },
+  {
+   "f": "size-guide",
+   "t": "Size guide",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "cart",
+   "t": "Cart drawer",
+   "w": 1600,
+   "h": 1000
+  },
+  {
+   "f": "about",
+   "t": "Brand story",
+   "w": 1600,
+   "h": 2750
+  },
+  {
+   "f": "journal",
+   "t": "Journal",
+   "w": 1600,
+   "h": 1875
+  },
+  {
+   "f": "phone-home",
+   "t": "Home page on a phone",
+   "w": 640,
+   "h": 1385
+  },
+  {
+   "f": "phone-product",
+   "t": "Product page on a phone",
+   "w": 640,
+   "h": 1385
+  }
+ ],
+ "privacyguard": [
+  {
+   "f": "protect",
+   "t": "Choose a cipher",
+   "w": 1600,
+   "h": 1644
+  },
+  {
+   "f": "home",
+   "t": "Home page",
+   "w": 1600,
+   "h": 1356
+  },
+  {
+   "f": "data",
+   "t": "Check the data",
+   "w": 1600,
+   "h": 1070
+  },
+  {
+   "f": "detect",
+   "t": "What was found",
+   "w": 1600,
+   "h": 1694
+  },
+  {
+   "f": "risk",
+   "t": "Privacy risk",
+   "w": 1600,
+   "h": 1076
+  },
+  {
+   "f": "protect-dark",
+   "t": "Dark theme",
+   "w": 1600,
+   "h": 1644
+  },
+  {
+   "f": "ready",
+   "t": "Files and audit",
+   "w": 1600,
+   "h": 1389
+  },
+  {
+   "f": "decrypt",
+   "t": "Decrypted file",
+   "w": 1600,
+   "h": 1123
+  },
+  {
+   "f": "phone-home",
+   "t": "Home page on a phone",
+   "w": 640,
+   "h": 1385
+  },
+  {
+   "f": "phone-risk",
+   "t": "Privacy risk on a phone",
+   "w": 640,
+   "h": 1385
+  }
  ]
 }

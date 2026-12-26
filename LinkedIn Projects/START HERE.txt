@@ -1,12 +1,13 @@
-WHAT IS IN THIS FOLDER (24 December 2026)
+WHAT IS IN THIS FOLDER (26 December 2026)
 
-The seven projects below are already on LinkedIn, Upwork and Contra:
-LoralaiOps, Kaamlo Web, Kaamlo Android, InkRush, NafaFlow, Campus Connect and the Fusion Trail website.
+The nine projects for LinkedIn, Upwork and Contra:
+LoralaiOps, Kaamlo Web, Kaamlo Android, InkRush, NafaFlow, Campus Connect, the Fusion Trail website, PrivacyGuard and Request Stop.
 
 CURRENT
 0 Profile photo: your portrait, a square version for profile pictures, and the LinkedIn cover.
 3 Upwork and Contra images: the covers, screenshots, videos and project texts.
 4 LinkedIn documents: one PDF per project, used on LinkedIn.
+5 Contra service covers: the pictures of the eight Contra services.
 LinkedIn, Upwork and Contra profile text: a copy of what is live on each site.
 Old text (backup): what LinkedIn and Upwork said before the update.
 

@@ -3,7 +3,7 @@ import { createFire } from './carve'
 import { log, woodpile } from './carver'
 import { workshop } from './housekit'
 import { many, piece, rnd, TAU, v } from './kit'
-import { stair } from './stairs'
+import { landing, landings, stair, WIDE } from './stairs'
 import { heart } from './tree'
 import { cottage, ENDS, heads, yard } from './yard'
 
@@ -79,15 +79,24 @@ function deck(y, wall, seed, gates = []) {
     if (wall) y.from(at(a, R * 0.86, -0.4), [Math.sin(a) * R * 0.42, -4.6, -R - 0.7], 0.26, 0.30, 0, 1)
     else y.from(at(a, R * 0.80, -0.4), at(a, 1.0, -3.9), 0.26, 0.30, 0, 1)
   }
-  let was = null
-  for (let i = 0; i <= N; i++) {
-    const a = (i / N) * TAU + TAU / N / 2, near = Math.min(a % TAU, TAU - (a % TAU)), gap = i === N || (wall && near > 2.35) || gates.some((g) => Math.cos(a - g) > 0.93)
-    if (gap) { was = null; continue }
-    const p = at(a, R - 0.10, 0)
-    y.beam(p[0], 0.46, p[2], 0.15, 1.18, 0.15, 1, near < 0.4 ? 1 : 0, near < 0.4 ? 1 : 0)
-    if (was !== null && !(near > TAU / N / 2 - 0.01 && was < TAU / N)) for (const h of [0.98, 0.52]) { const q = at(a - TAU / N, R - 0.10, 0); y.rope([[q[0], h, q[2]], [(p[0] + q[0]) * 0.515, h - 0.09, (p[2] + q[2]) * 0.515], [p[0], h, p[2]]], 0.028, 7) }
-    was = a
+  /* The rail, from one way in to the next, with a post at both sides of each. A deck on the trunk is
+     closed in front, where there is only air. */
+  const near = (a) => Math.atan2(Math.sin(a), Math.cos(a)), half = Math.asin(((WIDE * K) / 2 + 0.03) / (R - 0.10)), open = [...gates.map((g) => [near(g) - half, near(g) + half]), ...(wall ? [] : [[-0.23, 0.23]])].sort((p, q) => p[0] - q[0])
+  const arcs = [], first = wall ? -2.35 : open[0][1], last = wall ? 2.35 : open[0][0] + TAU
+  let from = first
+  for (const [p, q] of wall ? open : open.slice(1)) { arcs.push([from, p]); from = q }
+  arcs.push([from, last])
+  for (const [p, q] of arcs) {
+    if (q - p < 0.1) continue
+    const n = Math.max(1, Math.round((q - p) / 0.45))
+    for (let i = 0; i <= n; i++) {
+      const a = p + ((q - p) * i) / n, c = at(a, R - 0.10, 0), end = (i === 0 && p !== -2.35) || (i === n && q !== 2.35)
+      y.beam(c[0], 0.46, c[2], 0.15, 1.18, 0.15, 1, end ? 1 : 0, end ? 1 : 0)
+      if (i) for (const h of [0.98, 0.52]) { const b = at(a - (q - p) / n, R - 0.10, 0); y.rope([[b[0], h, b[2]], [(c[0] + b[0]) * 0.515, h - 0.09, (c[2] + b[2]) * 0.515], [c[0], h, c[2]]], 0.028, 7) }
+    }
   }
+  // A lantern at every stair, on the side away from the trunk
+  for (const g of gates) { const s = near(g) > 0 ? -1 : 1, p = at(near(g) + s * half, R - 0.10, 0), q = at(near(g) + s * half, R + 0.42, 0); y.beam(p[0], 1.55, p[2], 0.15, 1.6, 0.15, 1, 1).from([p[0], 2.10, p[2]], [q[0], 2.10, q[2]], 0.09, 0.11).lamp(q[0], 1.32, q[2]) }
   // Two lanterns at the way in
   for (const k of ENDS) { const p = at(k * 0.42, R - 0.05, 0); y.beam(p[0], 1.2, p[2], 0.17, 2.7, 0.17, 1, 1, 1).beam(p[0], 2.42, p[2] + 0.28, 0.10, 0.12, 0.80, 2).lamp(p[0], 1.62, p[2] + 0.55) }
 }
@@ -140,6 +149,7 @@ export function* createVillage(shared, carved, { homes, stairs }, worldAt, wood,
   }
   // The stairs round the trunk, from bough to bough and house to house
   for (const [i, s] of stairs.entries()) { stair(y, s, K, i * 11 + 3); yield }
+  for (const [i, l] of landings(stairs).entries()) { landing(y, l, K, i * 7 + 90); yield }
   const made = y.done({ more: 1.2 }), pile = many(log(low), piece(kit.outside, `bool inner_ = false; oak(vO * vec3(1.6, 1.6, 1.) + vT.x * 9., vec3(0., 0., 1.), close, N, base, rough); float r = length(vO.xy); if (abs(vO.z) > .49) base = vec3(.21, .15, .088) * (.7 + .3 * sin(r * 34.)); else base *= .7; base *= .7 + .6 * vT.x; ${kit.heart} ${kit.fade}`, { extra: kit.extra }), logs.length)
   logs.forEach(([a, b, c, q, s, t], i) => { pile.userData.tone(i, s, 0, 0, 0); pile.userData.put(i, (o) => { o.position.set(a, b, c); o.rotation.y = t + Math.PI / 2; o.scale.set(q, q, 0.72) }) })
   const fire = createFire(shared, made.candles)

@@ -1,4 +1,4 @@
-Matches the live LinkedIn profile (24 December 2026).
+For the LinkedIn profile, written on 26 December 2026.
 
 HEADLINE
 Full-Stack .NET and React Developer | Team Lead at Fusion Trail Solutions | SaaS, APIs and real-time apps
@@ -10,19 +10,22 @@ As team lead, I review and merge pull requests across API, web and mobile projec
 
 SELECTED WORK
 - LoralaiOps: a stock and order portal that keeps working offline and syncs when the connection returns
-- Kaamlo: a web and Android prototype for booking home and city services
+- Kaamlo: the web and Android interface of a marketplace for home and city services
 - InkRush: a live multiplayer drawing game with more than 700 automated tests
+- PrivacyGuard: an open-source Python tool that finds personal data in files and encrypts it
+- Request Stop: a custom Shopify theme for a streetwear concept store
 - Audio, video and screen-sharing calls for a software product, plus improvements to its live chat and Stripe subscription billing
 - Bank transaction data through Plaid for a dental billing platform
 
 WHAT I WORK WITH
-- Back end: C#, ASP.NET Core, Entity Framework Core, SignalR, REST APIs
+- Back end: C#, ASP.NET Core, Entity Framework Core, SignalR, REST APIs, Python, FastAPI
 - Front end: React, Next.js, TypeScript, Blazor, Tailwind CSS
+- Online stores: Shopify themes with Liquid
 - Mobile: React Native, Flutter
 - Data: SQL Server, PostgreSQL, MySQL
 - Hosting and delivery: Windows and Linux servers, AWS with S3 storage, Cloudflare, Bitbucket, Jira
 
-I can help with new web applications and SaaS products, API and payment integrations, real-time features, and existing codebases that need fixing or extending. Send me a message with what you're building.
+I can help with new web applications and SaaS products, API and payment integrations, Shopify themes, real-time features, and existing codebases that need fixing or extending. Send me a message with what you're building.
 
 Portfolio: https://zarrar-portfolio.vercel.app
 GitHub: https://github.com/Zarrar48
@@ -38,7 +41,7 @@ Lead the development team, and review and merge pull requests across API, web an
 - Software product (.NET 8, React, MySQL, AWS): built one-to-one and group calls with audio, video and screen sharing, using WebRTC and SignalR. Also fixed and extended Stripe subscription billing with webhook and manual sync, resolved chat lag, and added Amazon S3 file storage.
 - Dental billing platform (.NET 10, React, SQL Server): integrated Plaid bank transactions, including webhook handling, sync history, sorting and filtering.
 - Driving-theory learning platform (.NET 10, Next.js, Flutter): worked on the mobile and desktop app, including its iOS and macOS builds. Built and tested a migration tool covering 29 tables and 9 million rows.
-- Company website (Next.js, .NET API): co-built the site and its free online tools, with SEO, analytics and email.
+- Company website (Next.js, .NET API): pages, components, SEO, analytics and email for the site and its free online tools.
 - Hosting and delivery: Windows and Linux servers, AWS, Cloudflare, Bitbucket and Jira.
 Skills on this role: Amazon Web Services, Amazon S3, Cloudflare, Bitbucket, Jira, Web Hosting, C#, WebRTC, Stripe, Windows Server, Linux
 
@@ -57,6 +60,33 @@ PROJECTS (published, each with a PDF from "4 LinkedIn documents")
 5. Campus Connect
 6. InkRush
 7. Fusion Trail Solutions website
+8. PrivacyGuard
+9. Request Stop
+
+PROJECT: PRIVACYGUARD
+Link: https://github.com/Zarrar48/PrivacySafeguard
+Skills: Python, FastAPI, React.js, Data Privacy, Cryptography
+PrivacyGuard is an open-source tool that finds personal data in CSV, text and Excel files and encrypts it column by column. It runs on your own computer.
+
+- Detects names, emails, phone numbers and ID cards with rules and a language model (Presidio and spaCy)
+- Scores the privacy risk from 0 to 100, before and after
+- Gives every column a cipher of its own, and restores the exact values with the key
+- Keeps saved keys locked behind Windows Hello or the screen lock
+- Writes an audit report that never holds a value or a key
+
+Built with Python, FastAPI, React and TypeScript. All data shown is made up.
+
+PROJECT: REQUEST STOP
+Skills: Shopify, JavaScript, CSS, E-Commerce, Web Design
+Request Stop is a concept store for a made-up streetwear brand. I designed and wrote the Shopify theme and set up the store.
+
+- Sections the shop owner can move, hide and edit without code
+- Filters for availability, color, size, price and type
+- Product pages with zoom and a size guide in centimetres and inches
+- Search that answers while you type, and a cart that slides out
+- A script that loads products, stock, pictures, pages and menus through the Shopify Admin API
+
+The store has 12 products in 96 versions. The products are digital mockups, and it takes no real orders.
 
 PICTURES
 Profile photo: 0 Profile photo\square-for-linkedin.jpg

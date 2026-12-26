@@ -1,15 +1,15 @@
 PROJECT NAME
-Kaamlo: on-demand services app (prototype)
+Kaamlo: interface of an on-demand services app
 
 DESCRIPTION
-Kaamlo is a working prototype of a marketplace for home and city services, from plumbers and electricians to rides and deliveries.
+Kaamlo is the finished interface of a marketplace for home and city services, from plumbers and electricians to rides and deliveries.
 
 It has three sides:
 - Customers book a service and follow the job
 - Professionals accept requests and track their earnings
 - An operations desk watches jobs on a live map
 
-Built with React Native, Expo and TypeScript. All people, prices and places are sample data.
+Built with React Native, Expo and TypeScript. Proposed backend: a .NET 10 API with SQL Server or PostgreSQL. All people, prices and places are sample data.
 
 SKILLS
-React Native, Expo, TypeScript, SQLite
+React Native, Expo, TypeScript, UI design

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { restOf } from './brush'
 
 export function useMedia(query) {
   return useSyncExternalStore(
@@ -31,7 +32,7 @@ export const wideQuery = '(min-aspect-ratio: 11/10) and (min-width: 640px)'
 // The scroll position at which a stop is right in front of the visitor.
 export function stopY(el) {
   if (el.dataset.stop === 'hero') return 0
-  if (!el.dataset.stop) return Math.max(0, el.getBoundingClientRect().top + scrollY - 76) // on the painted page
+  if (!el.dataset.stop) return restOf(el) ?? Math.max(0, el.getBoundingClientRect().top + scrollY - 76) // on the painted page
   if (matchMedia(wideQuery).matches) {
     const r = el.getBoundingClientRect()
     return r.top + scrollY + r.height / 2 - innerHeight / 2
@@ -42,9 +43,10 @@ export function stopY(el) {
 /* The page walks after the wheel: it starts softly, never goes faster than a calm
    step, and comes to rest where the hand stops. Touch, keys and the scrollbar keep
    working as usual. */
-const STEP = 0.7 // how much of a turn of the wheel counts
-const FAST = 0.5 // screens a second, at most
-const LEAD = 0.34 // how many screens the page may still go when the wheel stops
+// step: how much of a turn of the wheel counts. fast: screens a second, at most.
+// lead: how many screens the page may still go when the wheel stops.
+const PACE = { '3d': { step: 0.7, fast: 0.5, lead: 0.34 }, '2d': { step: 0.9, fast: 1.15, lead: 0.6 } }
+let pace = PACE['3d']
 let goal = null
 let place = 0
 let last = 0
@@ -57,7 +59,7 @@ function glide(now) {
   last = now
   if (goal === null) { frame = 0; return }
   if (Math.abs(scrollY - place) > 6) { stopGlide(); return } // a link, a search or the keyboard has moved the page
-  const most = FAST * innerHeight
+  const most = pace.fast * innerHeight
   speed += (Math.max(-most, Math.min(most, (goal - place) * 2.8)) - speed) * (1 - Math.exp(-dt * 9))
   place += speed * dt
   if (Math.abs(goal - place) < 0.6 && Math.abs(speed) < 30) place = goal
@@ -127,17 +129,18 @@ const nested = (el, dy) => {
   }
   return false
 }
-export function useGlide(on) {
+export function useGlide(on, view = '3d') {
   useEffect(() => {
     if (!on || isStill()) return undefined
+    pace = PACE[view]
     const wheel = (e) => {
       if (e.ctrlKey || e.defaultPrevented || Math.abs(e.deltaX) > Math.abs(e.deltaY) || nested(e.target, e.deltaY)) return
       e.preventDefault()
       const step = e.deltaY * (e.deltaMode === 1 ? 34 : e.deltaMode === 2 ? innerHeight : 1)
       const end = document.documentElement.scrollHeight - innerHeight
       if (goal === null) place = scrollY
-      const lead = innerHeight * LEAD
-      goal = Math.max(0, place - lead, Math.min(end, place + lead, (goal ?? scrollY) + Math.max(-240, Math.min(240, step)) * STEP))
+      const lead = innerHeight * pace.lead
+      goal = Math.max(0, place - lead, Math.min(end, place + lead, (goal ?? scrollY) + Math.max(-240, Math.min(240, step)) * pace.step))
       walk()
     }
     addEventListener('wheel', wheel, { passive: false })
@@ -145,7 +148,7 @@ export function useGlide(on) {
     addEventListener('pointerdown', stopGlide)
     addEventListener('touchstart', stopGlide, { passive: true })
     return () => { stopGlide(); removeEventListener('wheel', wheel); removeEventListener('keydown', stopGlide); removeEventListener('pointerdown', stopGlide); removeEventListener('touchstart', stopGlide) }
-  }, [on])
+  }, [on, view])
 }
 
 /* Far trips take the Bifrost, short ones just scroll. */

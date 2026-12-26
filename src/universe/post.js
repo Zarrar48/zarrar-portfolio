@@ -1,5 +1,5 @@
 import { noise, uGrain, uNoise } from './glsl'
-import { HalfFloatType, LinearFilter, Mesh, OrthographicCamera, PlaneGeometry, RGBAFormat, RGBFormat, Scene, ShaderMaterial, UnsignedInt101111Type, Vector2, Vector3, WebGLRenderTarget } from 'three'
+import { DepthTexture, HalfFloatType, LinearFilter, Mesh, OrthographicCamera, PlaneGeometry, RGBAFormat, RGBFormat, RGFormat, Scene, ShaderMaterial, UnsignedInt101111Type, UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three'
 
 const vert = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }'
 export const pass = (uniforms, fragmentShader, more = {}) => new ShaderMaterial({ uniforms, vertexShader: vert, fragmentShader, depthTest: false, depthWrite: false, ...more })
@@ -51,8 +51,27 @@ export class Post {
         c += 2. * (texture2D(map, vUv + px * vec2(-.5, .5)).rgb + texture2D(map, vUv + px * vec2(.5)).rgb + texture2D(map, vUv + px * vec2(.5, -.5)).rgb + texture2D(map, vUv + px * vec2(-.5)).rgb);
         gl_FragColor = vec4(texture2D(base, vUv).rgb + c / 12. * .92, 1.);
       }`)
-    this.last = pass({ map: { value: null }, bloom: { value: null }, time: { value: 0 }, rush: { value: 0 }, dark: { value: 0 }, ride: { value: 0 }, wing: { value: 0 }, out_: { value: 0 }, uNoise, uGrain, tint: { value: new Vector3() }, glow: { value: 0.2 }, shine: { value: 1 }, aspect: { value: 1 }, px: { value: new Vector2() } }, `
-      varying vec2 vUv; uniform sampler2D map, bloom; uniform float time, rush, dark, glow, shine, aspect, ride, out_, wing; uniform vec2 px; uniform vec3 tint;
+    // Contact shadows: how much each place is closed in by what stands next to it, read from
+    // the depth of the picture at half its size. x: the light that is left, y: how far away.
+    this.near = null
+    this.close = pass({ map: { value: null }, uLens: { value: new Vector4() }, uClip: { value: new Vector2() }, uReach: { value: new Vector3() } }, `
+      varying vec2 vUv; uniform highp sampler2D map; uniform vec4 uLens; uniform vec2 uClip; uniform vec3 uReach;
+      float far(vec2 u) { return uClip.y / (textureLod(map, u, 0.).r * 2. - 1. + uClip.x); }
+      vec3 at(vec2 u) { float z = far(u); return vec3((u * 2. - 1. + uLens.zw) * uLens.xy * z, -z); }
+      void main() {
+        vec2 px = 1. / vec2(textureSize(map, 0)); vec3 p = at(vUv); float z = -p.z; if (z > 240.) { gl_FragColor = vec4(1., z, 0., 1.); return; }
+        vec3 r = at(vUv + vec2(px.x, 0.)) - p, l = p - at(vUv - vec2(px.x, 0.)), t = at(vUv + vec2(0., px.y)) - p, b = p - at(vUv - vec2(0., px.y));
+        vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(t.z) < abs(b.z) ? t : b));
+        vec2 cell = mod(floor(gl_FragCoord.xy), 4.); float turn = (cell.x * 4. + mod(cell.y * 7. + cell.x * 3., 16.)) * .3927, step_ = fract((cell.x + cell.y * 4.) * .3819), sum = 0.;
+        float reach = min(uReach.x, z * .16), wide = min(reach * uReach.y / z, .16), rr = reach * reach;
+        for (int i = 0; i < 10; i++) {
+          float k = (float(i) + .35 + .65 * step_) / 10., a = turn + float(i) * 2.39996; vec3 v = at(vUv + vec2(cos(a) * uReach.z, sin(a)) * k * wide) - p;
+          float vv = dot(v, v), vn = dot(v, n) - .012 * reach - .0016 * z, f = max(1. - vv / rr, 0.); sum += f * max(vn / sqrt(vv + .004 * rr), 0.);
+        }
+        gl_FragColor = vec4(mix(clamp(1. - sum * .46, 0., 1.), 1., smoothstep(70., 230., z)), z, 0., 1.);
+      }`)
+    this.last = pass({ map: { value: null }, shut: { value: null }, uShut: { value: 0 }, bloom: { value: null }, time: { value: 0 }, rush: { value: 0 }, dark: { value: 0 }, ride: { value: 0 }, wing: { value: 0 }, out_: { value: 0 }, uNoise, uGrain, tint: { value: new Vector3() }, glow: { value: 0.2 }, shine: { value: 1 }, aspect: { value: 1 }, px: { value: new Vector2() } }, `
+      varying vec2 vUv; uniform sampler2D map, bloom; uniform highp sampler2D shut; uniform float uShut, time, rush, dark, glow, shine, aspect, ride, out_, wing; uniform vec2 px; uniform vec3 tint;
       ${noise}
       // Mist that rolls towards the visitor. Two layers grow and take turns, so it
       // never stops moving. x: how thick it is, y: the light in it.
@@ -98,6 +117,12 @@ export class Post {
           }
         }
         if (rush > .02) { float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); vec2 s = v * rush * (.05 + r * .35); c = vec3(0.); for (int i = 0; i < 10; i++) c += texture2D(map, vUv - s * (float(i) + j) * .1).rgb; c *= .1; }
+        // The light that corners and joints lose. What shines by itself keeps its light.
+        if (uShut > 0.) {
+          vec2 h = .75 / vec2(textureSize(shut, 0)); vec2 a0 = texture2D(shut, vUv).rg; float sum = a0.r, w = 1.;
+          for (int i = 0; i < 4; i++) { vec2 s = texture2D(shut, vUv + vec2(i < 2 ? -1. : 1., i % 2 == 0 ? -1. : 1.) * h * 1.35).rg; float k = max(0., 1. - abs(s.g - a0.g) / (.04 * a0.g + .02)); sum += s.r * k; w += k; }
+          float left = sum / w; c *= mix(vec3(1.), mix(vec3(left) * vec3(1., .99, 1.03), vec3(1.), smoothstep(.45, 1.3, max(c.r, max(c.g, c.b)))), uShut);
+        }
         if (shine > 0.) c += texture2D(bloom, vUv).rgb * glow;
         // Between two worlds the mist closes in from the sides, and parts again in the
         // middle, where the next place already waits.
@@ -134,8 +159,38 @@ export class Post {
     this.picture.setSize(w, h)
     let [a, b] = [w, h]
     this.down.forEach((t, i) => { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); t.setSize(a, b); this.up[i]?.setSize(a, b) })
+    this.near?.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1))
     this.last.uniforms.aspect.value = w / h
     this.last.uniforms.px.value.set(1 / w, 1 / h)
+  }
+
+  // Contact shadows on or off. They need the depth of the picture, which costs memory: only
+  // the finer levels have them.
+  contact(on) {
+    if (on === Boolean(this.near)) return
+    this.picture.dispose()
+    if (on) {
+      const { width, height } = this.picture
+      this.picture.depthTexture = new DepthTexture(width, height, UnsignedIntType)
+      this.near = new WebGLRenderTarget(Math.max(2, width >> 1), Math.max(2, height >> 1), { format: RGFormat, type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter })
+    } else {
+      this.picture.depthTexture.dispose(); this.picture.depthTexture = null
+      this.near.dispose(); this.near = null
+    }
+  }
+
+  // Works them out for the picture that was just drawn with this camera.
+  hug(camera, reach = 1.5) {
+    const u = this.last.uniforms
+    u.uShut.value = 0
+    if (!this.near) return
+    const e = camera.projectionMatrix.elements, c = this.close.uniforms
+    c.map.value = this.picture.depthTexture
+    c.uLens.value.set(1 / e[0], 1 / e[5], e[8], e[9])
+    c.uClip.value.set(e[10], e[14]) // for the way back from depth to distance
+    c.uReach.value.set(reach, e[5] * 0.5, this.picture.height / this.picture.width)
+    this.screen.draw(this.close, this.near)
+    u.shut.value = this.near.texture; u.uShut.value = 1
   }
 
   // leaving: the second half of a trip, when the next world comes into view.
@@ -154,9 +209,11 @@ export class Post {
     u.time.value = time; u.rush.value = rush; u.dark.value = dark; u.ride.value = ride; u.wing.value = wing; u.out_.value = leaving ? 1 : 0
     if (tint) u.tint.value.set(tint.r, tint.g, tint.b)
     screen.draw(this.last, null)
+    u.uShut.value = 0
   }
 
   dispose() {
+    this.contact(false)
     for (const t of [this.picture, ...this.down, ...this.up]) t.dispose()
   }
 }

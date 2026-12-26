@@ -9,7 +9,7 @@ import { climbs } from '../../src/universe/stairs.js'
 import { growTree } from '../../src/universe/tree.js'
 import { sites } from '../../src/universe/village.js'
 
-const realms = realmAt(7), legs = legsOf(realms, Object.values(stoneOf)), round = (x) => Math.round(x * 100) / 100
+const realms = realmAt(Object.keys(stoneOf).length), legs = legsOf(realms, Object.values(stoneOf)), round = (x) => Math.round(x * 100) / 100, near = (l) => l && { ...l, at: l.at.map(round), turn: round(l.turn), far: round(l.far) }
 const [full, light] = [false, true].map((low) => {
   const grow = growTree(realms, low)
   let r
@@ -25,7 +25,7 @@ const [full, light] = [false, true].map((low) => {
   console.log(low ? 'light' : 'full ', homes.length, 'houses', stairs.length, 'stairs', long.toFixed(0), 'units in all')
   return {
     homes: homes.map((h) => ({ ...h, at: h.at.toArray().map(round), turn: round(h.turn), ...(h.wall === undefined ? {} : { wall: round(h.wall) }) })),
-    stairs: stairs.map((s) => ({ ...s, pts: s.pts.map((p) => p.map(round)) })),
+    stairs: stairs.map((s) => ({ ...s, pts: s.pts.map((p) => p.map(round)), first: near(s.first), last: near(s.last) })),
   }
 })
 writeFileSync('src/data/stairs.json', JSON.stringify({ full, light }))

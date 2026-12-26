@@ -2,9 +2,9 @@ UPWORK PORTFOLIO TEXTS (description limit 600 characters, 5 skills each)
 
 === FUSION TRAIL WEBSITE
 TITLE: Company Website with 40+ Free Online Tools
-ROLE: Full-stack developer (built with our team)
+ROLE: Full-stack developer
 DESCRIPTION:
-I co-built the Fusion Trail Solutions website with our team. It presents our services and projects, and includes a free section with more than 40 online tools.
+The Fusion Trail Solutions website presents the company's services and projects, and includes a free section with more than 40 online tools.
 
 My work included:
 - Pages and components in Next.js and TypeScript
@@ -15,14 +15,14 @@ My work included:
 The site reads its content from a .NET API.
 
 === CAMPUS CONNECT
-TITLE: Campus Connect: Community Platform for a University Department
+TITLE: Campus Connect: Community Platform with Clubs and Events
 ROLE: Full-stack developer (database, API and web app)
 DESCRIPTION:
-Campus Connect gives a computer science department one place for clubs, discussions, announcements and events. I built it from the database to the interface.
+Campus Connect brings clubs, discussions, announcements and events together in one place. I built it from the database to the interface.
 
 - Clubs with posts, comments, votes, mentions and tags
 - Event calendar and official announcements
-- Admin, moderator and student roles with an editable permission matrix
+- Admin, moderator and member roles with an editable permission matrix
 - A "For you" feed based on interests and activity
 - Live notifications, light and dark themes, installable on phones
 
@@ -30,7 +30,7 @@ Built with .NET 10, React, TypeScript and SQL Server. All accounts and posts sho
 
 MORE DETAIL:
 How it works
-- Students register in three steps, pick their interests and get club suggestions.
+- Members register in three steps, pick their interests and get club suggestions.
 - Clubs can be browsed, joined or requested. Admins approve new clubs and assign moderators, who can only moderate their own clubs.
 - Posts use a rich text editor and accept images, video, audio and documents, with preview and download in the app.
 - Comments sort by recent, popular or oldest and load page by page from the server.
@@ -44,7 +44,7 @@ Under the hood
 
 === NAFAFLOW
 TITLE: NafaFlow: Salon Booking That Refills Cancelled Slots
-ROLE: Full-stack developer (built with a teammate)
+ROLE: Full-stack developer (database, API and web app)
 DESCRIPTION:
 NafaFlow is an appointment system for salons. When a customer cancels, it ranks the people on the waitlist who can take the slot, explains the ranking and creates a one-time offer link.
 
@@ -53,7 +53,7 @@ NafaFlow is an appointment system for salons. When a customer cancels, it ranks 
 - Owner, manager and staff roles, plus a customer portal
 - Live updates across open screens with SignalR
 
-Built with a teammate for the Air Webathon '26 competition, using .NET 10, React and SQL Server. All data shown is made up.
+I built it from the database to the interface with .NET 10, React and SQL Server. All data shown is made up.
 
 MORE DETAIL:
 How a cancelled slot is refilled
@@ -85,30 +85,32 @@ I built it from the database to the interface:
 Built with .NET 10, React, TypeScript and SQL Server.
 
 === KAAMLO ANDROID APP
-TITLE: Kaamlo: Android App for Home and City Services (Prototype)
-ROLE: Mobile developer
+TITLE: Kaamlo: Android App Interface for Home and City Services
+ROLE: Mobile UI developer
 DESCRIPTION:
-Kaamlo is a working Android prototype for booking home and city services, from plumbers and electricians to rides and deliveries. One app serves three sides:
+Kaamlo is the finished interface of an Android app for booking home and city services, from plumbers and electricians to rides and deliveries. One app serves three sides:
 
 - Customers book, follow the job, chat, pay and rate
 - Professionals accept requests, run jobs and track earnings
 - An operations desk assigns jobs and manages prices and areas
 
-It covers 25 services in eight categories and keeps its data in SQLite on the phone. Payments, SMS and maps are simulated, and all people and prices are sample data.
+It covers 25 services in eight categories. Built with React Native, Expo and TypeScript.
 
-Built with React Native, Expo and TypeScript.
+Proposed backend: a .NET 10 API with SQL Server or PostgreSQL. All people and prices shown are sample data.
 
 === KAAMLO WEB
-TITLE: Kaamlo Web: Service Marketplace and Operations Console (Prototype)
-ROLE: Full-stack developer
+TITLE: Kaamlo Web: Interface of a Service Marketplace and Operations Console
+ROLE: Front-end developer
 DESCRIPTION:
-The web version of Kaamlo, a prototype marketplace for home and city services, with layouts made for desktop screens.
+The finished web interface of Kaamlo, a marketplace for home and city services, with layouts made for desktop screens.
 
 - Customers browse 25 services with rate cards, book in three steps and use a wallet
 - Professionals see requests, jobs, earnings and commission
 - An operations console covers dispatch, a city map, service areas, approvals, finance and reports
 
-It shares its TypeScript code with the Android app. Payments, SMS and maps are simulated, and all people, prices and figures are sample data.
+It shares its TypeScript code with the Android app.
+
+Proposed backend: a .NET 10 API with SQL Server or PostgreSQL. All people and figures shown are sample data.
 
 
 === LORALAIOPS
@@ -140,3 +142,33 @@ Under the hood
 - Two-step codes, passkeys and a PIN for shared phones
 - An installable web app that keeps a copy on the device and syncs when the connection returns
 - 300 automated tests, including API tests on a real SQL Server and browser tests
+
+=== PRIVACYGUARD
+TITLE: PrivacyGuard: Personal Data Detection and Encryption Tool
+ROLE: Full-stack developer (detection, ciphers, API and interface)
+SKILLS: Python, FastAPI, React, TypeScript, Encryption
+DESCRIPTION:
+PrivacyGuard finds personal data in CSV, text and Excel files and encrypts it column by column. It runs on the user's own computer.
+
+- Detects names, emails, phones and ID cards with rules and a language model
+- Scores the privacy risk from 0 to 100, before and after
+- One cipher per column, and the key restores exact values
+- Saved keys stay locked behind Windows Hello or the screen lock
+- Audit report without values or keys
+
+Built with Python, FastAPI, React and TypeScript. All data shown is made up.
+
+=== REQUEST STOP
+TITLE: Request Stop: Custom Shopify Theme for a Streetwear Store (Concept)
+ROLE: Shopify theme developer and designer
+SKILLS: Shopify, Shopify Theme, Liquid, JavaScript, Ecommerce Website
+DESCRIPTION:
+Request Stop is a concept store for a made-up streetwear brand. I designed and wrote the Shopify theme and set up the store.
+
+- Sections the owner can move, hide and edit without code
+- Filters for color, size, price, type and stock
+- Product pages with zoom and a size guide
+- Search that answers while you type, and a slide-out cart
+- A script that loads products, stock and pages through the Admin API
+
+Built with Liquid, CSS and JavaScript. It has 12 products in 96 versions. The products are digital mockups, and it takes no real orders.

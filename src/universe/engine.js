@@ -37,7 +37,7 @@ import { createRoad, eyeOn, stationAt } from './road'
 import { casts, Shadow } from './shadow'
 import { createSignal } from './signal'
 import { createDust, createSky, loadSky } from './sky'
-import { paced, rest } from './pace'
+import { hurry, paced, rest, tidy } from './pace'
 import { createStage } from './stage'
 import { createPath, legsOf } from './path'
 import { createTree, FOOT, growTree, PERCH } from './tree'
@@ -52,19 +52,17 @@ const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t *
 const damp = (a, b, rate, dt) => lerp(a, b, 1 - Math.exp(-rate * dt))
 const round = (az, el, r = 1) => v(Math.sin(az) * Math.cos(el) * r, Math.sin(el) * r, Math.cos(az) * Math.cos(el) * r)
 
-// Where the seven realms hang on the first screen: across, up, size. And where
-// the tree stands that carries them.
 // How fine the picture is. dpr and area: at most so many dots. least: finer than the screen, which smooths it. hole: how fine the black
 // hole is. samples: smooth edges. shade: the shadow map, drawn anew every so many frames. slack: how many dots a simpler shape may be off.
 const LEVELS = [
   { dpr: 1, area: 0.75e6, hole: 0.42, samples: 0, shade: 768, every: 3, dust: 0.35, far: 75, slack: 2.4 },
   { dpr: 1.35, area: 1.25e6, hole: 0.55, samples: 2, shade: 1024, every: 2, dust: 0.6, far: 95, slack: 1.7 },
-  { dpr: 1.5, area: 2.8e6, hole: 0.8, samples: 2, shade: 1536, every: 1, dust: 1, far: 150, slack: 1 },
-  { dpr: 2, least: 1.5, area: 5.2e6, hole: 1, samples: 4, shade: 2048, every: 1, dust: 1, far: 230, slack: 0.8 },
+  { dpr: 1.5, area: 2.8e6, hug: true, hole: 0.8, samples: 2, shade: 1536, every: 1, dust: 1, far: 150, slack: 1 },
+  { dpr: 2, least: 1.5, area: 5.2e6, hug: true, hole: 1, samples: 4, shade: 2048, every: 1, dust: 1, far: 230, slack: 0.8 },
 ]
 const NAMES = ['low', 'medium', 'high', 'ultra']
 
-export async function createUniverse({ canvas, tags, projects, skills, services, jobs, icons, still, closed, undone = {}, picture = 'auto', detail = {}, onFine, onHeavy, onProgress, onStop, onLayer, onWorld, onSkill, onWear, onHot, onLit, onLand, onStep, onAir, play = () => {} }) {
+export async function createUniverse({ canvas, tags, projects, skills, services, jobs, icons, still, closed, undone = {}, picture = 'auto', detail = {}, onFine, onHeavy, onProgress, onStop, onLayer, onWorld, onSkill, onWear, onHot, onLit, onStep, onAir, swift = false, play = () => {} }) {
   const coarse = matchMedia('(pointer: coarse)').matches
   const low = coarse || innerWidth < 760 || (navigator.hardwareConcurrency ?? 8) < 5 || picture === 'low' // what is built: fewer strokes, leaves and stones
   // The level the visitor chose, or the one this device can carry: that one goes down when
@@ -84,13 +82,12 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
   // Building a part takes far longer than handing it over to the graphics card.
   const BUILD = 5, total = 2 + projects.length * (BUILD + 1) + 10 * BUILD + 11
   let made = 0
+  hurry(true)
   const tell = (name) => { if (import.meta.env.DEV) (window.marks ??= []).push([name, Math.round(performance.now()), renderer.info.programs?.length ?? 0]) }
   const pause = () => new Promise((r) => { setTimeout(r, 0) })
-  // The points of the crown come home one after the other while the world is being built, the
-  // last of them when nearly all of it is there.
+  // The points of the crown come home one after the other, as soon as the world is there.
   const landed = projects.map(() => false) // false, true (its turn has come), 1 (on its way), 2 (home)
-  const call = (part) => landed.forEach((on, i) => { if (on === false && (i + 1) / landed.length <= part) landed[i] = true })
-  const step = async (name, long = 1) => { made += long; call((made / total) * 1.18); onProgress?.(Math.min(0.97, made / total), name); await pause(); if (closed?.() && !dead) end(); if (dead) throw new Error('closed') }
+  const step = async (name, long = 1) => { made += long; onProgress?.(Math.min(0.97, made / total), name); if (import.meta.env.DEV) (window.steps ??= []).push([made, Math.round(performance.now())]); await pause(); if (closed?.() && !dead) end(); if (dead) throw new Error('closed') }
 
   const loader = new TextureLoader()
   // Pictures are unpacked away from the page's own thread, and the unpacked copy
@@ -174,7 +171,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
   const plain = () => new BoxGeometry().deleteAttribute('normal')
   const opening = [
     soon(alone(new Mesh(screen.mesh.geometry, hole.trace)), screen.camera, hole.target), soon(scene, camera, post.picture),
-    ...[post.bright, post.shrink, post.grow, post.last].map((m) => soon(alone(new Mesh(screen.mesh.geometry, m)), screen.camera, m === post.last ? null : post.down[0])),
+    ...[post.bright, post.shrink, post.grow, post.close, post.last].map((m) => soon(alone(new Mesh(screen.mesh.geometry, m)), screen.camera, m === post.last ? null : post.down[0])),
     ...[new Mesh(new BoxGeometry(), shade.material), new InstancedMesh(new BoxGeometry(), shade.material, 1), new Mesh(plain(), shade.material), new InstancedMesh(plain(), shade.material, 1)].map((m) => { m.scale.setScalar(0); casts(m); return soon(alone(m), shade.camera, shade.target) }),
   ]
 
@@ -235,7 +232,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
       renderer.compile(part, camera, scene).forEach((m) => made.add(m))
       renderer.setRenderTarget(null)
       if (renderer.info.programs.length > before) busy += performance.now() - started
-      if (paced && busy > 9) { busy = 0; await beat() }
+      if (paced && busy > (complete ? 9 : 36)) { busy = 0; await (complete ? beat() : pause()) }
     }
     return made
   }
@@ -256,7 +253,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     g.userData.shed = true
     if (!g.boundingSphere) g.computeBoundingSphere()
     if (!g.boundingBox) g.computeBoundingBox()
-    for (const a of [g.index, ...['position', 'normal', 'uv', 'extra', 'side', 'deck'].map((n) => g.attributes[n])]) if (a?.array && !a.isInterleavedBufferAttribute && a.usage === StaticDrawUsage) a.array = new a.array.constructor(0)
+    for (const a of [g.index, ...['position', 'normal', 'uv', 'extra', 'side', 'deck', 'own', 'knit', 'girth'].map((n) => g.attributes[n])]) if (a?.array && !a.isInterleavedBufferAttribute && a.usage === StaticDrawUsage) a.array = new a.array.constructor(0)
   })
   // While loading, everything is handed to the graphics card at once and
   // collected in order afterwards, instead of each part waiting for the last.
@@ -276,9 +273,10 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     if (o.matrixWorldNeedsUpdate || moved_) { if (o.parent) o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix); else o.matrixWorld.copy(o.matrix); o.matrixWorldNeedsUpdate = false; moved_ = true }
     for (const child of o.children) if (child.visible) settleAll(child, moved_)
   }
+  // While the eye stands still, it is enough to look now and then at what is in sight.
   const arrange = (fov) => {
     settleAll(scene)
-    if (levels.list.length) levels.tick(camera, eye, (H * sharp) / (2 * Math.tan((fov * Math.PI) / 360)), LEVELS[fine].slack)
+    if (levels.list.length && !(restful && ticks % 6)) levels.tick(camera, eye, (H * sharp) / (2 * Math.tan((fov * Math.PI) / 360)), LEVELS[fine].slack)
   }
   await prepare(citadel.group, begin(citadel.group, false))
   if (import.meta.env.DEV) window.solid = citadel.solid
@@ -314,6 +312,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     fine = clamp(to, 0, LEVELS.length - 1); ease = by
     const level = LEVELS[fine]
     if (post.picture.samples !== level.samples) { post.picture.samples = level.samples; post.picture.dispose() }
+    post.contact(Boolean(level.hug))
     shade.resize(level.shade)
     dust.points.geometry.setDrawRange(0, Math.round(dust.points.geometry.attributes.position.count * level.dust))
     measure()
@@ -532,6 +531,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
   let complete = false // everything is here
   let intro = 1
   let wake = 0
+  let push = 0 // 0: the whole scene, the king asleep. 1: close to him, once his crown comes home
   let time = 0
   let shown = -1
   let dive = 0 // 0 outside, 1 inside a project
@@ -581,6 +581,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
   const map = { on: false, az: 0.2, el: 0.12, zoom: 1, push: 0, pick: null, at: v(0, 0, 0), dist: 0, first: true, pin: null, moved: 0 }
   let before = 0
   let moved = 0
+  let tapped = 0, brisk = false, restful = false // brisk: the screen shows more than 100 pictures a second. restful: nobody moves
   let home = null // tells the loading that the crown is whole
   let gap = 0.9 // seconds until the next point may leave
   const away = projects.map(() => (still ? 0 : 1))
@@ -752,6 +753,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     renderer.setClearColor(0, 1)
     renderer.setRenderTarget(post.picture)
     renderer.render(scene, camera)
+    post.hug(camera, 0.9)
     post.finish(time, 0, 0, still ? 0 : ride, hop ? glow : glow.copy(ice), hop?.t >= 1)
   }
   const stampOf = (t) => (performance.now() - t) / 1000
@@ -782,13 +784,16 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
 
   const frame = (stamp) => {
     if (dead) return
-    // With nothing moving, fast screens don't need every frame.
-    if (entered && stamp - moved > 1500 && stamp - before < 12) return
-    const real = before ? (stamp - before) / 1000 : 0.016
+    // With nothing moving, fast screens don't need every frame: some fifty a second are enough for the fires and the sea.
+    if (stamp - tapped > 1) { brisk = stamp - tapped < 9.5; tapped = stamp }
+    restful = entered && stamp - moved > 1500
+    if (restful && stamp - before < (brisk ? 16 : 12)) return
+    let real = before ? (stamp - before) / 1000 : 0.016
     before = stamp
     if (document.hidden) return
     if (import.meta.env.DEV) window.meter?.('start', renderer)
     const dt = import.meta.env.DEV && window.pace ? window.pace() : Math.min(0.05, real) // pace: time in steps, to look at a movement
+    if (import.meta.env.DEV && window.pace) real = dt
     ticks++
     if (!still) time += dt
     shared.uTime.value = time
@@ -823,6 +828,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     intro = still ? (entered ? 0 : 1) : damp(intro, entered ? 0 : 1, 1.35, dt)
     if (intro < 0.0015) intro = 0
     wake = still ? Number(complete) : damp(wake, complete ? 1 : 0, 1.7, dt)
+    push = damp(push, complete || landed.some((x) => x === 2) ? 1 : 0, 0.95, dt)
     pulse *= Math.exp(-dt * 1.8)
     shake *= Math.exp(-dt * 6)
     lag.set(damp(lag.x, still || firm ? 0 : lean.x, 3, dt), damp(lag.y, still || firm ? 0 : lean.y, 3, dt))
@@ -920,11 +926,12 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     let fov = riding ? view.fov ?? FOV : lerp(a.fov ?? FOV, b.fov ?? FOV, k) + (soar ? Math.sin(k * Math.PI) ** 2 * (wide ? 24 : 16) : 0)
     if (intro > 0) {
       const e = intro * intro * (3 - 2 * intro), s = stops[0]
-      const az = lerp(s.az, 0.30, e) + lag.x * 0.07, el = lerp(s.el, 0.02, e) - lag.y * 0.04
-      centre.lerpVectors(s.c, spot.copy(SEAT).add(ahead.set(0, wide ? 1.70 : 1.67, 0.02)), e)
-      eye.copy(round(az, el, lerp(s.dist, (wide ? 1.12 : 1.85) + 0.22 * (1 - wake), e) + Math.sin(e * Math.PI) * 1.5)).add(centre)
-      ox = lerp(s.ox, wide ? 0.2 * wake : 0, e)
-      oy = lerp(s.oy, wide ? 0 : -0.2, e)
+      // He wakes to the left of the black hole, with the raven in front of it.
+      const near_ = smooth(0, 1, push), az = lerp(s.az, lerp(0.13, wide ? 0.21 : 0.10, near_), e) + lag.x * 0.05, el = lerp(s.el, lerp(-0.035, -0.05, near_), e) - lag.y * 0.03
+      centre.lerpVectors(s.c, spot.copy(SEAT).add(ahead.set(0, lerp(wide ? 2.5 : 2.2, wide ? 1.6 : 1.72, near_), 0)), e)
+      eye.copy(round(az, el, lerp(s.dist, lerp(wide ? 7.8 : 15, wide ? 5.4 : 7.4, near_), e))).add(centre)
+      ox = lerp(s.ox, wide ? 0.13 * wake : 0, e)
+      oy = lerp(s.oy, wide ? 0 : lerp(0.10, -0.16, near_), e)
       view = s
       const dim = lerp(1, 0.16 + 0.84 * wake, e)
       shared.uKeyCol.value.multiplyScalar(dim)
@@ -1027,6 +1034,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
       renderer.setClearColor(0, 1)
       renderer.setRenderTarget(post.picture)
       renderer.render(stage.scene, camera)
+      post.hug(camera)
       post.finish(time, still ? 0 : rush, 0, still ? 0 : ride, glow, visit.on)
       return
     }
@@ -1084,8 +1092,8 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
       // One after another, calmly, also when everything is there at once.
       gap -= Math.min(0.2, real)
       const turn = landed.findIndex((on) => on === false || on === true)
-      if (turn >= 0 && landed[turn] && gap <= 0) { landed[turn] = 1; gap = 0.5 }
-      landed.forEach((on, n) => { away[n] = still ? 0 : on === 1 || on === 2 ? Math.max(0, away[n] - Math.min(0.2, real) / 1.15) : 1; if (on === 1 && away[n] < 0.02) { landed[n] = 2; pulse = Math.max(pulse, 0.55); onLand?.(landed.filter((x) => x === 2).length); if (landed.every((x) => x === 2)) home?.() } })
+      if (turn >= 0 && landed[turn] && gap <= 0) { landed[turn] = 1; gap = (import.meta.env.DEV && window.gap) || 0.17 }
+      landed.forEach((on, n) => { away[n] = still ? 0 : on === 1 || on === 2 ? Math.max(0, away[n] - Math.min(0.2, real) / 1.15) : 1; if (on === 1 && away[n] < 0.02) { landed[n] = 2; pulse = Math.max(pulse, 0.55); if (landed.every((x) => x === 2)) home?.() } })
       // The picture rises once the fire burns.
       palm = still ? (last > 0.5 ? 1 : 0) : clamp(palm + (last > 0.8 && beacon?.burn > 0.55 ? dt / 1.5 : -dt / 0.7))
       citadel.uniforms.uRunes.value = (complete ? 0.55 + 0.45 * (1 - intro) : 0.22) + pulse * 1.6 + (sound.loud('king') ?? 0) * 1.5 // the crystal answers his voice
@@ -1238,7 +1246,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
     arrange(fov)
     // Shadows, sharp around what the visitor looks at.
     if (import.meta.env.DEV) window.meter?.('shadow', renderer)
-    if (ticks % LEVELS[fine].every === 0) shade.draw(scene, centre, clamp(reach * half * Math.max(1, Math.min(1.5, W / H)) * (aloft ? 1.7 : 1.15), 0.5, aloft ? 34 : 26), shared.uKeyDir.value, 1)
+    if (ticks % (restful ? Math.max(3, LEVELS[fine].every) : LEVELS[fine].every) === 0) shade.draw(scene, centre, clamp(reach * half * Math.max(1, Math.min(1.5, W / H)) * (aloft ? 1.7 : 1.15), 0.5, aloft ? 34 : 26), shared.uKeyDir.value, 1)
 
     dust.uniforms.uEye.value.copy(eye)
     dust.uniforms.uTime.value = time
@@ -1257,17 +1265,16 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
       renderer.autoClear = true
     }
     if (import.meta.env.DEV) window.meter?.('post', renderer)
+    if (rush < 0.3 && !courier?.on && !(import.meta.env.DEV && window.nohug)) post.hug(camera)
     post.finish(time, still ? 0 : rush, 0, still ? 0 : ride, glow, hop ? hop.t >= 1 : dive > 0 ? !visit?.on : riding && k >= 0.5, wing > 0 && wing < 1 ? wing : 0)
     if (import.meta.env.DEV) window.meter?.(null, renderer)
   }
 
   for (const one of opening) await early(...one)
-  // From here on the king is on screen, asleep. Every realm that is ready sends
-  // one point of his crown back to its place.
+  // Nothing is shown before everything is there and in its place: no picture is drawn while
+  // the world is being built, so all of the time goes into building it.
   tell('king')
   hole.quad.visible = false
-  renderer.setAnimationLoop(frame)
-  onLit?.()
   await step('')
   const painted = paintCarvings(carved, renderer, screen, shared, low, async (material) => {
     screen.mesh.material = material
@@ -1383,16 +1390,32 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
   }
   if (!bakes) { await paced(levels.take(citadel.group)); await levels.ready(citadel.group); await levels.each(citadel.group, onSpare(citadel.group), rest) }
   if (easels[0]) { easels[0].geometry.instanceCount = 0; await early(easels[0].scene, easels[0].camera, easels[0].target) }
+  levels.done()
   waiting.length = 0
   if (import.meta.env.DEV) window.levels = levels
   spare.dispose()
   if (dead) return null
   onProgress?.(1, '')
-  call(1)
-  if (!still && !landed.every((x) => x === 2)) await new Promise((r) => { home = r; setTimeout(r, 9000) }) // a hidden page draws nothing
+  // The first pictures are drawn behind the cover. Then it opens: the king sleeps on his
+  // throne before the black hole, the points of his crown fly home, and he wakes up.
+  if (swift) landed.fill(2)
+  renderer.setAnimationLoop(frame)
+  hurry(false)
+  const since = performance.now()
+  await new Promise((r) => { let n = 0; const next = () => { if (++n > 6 && performance.now() - since > 700) r(); else requestAnimationFrame(next) }; next(); setTimeout(r, 1800) })
+  if (dead) return null
+  onLit?.()
+  tidy()
+  if (!still && !swift) {
+    await new Promise((r) => { setTimeout(r, 900) })
+    landed.fill(true)
+    await new Promise((r) => { home = r; setTimeout(r, 8000) }) // a hidden page draws nothing
+  }
   if (dead) return null
   complete = true
   tell('home')
+  // For the film: he sleeps again, and wakes when he is told to.
+  if (import.meta.env.DEV) Object.assign(window, { dream() { landed.fill(false); complete = entered = false; wake = push = 0; intro = 1 }, dawn() { home = () => { complete = true }; landed.fill(true) } })
 
   return {
     low,

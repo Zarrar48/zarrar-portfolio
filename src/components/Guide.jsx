@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { aloud, answer, greet, starters } from '../guide/brain'
+import { answer, greet, starters } from '../guide/brain'
 import { flyTo, isStill } from '../hooks'
 import { sound, useQuiet } from '../sound'
 import { tuning } from '../tuning'
@@ -30,7 +30,7 @@ export function Chat({ onOpen, onEnter, onSay, onTrick, onScroll, onBusy, here =
 
   // What it says out loud lights up word by word, as it is heard.
   const tell = useRef(null)
-  useEffect(() => { tell.current = (text, at) => { setSaid({ at, word: -1 }); onSay(aloud(text), { onWord: (word) => setSaid({ at, word }), onEnd: () => setSaid({ at: -1, word: 0 }) }) } })
+  useEffect(() => { tell.current = (text, at) => { setSaid({ at, word: -1 }); onSay(text, { onWord: (word) => setSaid({ at, word }), onEnd: () => setSaid({ at: -1, word: 0 }) }) } })
   const again = (at) => {
     const was = said.at === at
     hush()
@@ -78,7 +78,7 @@ export function Chat({ onOpen, onEnter, onSay, onTrick, onScroll, onBusy, here =
             <div key={i} className={`${m.from}${m === last ? ' last' : ''}`}>
               {m.from === 'guide' && <Mark of="guide" size={26} />}
               {m.photo && <img className="face" src="/me.webp" width="720" height="900" alt="Muhammad Zarrar Shabbir" />}
-              <p>{m.from === 'guide' && (i > 0 || m.greeting) ? m.text.split(' ').map((w, k) => <span key={k} className={said.at === i && k > said.word && k < aloud(m.text).split(' ').length ? 'soon' : ''} style={{ '--i': k }}>{w} </span>) : m.text}</p>
+              <p>{m.from === 'guide' && (i > 0 || m.greeting) ? m.text.split(' ').map((w, k) => <span key={k} className={said.at === i && k > said.word ? 'soon' : ''} style={{ '--i': k }}>{w} </span>) : m.text}</p>
               {m.from === 'guide' && !m.silent && (i > 0 || m.greeting) && (
                 <button type="button" className="aloud" aria-live="off" onClick={() => again(i)}>
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d={said.at === i ? 'M7 7h10v10H7z' : 'M4 9.500v5h3.500l4.500 4v-13l-4.500 4zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11'} /></svg>

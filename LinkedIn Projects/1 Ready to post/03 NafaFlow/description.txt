@@ -10,7 +10,7 @@ Main features:
 - Owner, manager and staff roles, plus a customer portal
 - Live updates across screens with SignalR
 
-Built with a teammate for the Air Webathon '26 competition, using .NET 10, React and SQL Server. All data shown is made up.
+I built it from the database to the interface with .NET 10, React and SQL Server. All data shown is made up.
 
 SKILLS
 C#, ASP.NET Core, SignalR, React, TypeScript, SQL Server

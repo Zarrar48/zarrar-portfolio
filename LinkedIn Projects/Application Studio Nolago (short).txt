@@ -1,0 +1,26 @@
+Hi, I'm Muhammad Zarrar Shabbir, a full-stack developer and team lead with 5+ years of experience. I'm happy to build to your design direction.
+
+SIMILAR WORK
+- fusiontrailsolutions.com: company site co-built with my team, 40+ tool pages, SEO and analytics
+- LoralaiOps (on my profile): product, stock and order portal with access by role
+- Kaamlo Web (on my profile): marketplace prototype, 25 services
+Also CMS projects and e-commerce research tools (under NDA), and a pharma distribution system.
+
+PLATFORM
+Next.js with Payload CMS. The client's team edits products in simple forms, private spec sheets and CAD files open only for chosen customers, redirects and SEO are covered, and there's no licence fee. Extra backend work: .NET Core.
+
+PRICE (open to discussion)
+- Core site: around $4,800 fixed
+- Changes: around $30/hour
+- 3D pilot: quoted once I see a CAD file. My own site is 3D: zarrar-portfolio.vercel.app
+
+TIMELINE
+- Jan 4-22: structure, templates, CMS preview. I need site access, the product list, design direction and 5-10 sample products
+- Jan 25-Feb 5: downloads, redirects, content. I need all copy, photos and spec sheets by Jan 29
+- Feb 8-19: testing, one feedback round, launch, training
+- Feb 22-26: spare week
+
+DOMAIN AND HOSTING
+Yes, I handle both. I'd find where the site is held, back it up, and switch only after your approval, with email kept running.
+
+Roughly how many products should be live at launch?

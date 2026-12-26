@@ -14,7 +14,10 @@ import { canopy } from './worldtree'
 // Where everything stands: on a wide screen the tree spreads, on a tall one it
 // grows up. The sizes in between lie in between. [wide, tall]
 const spots = {
-  realms: [[[-15.2, 0.6, -5.5], [-4.4, 6.5, -8.5]], [[-12.0, 4.6, -10.0], [-4.7, 10.6, -11.5]], [[-7.2, 7.6, -15.0], [-3.2, 14.6, -14.5]], [[0.0, 9.4, -19.0], [0.7, 18.3, -17.0]], [[7.2, 7.6, -15.0], [4.2, 14.1, -14.5]], [[12.2, 4.6, -10.0], [4.8, 10.1, -11.5]], [[15.4, 0.6, -5.5], [4.6, 6.1, -8.5]]],
+  realms: [
+    [[-16.4, -0.1, -4.5], [-4.4, 5.4, -8.0]], [[-14.2, 3.9, -8.0], [-4.9, 9.0, -10.5]], [[-10.4, 7.0, -12.0], [-4.4, 12.6, -13.0]], [[-5.5, 9.2, -16.0], [-2.9, 16.2, -15.5]], [[0.0, 10.4, -19.5], [0.8, 19.7, -17.5]],
+    [[5.5, 9.2, -16.0], [3.8, 15.9, -15.5]], [[10.4, 7.0, -12.0], [4.9, 12.3, -13.0]], [[14.2, 3.9, -8.0], [5.0, 8.7, -10.5]], [[16.4, -0.1, -4.5], [4.6, 5.1, -8.0]],
+  ],
   foot: [[0, 0, -28.0], [0.1, 0, -26.0]],
   armoury: [[-8.6, -1.9, 2.0], [-4.4, -1.3, 3.2]],
   beacon: [[-4.4, -3.3, 4.6], [-4.2, -2.6, 6.2]],
@@ -41,10 +44,10 @@ export function* createAtlas(shared, sky, carved, { rock, stone, forge, skills, 
   bark.uniforms.uFlow = { value: 0.22 }
 
   /* The tree. It stands in the sea behind the rock. */
-  const k = 0.40, SEA = -11.3 / size, fork = worldAt[3].y + 7.5, slope = (fork - SEA) / 152
+  const k = 0.40, SEA = -11.3 / size, fork = worldAt[4].y + 7.5, slope = (fork - SEA) / 152
   const Y = (y) => (y < 46 ? SEA + (y + 106) * slope : fork + (y - 46) * 0.27), back = (y) => (y < fork ? (y - SEA) / slope - 106 : 46 + (y - fork) / 0.27)
   const put = (p) => v(F.x + (p.x - FOOT.x) * k, Y(p.y), F.z + (p.z - FOOT.z) * k), middle = (y) => put(heart(back(y)))
-  const wood = yield* growTree(worldAt, true, { heart: middle, put, k, thick: (far) => 2.3 + far * 0.024 })
+  const wood = yield* growTree(worldAt, true, { heart: middle, put, k, thick: (far) => 1.7 + far * 0.018 })
   const legs = legsOf(worldAt, rims, [W(v(-6.3, 0.02, -8)), v(1, 0, -0.1).normalize()]), near = yield* createTree(shared, worldAt, legs, true, wood, bark), path = yield* createPath(shared, legs, true)
   near.group.remove(near.drift)
   grown.add(near.group, path.group)
@@ -60,7 +63,7 @@ export function* createAtlas(shared, sky, carved, { rock, stone, forge, skills, 
   // The raven has a bough of its own, and two more carry the small rocks. A root holds the king's.
   const isles = [mix(spots.armoury), mix(spots.beacon)], perch = mix(spots.perch), own = (p) => W(v(...p)), m = (p, x, y, z) => W(p.clone().add(v(x, y, z)))
   const from = (y) => middle(y / size)
-  bough(list, stems, [from(perch.y - 3.2), m(foot.clone().lerp(perch, 0.40), perch.x * 0.42, -0.6, 0), m(foot.clone().lerp(perch, 0.76), perch.x * 0.24, perch.y * 0.66 - perch.y * 0.76, 0), m(perch, 0, -0.085, 0), m(perch, -0.8, 0.10, 0.25), m(perch, -1.5, 0.55, 0.3)], 1.7, { r1: 0.08, low: false, id: 9, onto: wood.trunk, seed: 71, from: 0.90, along: 64, around: 13, leaf: 2.2, tile: 2.6, levels: [{ count: 3, reach: 3.4, along: 8, around: 5, stems: 4 }] })
+  bough(list, stems, [from(perch.y - 3.2), m(foot.clone().lerp(perch, 0.40), perch.x * 0.42, -0.6, 0), m(foot.clone().lerp(perch, 0.76), perch.x * 0.24, perch.y * 0.66 - perch.y * 0.76, 0), m(perch, 0, -0.085, 0), m(perch, -0.8, 0.10, 0.25), m(perch, -1.5, 0.55, 0.3)], 1.7, { r1: 0.08, low: false, id: 20, onto: wood.trunk, seed: 71, from: 0.90, along: 64, around: 13, leaf: 2.2, tile: 2.6, levels: [{ count: 3, reach: 3.4, along: 8, around: 5, stems: 4 }] })
   const grip = limb([from(-6), own([-0.6, -6.6, -21]), own([-1.0, -5.6, -15]), own([-1.4, -5.0, -8]), own([-1.6, -4.4, -2]), own([-1.4, -3.6, 1.5])], 3.4, 1.0, { along: 60, around: 18, seed: 5, ribs: 5, onto: wood.trunk, tile: 3 }), under_ = [grip.userData.limb]
   isles.forEach((p, i) => list.push(limb([own([-1.2, -5.6, i ? -9 : -12]), own([p.x * 0.45 - (i ? 0.2 : 0.8), -5.4 + (p.y + 2) * 0.4, -5 + i * 2]), m(p, i ? 0.2 : 0.9, -1.9, -3), m(p, 0, -1.10, 0), m(p, i ? 1.0 : -0.9, -0.55, 0.75), m(p, i ? 1.3 : -1.2, 0.30, 0.5)], 1.9, 0.12, { along: 54, around: 14, seed: i + 60, ribs: 4, onto: under_, tile: 2.6 })))
   list.push(grip)

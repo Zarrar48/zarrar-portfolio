@@ -44,7 +44,10 @@ export default function Herald({ here, active }) {
     return () => { removeEventListener('king', tapped); removeEventListener('cross', off) }
   }, [say, stop])
 
-  const now = pieceAt(line ?? '', at)
+  // While the bar fades away, it keeps its last words.
+  const [last, setLast] = useState(['', -1])
+  if (line && (last[0] !== line || last[1] !== at)) setLast([line, at])
+  const now = pieceAt(line ?? last[0], line ? at : last[1])
 
   return (
     <aside className={`herald${line ? ' show' : ''}`} aria-label="The king">

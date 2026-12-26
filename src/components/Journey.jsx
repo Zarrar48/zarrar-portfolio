@@ -31,7 +31,7 @@ export default function Journey({ stop, seen, layers, onLayer, tools, onTool, on
         <div className="text">
           <div className="head">
             <Sign of="top" />
-            <h2 className="big"><Words>Seven realms hang on this tree.</Words></h2>
+            <h2 className="big"><Words>Nine realms hang on this tree.</Words></h2>
             <p className="lead">I&apos;m Muhammad Zarrar Shabbir, a full-stack .NET and React developer and the team lead at Fusion Trail Solutions. Each realm is a project I built. Scroll, and follow the path from one to the next.</p>
             <div className="actions">
               <button type="button" className="btn solid" onClick={() => flyTo(projects[0].id)}>Start the journey</button>
@@ -74,7 +74,7 @@ export default function Journey({ stop, seen, layers, onLayer, tools, onTool, on
 function Realm({ project: p, index, now, chosen, onLayer, onOpen, onEnter }) {
   const touch = useMedia('(pointer: coarse)')
   const count = getShots(p.id).length
-  const hint = touch ? 'Tap the painting to step inside. Drag to look around it.' : 'Point at the painting to clear it, or click to step inside. Drag to look around.'
+  const hint = touch ? 'Tap the picture to step inside. Drag to look around it.' : 'Click the picture to step inside. Drag to look around.'
 
   return (
     <article style={{ '--tint': p.color }}>

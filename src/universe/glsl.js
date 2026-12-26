@@ -96,11 +96,13 @@ vec3 shade(vec3 N, vec3 V, vec3 base, float rough, float metal, float ao) {
   // Fine bumps far away would sparkle: spread their shine out instead.
   vec3 nx = dFdx(N), ny = dFdy(N); rough = pow(min(rough * rough * rough * rough + min(.6 * (dot(nx, nx) + dot(ny, ny)), .30), 1.), .25);
   vec3 F0 = mix(vec3(.04), base, metal), dif = base * (1. - metal); float a = max(rough * rough, .02), nv = max(dot(N, V), .001);
-  vec3 c = lamp(N, V, uKeyDir, uKeyCol, dif, F0, a) * mix(.35, 1., ao) * shadow(N) + lamp(N, V, uRimDir, uRimCol, dif, F0, a) * mix(.25, 1., ao);
+  float lit = shadow(N);
+  vec3 c = lamp(N, V, uKeyDir, uKeyCol, dif, F0, a) * mix(.35, 1., ao) * lit + lamp(N, V, uRimDir, uRimCol, dif, F0, a) * mix(.25, 1., ao);
   vec4 r = rough * vec4(-1., -.0275, -.572, .022) + vec4(1., .0425, 1.04, -.04);
   float k = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y; vec2 ab = vec2(-1.04, 1.04) * k + r.zw;
   vec3 sky = textureLod(uEnv, reflect(-V, N), rough * 6.).rgb, all = textureLod(uEnv, N, 6.).rgb;
-  return c + (all * dif + sky * (F0 * ab.x + ab.y)) * ao * uAmb;
+  // What blocks the key also blocks the brightest part of the sky, and stone and wood around give a little warm light back.
+  return c + (all * dif * (mix(.74, 1., lit) + vec3(.10, .055, .02) * (.5 - .5 * N.y)) + sky * (F0 * ab.x + ab.y) * mix(.82, 1., lit)) * ao * uAmb;
 }
 vec3 haze(vec3 c, float dist, vec3 dir) { c = min(c, vec3(7.)); float k = 1. - exp(-dist * uDense); return mix(c, uHaze * (.7 + .5 * max(dot(dir, uRimDir), 0.)), k); }`
 
