@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, LatheGeometry, Mesh, Object3D, PlaneGeometry, ShaderMaterial, TorusGeometry, Vector2, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, LatheGeometry, Mesh, Object3D, PlaneGeometry, Raycaster, ShaderMaterial, TorusGeometry, Vector2, Vector3 } from 'three'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { folds, wave } from './beacon'
 import { craft, createFire } from './carve'
@@ -6,6 +6,7 @@ import { light, noise, skyColour } from './glsl'
 import { under } from './ground'
 import { createShip, CRESSET, LAMP, WATER } from './longship'
 import { brink, edge, HIGH, LOW, veil } from './ocean'
+import { FOOT } from './tree'
 import { flat, sheet, tapered } from './housekit'
 import { beam, clamp, ease, many, rnd, TAU, v } from './kit'
 
@@ -15,12 +16,13 @@ import { beam, clamp, ease, many, rnd, TAU, v } from './kit'
 
 const UP = v(0, 1, 0)
 // Where the marks stand. The ship moves, so its mark does too.
-export const GATE = { at: v(37, -14, 104), size: 10, turn: 0.30 }
+export const GATE = { at: v(-74, -14, 16), size: 10, turn: 0.50 }
 export const HORN = { at: v(25, -7.5, -24), size: 8.2 }
-export const WELL = { at: v(-20, -73, 458), size: 13 }
+export const WELL = { at: v(72, -64, 250), size: 13 }
 export const WYRM = { at: v(206, 15, -44), size: 13, turn: 0.10 }
 const SEA = HIGH
-const COURSE = { at: v(-64, 0, 262), a: 15, b: 62, round: 320 } // the way of the ship: once round in so many seconds
+// The way of the ship: once round in so many seconds, well outside the roots of the tree
+export const COURSE = { at: v(-66, 0, 292), a: 46, b: 34, round: 320 }
 
 /* ------------------------------------------------------------------ mountains */
 const BAY = Math.atan2(-187, 363) // there they make room for the World Tree
@@ -47,7 +49,7 @@ function* range(low) {
 const mountainMaterial = (uniforms, low) => new ShaderMaterial({
   uniforms,
   vertexShader: 'varying vec3 vP, vN; void main() { vP = position; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
-  fragmentShader: /* glsl */ `varying vec3 vP, vN; uniform float uTime;
+  fragmentShader: /* glsl */ `varying vec3 vP, vN; uniform float uTime, uDusk;
     #define PLAIN
     ${noise} ${light} ${skyColour} ${edge} ${veil}
     void main() {
@@ -65,9 +67,9 @@ const mountainMaterial = (uniforms, low) => new ShaderMaterial({
       // Dark woods on the lower slopes
       float wood = smoothstep(.46, .60, fbm3(vP * .035 + 9.) + (N.y - .55) * .5 - gully * .22) * smoothstep(38., -8., high + (s - .5) * 50.) * smoothstep(5., 14., vP.y - level), tops = vnoise(vP * vec3(.95, .42, .95)); rock = mix(rock, mix(vec3(.0035, .008, .0065), vec3(.017, .032, .024), tops), wood * .92); snow *= 1. - wood * (.86 - .25 * tops); float tide = vP.y - level + (s2 - .5) * 3.; snow *= smoothstep(3., 9., tide + (s - .5) * 8.); vec3 base = mix(rock, vec3(.40, .45, .53), snow) * mix(.5, 1.1, s) * mix(.38, 1., smoothstep(.2, 4.5, tide));
       float key = max(dot(M, normalize(vec3(-.62, .52, -.34))), 0.), warm = pow(max(dot(M, normalize(vec3(-.17, .30, .92))), 0.), 2.), above = max(M.y * .5 + .5, 0.);
-      vec3 c = base * (vec3(.62, .80, 1.) * key * 1.15 + uGlow * warm * .34 + vec3(.022, .080, .074) * above * uVeins + vec3(.012, .019, .028));
+      vec3 c = base * (vec3(.62, .80, 1.) * key * 1.15 + uGlow * warm * .34 + vec3(.022, .080, .074) * above * uVeins + vec3(.012, .019, .028)) * mix(vec3(1.), vec3(.38, .25, .20), uDusk);
       // The sea breaks at its foot, and a thin breath of spray stands over it.
-      float surf = smoothstep(1.5, .1, tide - .5 * sin(uTime * .7 + vP.x * .06 + vP.z * .05)); c = mix(c, vec3(.26, .32, .37) * (.5 + s2), surf * smoothstep(.35, .6, s2) * .8);
+      float surf = smoothstep(1.5, .1, tide - .5 * sin(uTime * .7 + vP.x * .06 + vP.z * .05)) * smoothstep(-5., -2., tide); c = mix(c, vec3(.26, .32, .37) * (.5 + s2), surf * smoothstep(.35, .6, s2) * mix(.12, .8, smoothstep(.97, .82, N.y)));
       c = mix(c, vec3(.040, .058, .074), .30 * exp(-max(tide, 0.) * .07)); gl_FragColor = vec4(veil(c, dist, V), 1.);
     }`,
 })
@@ -151,20 +153,21 @@ export function* createWilds(models, shared, sky, carved, low) {
     if (y - size * 1.5 < HIGH && Math.abs(off) < room) z = brink(x) + (off > 0 ? room : -room)
     isles.push({ kind, at: v(x, y, z), size, turn, ...more })
   }
-  for (let i = 0; i < 22; i++) { // on both sides of the way down the tree
-    const z = 34 + i * 19.5 + (rnd(i, 21) - 0.5) * 12, k = i % 2 ? 1 : -1, far = 30 + 44 * rnd(i, 22) ** 1.3, x = -2 + k * far
-    if (Math.hypot(x - GATE.at.x, z - GATE.at.z) < 34 || (k < 0 && Math.abs(z - COURSE.at.z) < COURSE.b + 14 && far > 34) || Math.hypot(x - WELL.at.x, z - WELL.at.z) < 36) continue
-    add(rnd(i, 23) < 0.55 ? 'crag' : 'shelf', x, 3 - z * 0.181 + (rnd(i, 24) - 0.62) * 34, z, 4 + 6.5 * rnd(i, 25), rnd(i, 26) * TAU, { fall: i % 5 === 1 })
+  for (let i = 0; i < 24; i++) { // round the World Tree: small ones deep under its boughs, larger ones further out
+    const low_ = i % 3 === 0, a = ((i + 0.5) / 24 - 0.5) * 4.7 + (rnd(i, 21) - 0.5) * 0.16, far = low_ ? 58 + 44 * rnd(i, 22) : 142 + 120 * rnd(i, 22), x = FOOT.x + Math.sin(a) * far, z = FOOT.z + Math.cos(a) * far
+    if (z < brink(x) + 16 || Math.hypot(x - WELL.at.x, z - WELL.at.z) < 40 || (Math.abs(x - COURSE.at.x) < COURSE.a + 26 && Math.abs(z - COURSE.at.z) < COURSE.b + 22)) continue
+    add(rnd(i, 23) < 0.55 ? 'crag' : 'shelf', x, low_ ? -78 + 24 * rnd(i, 24) : -62 + 74 * rnd(i, 24), z, low_ ? 3.6 + 2.6 * rnd(i, 25) : 6 + 7 * rnd(i, 25), rnd(i, 26) * TAU, { fall: i % 4 !== 2 })
   }
   for (let i = 0; i < 12; i++) { // over the sea, away from the bridge
     const x = 46 + i * 31 + (rnd(i, 31) - 0.5) * 12, k = i % 2 ? 1 : -1, z = k * (58 + 46 * rnd(i, 32))
     if (z < 0 && Math.hypot(x, z) < 205) continue // the beacon's own mountains
+    if (z > 0 && x < 190) continue // from the throne the whole tree is in sight
     if (k < 0 && x > 176 && x < 352 && z > -112) continue // the serpent swims here
     add(rnd(i, 33) < 0.5 ? 'crag' : 'shelf', x, 4 + 30 * rnd(i, 34), z, 11 + 10 * rnd(i, 35), rnd(i, 36) * TAU, { fall: i % 4 === 1 })
   }
   add('shelf', WELL.at.x, WELL.at.y, WELL.at.z, WELL.size, 0.4, { fall: true, well: true })
   add('crag', -34, -9, 26, 6.5, 1.2, { fall: true })
-  add('shelf', 37, -6, 44, 7.5, 2.6)
+  add('shelf', 52, -6, 40, 7.5, 2.6)
   const o = new Object3D(), place = (q) => { o.position.copy(q.at); o.rotation.set(0, q.turn, 0); o.scale.setScalar(q.size); o.updateMatrix(); return o.matrix }
   for (const kind of ['crag', 'shelf']) {
     const mine = isles.filter((q) => q.kind === kind), m = new InstancedMesh(models[kind], stone, mine.length)
@@ -361,7 +364,7 @@ export function* createWilds(models, shared, sky, carved, low) {
   loose.add(ship)
 
   /* Ravens that go round and round, high over the tree and over the bridge */
-  const flocks = [[v(-4, 6, 92), 24, 9, 1.5], [v(2, -34, 292), 30, 12, 1.7], [v(118, 34, -6), 40, 12, 3.0], [v(222, 38, -30), 44, 14, 3.2]], N = low ? 9 : 17
+  const flocks = [[v(-14, 92, 34), 44, 14, 2.6], [v(2, -34, 292), 30, 12, 1.7], [v(118, 34, -6), 40, 12, 3.0], [v(222, 38, -30), 44, 14, 3.2]], N = low ? 9 : 17
   const wing = new InstancedBufferGeometry(), bp = [], bk = []
   const face = (...pts) => { for (const [x, y, z, k] of pts) { bp.push(x, y, z); bk.push(k) } }
   for (const s of [-1, 1]) { face([0, 0, 0.16, 0], [s * 0.42, 0.02, 0.15, 0.5], [0, 0, -0.10, 0], [0, 0, -0.10, 0], [s * 0.42, 0.02, 0.15, 0.5], [s * 0.40, 0, -0.16, 0.5], [s * 0.42, 0.02, 0.15, 0.5], [s * 0.96, 0, -0.10, 1], [s * 0.40, 0, -0.16, 0.5]); face([0, 0.055, 0.10, 0], [s * 0.055, 0, 0.10, 0], [0, 0, 0.40, 0], [0, 0.055, 0.10, 0], [0, 0.01, -0.28, 0], [s * 0.055, 0, 0.10, 0], [0, 0.01, -0.24, 0], [0, 0.0, -0.52, 0], [s * 0.12, 0, -0.50, 0]) }
@@ -377,9 +380,29 @@ export function* createWilds(models, shared, sky, carved, low) {
   flock.frustumCulled = false
   loose.add(flock)
 
+  // Where the raven sits down to watch: on the needle beside the horn, on top of the gate, on
+  // the head of the ship, on the back of the serpent and on the rim of the well. Each gives
+  // the spot under its claws, and the side the view opens to.
+  const touch = (o, x, z, high = 60) => { o.updateWorldMatrix(true, true); return new Raycaster(v(x, high, z), v(0, -1, 0)).intersectObject(o, true)[0]?.point ?? null }
+  const best = (points) => points.reduce((a, p) => (p && (!a || p.y > a.y) ? p : a), null)
+  const roost = {}
+  {
+    const by = touch(needle, HORN.at.x - 0.7, HORN.at.z - 1.5) ?? HORN.at.clone().add(v(0, HORN.size * 2.94, 0)), to = v(1, 0, 0.35).normalize()
+    roost['view-horn'] = () => ({ at: by, away: to })
+    const arch = best([-1.5, -1, -0.5, 0, 0.5, 1, 1.5].map((q) => touch(gate, GATE.at.x + Math.cos(GATE.turn) * q, GATE.at.z - Math.sin(GATE.turn) * q))) ?? GATE.at, through = v(Math.sin(GATE.turn), 0, Math.cos(GATE.turn))
+    roost['view-gate'] = () => ({ at: arch, away: through })
+    const bow = best(Array.from({ length: 16 }, (_, i) => touch(ship, 0, 12.2 + i * 0.16))) ?? v(0, 9, 14), deck = v(0, 0, 0), fore = v(0, 0, 0)
+    roost['view-ship'] = () => ({ at: deck.copy(bow).applyMatrix4(ship.matrixWorld), away: fore.set(Math.sin(ship.rotation.y), 0, Math.cos(ship.rotation.y)) })
+    let t = 0.1, top = -1e9
+    for (let i = 20; i < 160; i++) { const q = i / 200, y = T.getPointAt(q).y; if (y > top) { top = y; t = q } }
+    const r = (0.236 + 0.09 * ease(t * 5) - 0.27 * ease((t - 0.45) / 0.55)) * WYRM.size, back = T.getPointAt(t).add(v(0, r * 0.98, 0)).applyAxisAngle(UP, WYRM.turn).add(WYRM.at), over = v(0, 0, 0), along = v(-1, 0, 0.45).normalize()
+    roost['view-wyrm'] = () => { const s = shared.uTime.value; return { at: over.copy(back).setY(back.y + 1.1 * Math.sin(s * 0.42 - t * 22) + 0.5 * Math.sin(s * 0.23 + t * 9)), away: along } }
+    const tree = v(FOOT.x - WELL.at.x, 0, FOOT.z - WELL.at.z).normalize(), side = Math.round((Math.atan2(-tree.x, -tree.z) / TAU) * 17), a = (side / 17) * TAU, rim_ = touch(ringOf, well.position.x + Math.sin(a) * 2.1, well.position.z + Math.cos(a) * 2.1) ?? well.position
+    roost['view-well'] = () => ({ at: rim_, away: tree })
+  }
   const t0 = rnd(1, 5) * TAU, sail = { p: v(COURSE.at.x, LOW, COURSE.at.z), turn: 0 }
   return {
-    group, solid, ship, head, beast, mountains, sail,
+    group, solid, ship, head, beast, mountains, sail, roost,
     wear(map) { boughs.value = map }, // the painted boughs, once they are here
     // Where the ship is: on the low sea.
     tick(time, eye) {

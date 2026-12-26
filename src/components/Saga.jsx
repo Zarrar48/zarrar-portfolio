@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Flip from './Flip'
+import Hologram from './Hologram'
 import Icon from './Icon'
 import Mark, { Sign } from './Mark'
 import Platform from './Platform'
@@ -7,7 +8,7 @@ import Taproot from './Taproot'
 import { Chat } from './Guide'
 import { jobs, links, services, skills } from '../data/profile'
 import { projects } from '../data/projects'
-import { paintings } from '../data/paintings'
+import { inPart, onTree, paintings } from '../data/paintings'
 import { placeOf } from '../data/route'
 import { getScene, getShots } from '../data/shots'
 import { paintAll } from '../brush'
@@ -27,11 +28,13 @@ function Ways() {
   return <nav aria-label="Sections">{parts.map(([id, label]) => <a key={id} className="link" href={`#${id}`} aria-current={here === id || undefined} onClick={go(id)}>{label}</a>)}</nav>
 }
 
-function Picture({ of, sizes = '(max-width: 700px) 100vw, 66vw' }) {
+// A phone gets the part around the subject, nearly square; every other screen the whole scene.
+function Picture({ of }) {
   return (
     <picture>
-      <source type="image/avif" srcSet={`/painted/${of}-s.avif 900w, /painted/${of}.avif 1600w`} sizes={sizes} />
-      <img src={`/painted/${of}-s.webp`} width="1600" height="1000" alt={paintings[of]?.alt ?? ''} loading="lazy" decoding="async" />
+      <source type="image/avif" media="(max-width: 820px)" srcSet={`/scenes/${of}-t.avif`} width="900" height="1019" />
+      <source type="image/avif" srcSet={`/scenes/${of}-s.avif 1200w, /scenes/${of}.avif 1920w`} sizes="100vw" />
+      <img src={`/scenes/${of}-s.webp`} width="1920" height="1200" alt={paintings[of].alt} loading="lazy" decoding="async" />
     </picture>
   )
 }
@@ -40,9 +43,8 @@ function Picture({ of, sizes = '(max-width: 700px) 100vw, 66vw' }) {
 // the sections above and below, so the page is one long canvas without a seam.
 const Ground = ({ of }) => (
   <picture className="ground" aria-hidden="true">
-    <source type="image/avif" media="(max-width: 700px)" srcSet={`/painted/ground-${of}-s.avif`} />
-    <source type="image/avif" srcSet={`/painted/ground-${of}.avif`} />
-    <img src={`/painted/ground-${of}-s.webp`} width="1100" height="1375" alt="" loading="lazy" decoding="async" />
+    <source type="image/avif" media="(max-width: 700px)" srcSet={`/scenes/ground-${of}-s.avif`} />
+    <img src={`/scenes/ground-${of}.avif`} width="1100" height="1375" alt="" loading="lazy" decoding="async" />
   </picture>
 )
 
@@ -53,19 +55,33 @@ const Oath = () => <section className="oath"><p>{oath.map((word, i) => <span key
 
 // A painting that is painted as it comes into view, and unpainted on the way back. Its fires
 // keep burning while it is finished.
-function Painting({ of }) {
+function Painting({ of, children }) {
   return (
     <figure className="painting" data-ink data-painting={of}>
       <Picture of={of} />
-      {paintings[of].fires.map(([x, y, s = 1]) => <i key={x} className="fire" style={{ left: `${x}%`, top: `${y}%`, '--s': s, '--d': `${-x * 0.13}s` }}><u /><u /><u /></i>)}
+      {paintings[of].fires.map(([x, y, s = 1]) => <i key={x} className="fire" style={{ '--x': `${x}%`, '--part': `${inPart(of, x).toFixed(1)}%`, top: `${y}%`, '--s': s, '--d': `${-x * 0.13}s` }}><u /><u /><u /></i>)}
+      {children}
     </figure>
   )
 }
+// Where the words stand: across from the subject of the painting.
+const side = (of) => (paintings[of].at < 50 ? ' turned' : '')
 
-function Tale({ project: p, index, onOpen }) {
+// The whole tree, with a sign at each of the seven realms.
+const Tree = () => (
+  <section className="tree scene">
+    <Ground of="tree" />
+    <Painting of="tree" />
+    <nav aria-label="Projects">
+      {projects.map((p, i) => <a key={p.id} href={`#${p.id}`} onClick={go(p.id)} className={i > 4 || !i ? 'left' : undefined} style={{ '--x': `${onTree[i][0]}%`, '--y': `${onTree[i][1]}%`, '--tint': p.color, '--i': i }}><Mark of={p.id} size={24} /><span>{p.name}</span></a>)}
+    </nav>
+  </section>
+)
+
+function Tale({ project: p, onOpen }) {
   const count = getShots(p.id).length, shown = getScene(p).slice(0, 3)
   return (
-    <article id={p.id} data-part="loralaiops" className={`tale${index % 2 ? ' turned' : ''}`} style={{ '--tint': p.color }}>
+    <article id={p.id} data-part="loralaiops" className={`tale scene${side(p.id)}`} style={{ '--tint': p.color }}>
       <Ground of={p.id} />
       <Painting of={p.id} />
       <div className="told">
@@ -100,6 +116,9 @@ function Tale({ project: p, index, onOpen }) {
 export default function Saga({ onFlip, onOpen, onScroll, onSay }) {
   const page = useRef(null)
   const [copied, setCopied] = useState(false)
+  // The light over the beacon turns into the sign of the link that is pointed at.
+  const [lit, setLit] = useState('')
+  const light = (name) => ({ onPointerEnter: () => setLit(name), onPointerLeave: () => setLit(''), onFocus: () => setLit(name), onBlur: () => setLit('') })
   const copy = async () => {
     try { await navigator.clipboard.writeText(links.email); setCopied(true); setTimeout(() => setCopied(false), 2000) } catch { location.href = `mailto:${links.email}` }
   }
@@ -142,9 +161,9 @@ export default function Saga({ onFlip, onOpen, onScroll, onSay }) {
       <main>
         <section id="top" className="saga-top" data-part="top">
           <div className="depth" data-painting="top" aria-hidden="true">
-            <picture className="far"><source type="image/avif" media="(max-width: 700px)" srcSet="/painted/top-back-s.avif" /><source type="image/avif" srcSet="/painted/top-back.avif" /><img src="/painted/top-back-s.webp" width="2000" height="1125" alt="" loading="lazy" /></picture>
+            <picture className="far"><source type="image/avif" media="(max-width: 700px)" srcSet="/scenes/top-back-s.avif" /><source type="image/avif" srcSet="/scenes/top-back.avif" /><img src="/scenes/top-back-s.webp" width="2200" height="1238" alt="" loading="lazy" /></picture>
             <i className="shine" />
-            <picture className="close"><source type="image/avif" media="(max-width: 700px)" srcSet="/painted/top-front-s.avif" /><source type="image/avif" srcSet="/painted/top-front.avif" /><img src="/painted/top-front-s.webp" width="2000" height="1125" alt="" loading="lazy" /></picture>
+            <picture className="close"><source type="image/avif" media="(max-width: 700px)" srcSet="/scenes/top-front-s.avif" /><source type="image/avif" srcSet="/scenes/top-front.avif" /><img src="/scenes/top-front-s.webp" width="2200" height="1238" alt="" loading="lazy" /></picture>
             <div className="sparks">{Array.from({ length: 14 }, (_, i) => <u key={i} style={{ '--i': i }} />)}</div>
           </div>
           <div className="told">
@@ -160,10 +179,11 @@ export default function Saga({ onFlip, onOpen, onScroll, onSay }) {
         </section>
 
         <Oath />
+        <Tree />
 
-        {projects.map((p, i) => <Tale key={p.id} project={p} index={i} onOpen={onOpen} />)}
+        {projects.map((p) => <Tale key={p.id} project={p} onOpen={onOpen} />)}
 
-        <section id="services" data-part="services" className="craft" style={{ '--tint': placeOf('services').tint }}>
+        <section id="services" data-part="services" className={`craft scene${side('forge')}`} style={{ '--tint': placeOf('services').tint }}>
           <Ground of="forge" />
           <Painting of="forge" />
           <div className="told"><Sign of="services">What I can do for you</Sign><h2>Hire me for this.</h2></div>
@@ -179,7 +199,7 @@ export default function Saga({ onFlip, onOpen, onScroll, onSay }) {
           </ol>
         </section>
 
-        <section id="skills" data-part="skills" className="kit" style={{ '--tint': placeOf('skills').tint }}>
+        <section id="skills" data-part="skills" className={`kit scene${side('armory')}`} style={{ '--tint': placeOf('skills').tint }}>
           <Ground of="armory" />
           <Painting of="armory" />
           <div className="told">
@@ -200,7 +220,7 @@ export default function Saga({ onFlip, onOpen, onScroll, onSay }) {
           <div className="told"><Sign of="experience">Experience</Sign><h2>Where I have worked.</h2></div>
           <ol>
             {jobs.map((job, i) => (
-              <li key={job.company} id={i ? `experience-${i + 1}` : undefined} className="job" style={{ '--tint': job.tint }}>
+              <li key={job.company} id={i ? `experience-${i + 1}` : undefined} className={`job scene${side(`hall-${i + 1}`)}`} style={{ '--tint': job.tint }}>
                 <Ground of={`hall-${i + 1}`} />
                 <Painting of={`hall-${i + 1}`} />
                 <div className="told">
@@ -214,7 +234,7 @@ export default function Saga({ onFlip, onOpen, onScroll, onSay }) {
           </ol>
         </section>
 
-        <section id="guide" data-part="guide" className="ask" style={{ '--tint': placeOf('guide').tint }}>
+        <section id="guide" data-part="guide" className={`ask scene${side('raven')}`} style={{ '--tint': placeOf('guide').tint }}>
           <Ground of="raven" />
           <Painting of="raven" />
           <div className="told guide">
@@ -225,15 +245,15 @@ export default function Saga({ onFlip, onOpen, onScroll, onSay }) {
           </div>
         </section>
 
-        <section id="contact" data-part="contact" className="call" style={{ '--tint': placeOf('contact').tint }}>
+        <section id="contact" data-part="contact" className={`call scene${side('beacon')}`} style={{ '--tint': placeOf('contact').tint }}>
           <Ground of="beacon" />
-          <Painting of="beacon" />
+          <Painting of="beacon"><Hologram sign={lit} style={{ '--x': `${paintings.beacon.fires[0][0]}%`, '--part': `${inPart('beacon', paintings.beacon.fires[0][0]).toFixed(1)}%`, bottom: `${100 - paintings.beacon.fires[0][1]}%` }} /></Painting>
           <div className="told">
             <Sign of="contact">Contact</Sign>
             <h2>Light the beacon.</h2>
             <p className="lead">Tell me what you&apos;re building, or what needs fixing.</p>
-            <p className="mail"><a href={`mailto:${links.email}`}>{links.email}</a><button type="button" className="btn small" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button></p>
-            <ul className="platforms">{links.platforms.map((p) => <li key={p.name}><a href={p.url} target="_blank" rel="noreferrer"><Platform of={p} size={20} /><b>{p.name}</b><span>{p.note}</span></a></li>)}</ul>
+            <p className="mail"><a href={`mailto:${links.email}`} {...light('email')}>{links.email}</a><button type="button" className="btn small" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button></p>
+            <ul className="platforms">{links.platforms.map((p) => <li key={p.name}><a href={p.url} target="_blank" rel="noreferrer" {...light(p.name.toLowerCase())}><Platform of={p} size={20} /><b>{p.name}</b><span>{p.note}</span></a></li>)}</ul>
             <div className="who">
               <img src="/me.webp" width="720" height="900" alt="Muhammad Zarrar Shabbir" loading="lazy" />
               <p><b>Muhammad Zarrar Shabbir</b><span>Sargodha, Pakistan. I work remotely.</span><a href={`tel:${links.phone.replace(/ /g, '')}`}>{links.phone}</a></p>

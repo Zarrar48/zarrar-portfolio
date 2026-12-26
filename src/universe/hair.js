@@ -49,8 +49,8 @@ export function createHair(geometry, uniforms, low) {
       if (beard) {
         const chin = step(-0.075, -0.105, p.y)
         g.set(sx * 0.10 - p.x * 4 * chin, -1, mix(0.30, 0.05, chin))
-        long = mix(mix(0.0034, 0.0056, step(-0.010, -0.060, p.y)), 0.0076, chin)
-        stand = 0.36
+        long = mix(mix(0.0050, 0.0072, step(-0.010, -0.060, p.y)), 0.0082, chin)
+        stand = 0.27
         if (Math.abs(p.x) < 0.036 && p.y > -0.080 && p.z > 0.055) { const out = step(0.004, 0.026, Math.abs(p.x)); g.set(sx * mix(0.35, 0.80, out), mix(-0.90, -0.62, out), 0.05); long = 0.0036; stand = 0.22 }
       } else {
         const top = step(0.045, 0.075, p.y), front = step(0.0, 0.045, p.z)
@@ -61,7 +61,7 @@ export function createHair(geometry, uniforms, low) {
       }
       long *= (0.65 + 0.7 * rand()) * mix(beard ? 0.28 : 0.45, 1, step(beard ? -3.5 : -1.6, beard ? 2.4 : 4.0, grow))
       a.set(rand() - 0.5, rand() - 0.5, rand() - 0.5)
-      g.addScaledVector(n, -g.dot(n)).normalize().addScaledVector(n, stand * (0.6 + 0.8 * rand())).addScaledVector(a, 0.42).normalize()
+      g.addScaledVector(n, -g.dot(n)).normalize().addScaledVector(n, stand * (0.6 + 0.8 * rand())).addScaledVector(a, beard ? 0.26 : 0.36).normalize()
       push(beard, long)
     }
   }
@@ -103,19 +103,19 @@ export function createHair(geometry, uniforms, low) {
         vec3 q = p + d * L * t + bow * L * t * t + over * L * ((kind > .5 ? .26 : .16) * curl * t * t + .05 * sin(t * 7. + root.w * 40.) * (1. - lash));
         vec3 T = d + bow * 2. * t + over * .32 * curl * t;
         vec4 w = modelMatrix * vec4(q, 1.); mat3 M = mat3(modelMatrix); vT = normalize(M * T); vec3 V = cameraPosition - w.xyz; float dist = length(V); vS = normalize(cross(vT, V));
-        float wide = mix(mix(.00017, .00012, step(.5, kind)), .00009, lash) * (.75 + .5 * root.w) * (1. - .80 * t * t); wide = max(wide, uDot * dist * .42);
-        w.xyz += vS * position.x * wide; vP = w.xyz; vN = normalize(M * n); vK = vec4(position.x, t, root.w, kind); gl_Position = projectionMatrix * viewMatrix * w;
+        float wide = mix(mix(.00017, .00012, step(.5, kind)), .00009, lash) * (.75 + .5 * root.w) * (1. - .80 * t * t), broad = smoothstep(.7, 2.4, wide / (uDot * dist)); wide = max(wide, uDot * dist * .42); // a strand thinner than a dot has no two sides
+        w.xyz += vS * position.x * wide; vP = w.xyz; vN = normalize(M * n); vK = vec4(position.x * broad, t, root.w, kind); gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: `varying vec3 vP, vN, vT, vS; varying vec4 vK; uniform float uGone; ${noise} ${light}
       void main() {
         if (fbm3(vP * 9.) < uGone * 1.02 - .02) discard;
-        vec3 V = cameraPosition - vP; float dist = length(V); V /= dist; vec3 T = normalize(vT), N = normalize(vN + normalize(vS) * vK.x * .75);
-        float r = fract(vK.z * 7.3), lash = step(1.5, vK.w); vec3 base = mix(vec3(.0050, .0044, .0044), vec3(.0235, .0180, .0152), r * r * r) * mix(.45, 1.15, vK.y); base = mix(base, vec3(.004), lash);
-        float ao = mix(.30, 1., vK.y);
+        vec3 V = cameraPosition - vP; float dist = length(V); V /= dist; vec3 T = normalize(vT), N = normalize(vN + normalize(vS) * (vK.x * .75 + (fract(vK.z * 13.7) - .5) * .9) + vec3(0., .12, 0.));
+        float r = fract(vK.z * 7.3), lash = step(1.5, vK.w); vec3 base = mix(vec3(.0050, .0044, .0044), vec3(.0300, .0232, .0195), r * r) * mix(.70, 1.08, vK.y); base = mix(base, vec3(.004), lash);
+        float ao = mix(.46, .96, smoothstep(0., .8, vK.y));
         vec3 c = shade(N, V, base, .82, 0., ao * (1. - lash * .5));
         // Light runs along a strand, not across it.
         vec3 hk = normalize(uKeyDir + V), hr = normalize(uRimDir + V); float sk = sqrt(max(0., 1. - pow(dot(T, hk) + (r - .5) * .16, 2.))), sr = sqrt(max(0., 1. - pow(dot(T, hr) + (r - .5) * .16, 2.)));
-        c += (uKeyCol * pow(sk, 46.) * max(dot(vN, uKeyDir) + .25, 0.) * .019 + uRimCol * pow(sr, 38.) * max(dot(vN, uRimDir) + .35, 0.) * .005) * ao * (1. - lash) * vec3(.86, .92, 1.);
+        c += (uKeyCol * pow(sk, 46.) * max(dot(vN, uKeyDir) + .25, 0.) * .019 + uRimCol * pow(sr, 38.) * max(dot(vN, uRimDir) + .35, 0.) * .005) * ao * (1. - lash) * (1. - .75 * vK.y * vK.y * vK.y) * vec3(.86, .92, 1.);
         c *= 1. / (1. + max(0., dot(c, vec3(.34)) - .045) * 10.);
         gl_FragColor = vec4(haze(c, dist, -V), 1.);
       }`,

@@ -2,6 +2,7 @@ import { BufferAttribute, DynamicDrawUsage, InstancedBufferAttribute, InstancedB
 import { light, noise, skyColour } from './glsl'
 import { clamp, rnd, TAU, v } from './kit'
 import { ABOVE, veil } from './ocean'
+import { PERCH } from './tree'
 
 /* Clouds, high over the sea and the halls, in front of the peaks. Eight shapes were worked
    out once (tools/nature): how much light each part gets from above, from the right and
@@ -14,7 +15,8 @@ export function createClouds(shared, sky, low) {
   for (let i = 0; all.length < (low ? 20 : 34) && i < 900; i++) {
     const a = rnd(i, 1) * TAU, r = Math.sqrt(rnd(i, 2)) * WIDE, x = Math.sin(a) * r, z = Math.cos(a) * r, flat = rnd(i, 3) < 0.30, y = (flat ? 118 : 70) + 52 * rnd(i, 4) ** 1.3 + 14 * (r / WIDE), wide = (flat ? 170 : 112) * (0.72 + 0.72 * rnd(i, 5))
     if (z + MIDDLE.z < -40 && Math.abs(x + MIDDLE.x) < 150) continue // the hole stays in sight from the throne
-    if (!flat && z + MIDDLE.z > 90 && Math.abs(x + MIDDLE.x + 12) < 120 + wide * 0.4) continue // and so does the crown of the World Tree
+    if (!flat && z + MIDDLE.z > -20 && z + MIDDLE.z < 250 + wide * 0.4 && Math.abs(x + MIDDLE.x + 14) < 150 + wide * 0.4) continue // and so does the crown of the World Tree
+    if (Math.abs(x + MIDDLE.x - PERCH.x) < 70 + wide * 0.5 && z + MIDDLE.z > -80 && z + MIDDLE.z < 130 + wide * 0.4) continue // nor before the bough where the raven sits
     if (all.some((c) => Math.hypot(c.x - x, c.z - z) < (c.wide + wide) * 0.36)) continue
     all.push({ x, z, y, wide, kind: flat ? 6 + Math.floor(rnd(i, 6) * 2) : Math.floor(rnd(i, 6) * 6), turn: rnd(i, 7) < 0.5 ? 1 : -1, way: 0.6 + 0.5 * rnd(i, 8), far: 0, show: 0 })
   }

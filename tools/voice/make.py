@@ -7,7 +7,7 @@ Needed once: Python with numpy, onnxruntime, espeakng-loader and lameenc, and fr
 A line that was changed is recorded again, and a recording nobody uses any more is removed.
 The calls of the raven and the wolf in public/voice/calls were recorded by the U.S. National Park Service (public domain).
 """
-import json, os, sys
+import json, os, re, sys
 import lameenc, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from talk import speak, RATE
@@ -23,6 +23,12 @@ def name(who, text):  # the same short name is worked out in src/voice.js
 def mp3(path, x, rate):
     e = lameenc.Encoder(); e.set_bit_rate(rate); e.set_in_sample_rate(RATE); e.set_channels(1); e.set_quality(2)
     open(path, 'wb').write(e.encode((np.clip(x, -1, 1) * 32767).astype('<i2').tobytes()) + e.flush())
+def slowly(text, gap=0.55):  # over a film: sentence by sentence, with time to look
+    sound, starts, at = [], [], 0.0
+    for part in re.split(r'(?<=[.!?]) ', text):
+        x, s, _ = speak(part, {'am_onyx': 0.5, 'bm_lewis': 0.5}, 0.80, True); x, s = king(x, s)
+        starts += [at + k for k in s]; x = np.concatenate([x, np.zeros(int(gap * RATE), np.float32)]); sound.append(x); at += len(x) / RATE
+    return np.concatenate(sound), starts
 if __name__ == '__main__':
     lines = json.load(open(os.path.join(HERE, 'lines.json'), encoding='utf8')); os.makedirs(OUT, exist_ok=True)
     book = os.path.join(ROOT, 'src', 'data', 'spoken.json')
@@ -30,8 +36,10 @@ if __name__ == '__main__':
     spoken, size = {}, 0
     for who, list_ in lines.items():
         for text in list_:
-            n = name(who, text); path = os.path.join(OUT, n + '.mp3')
+            n = name('king' if who == 'tale' else who, text); path = os.path.join(OUT, n + '.mp3')
             if n in old and os.path.exists(path): spoken[n] = old[n]
+            elif who == 'tale':
+                x, starts = slowly(text); mp3(path, x, 64); spoken[n] = [round(s, 2) for s in starts]
             elif who == 'king':
                 x, starts, _ = speak(text, {'am_onyx': 0.5, 'bm_lewis': 0.5}, 0.92, True); x, starts = king(x, starts)
                 mp3(path, x, 64); spoken[n] = [round(s, 2) for s in starts]

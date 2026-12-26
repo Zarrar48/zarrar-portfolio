@@ -80,7 +80,7 @@ main { transition: opacity .3s; }
 .herald { position: fixed; z-index: 6; left: 50%; bottom: 8px; translate: -50% 14px; display: flex; align-items: center; gap: 14px; width: max-content; max-width: min(860px, calc(100vw - 24px)); padding: 7px 8px 8px 14px; border: 1px solid transparent; border-image: var(--plate) 14 fill / 13px; opacity: 0; visibility: hidden; transition: opacity .4s, translate .4s, visibility 0s .4s; }
 .herald.show { opacity: 1; visibility: visible; translate: -50% 0; transition: opacity .5s, translate .7s var(--out); }
 .herald img { flex: none; width: 42px; height: 42px; border-radius: 50%; box-shadow: 0 0 0 1.5px #8f6c38; } .herald p { font-size: 19px; line-height: 1.35; text-wrap: balance; animation: arrive .35s; } .herald span { color: #9d9484; transition: color .25s; } .herald .heard { color: #fff3dc; }
-.herald button { flex: none; width: 40px; height: 40px; display: grid; place-items: center; color: var(--soft); } .herald button:hover { color: var(--ember); } .herald svg { width: 17px; stroke: currentColor; stroke-width: 2; fill: none; }
+:root.flying .herald { z-index: 19; top: 70px; bottom: auto; } .herald button { flex: none; width: 40px; height: 40px; display: grid; place-items: center; color: var(--soft); } .herald button:hover { color: var(--ember); } .herald svg { width: 17px; stroke: currentColor; stroke-width: 2; fill: none; }
 @media not all and (min-aspect-ratio: 11/10), (max-width: 640px) { .herald { width: auto; max-width: 560px; margin-inline: auto; right: 12px; left: 12px; top: 72px; bottom: auto; translate: 0 -14px; padding: 7px 4px 8px 12px; } .herald.show { translate: 0 0; } .herald p { flex: 1; font-size: 16.500px; line-height: 1.3; text-wrap: pretty; } .herald img { width: 36px; height: 36px; } }
 
 .btn, .round, .tools button, .seen button, .acts > *, .starters button, .back { border: 1px solid transparent; border-image: var(--plate) 14 fill / 13px; }
@@ -281,14 +281,16 @@ kbd { display: inline-grid; place-items: center; min-width: 25px; height: 25px; 
 .film { position: absolute; inset: 0; z-index: 12; }
 .film > i { position: absolute; left: 0; right: 0; height: clamp(52px, 11vh, 118px); background: #030406; } .film > i:nth-child(1) { top: 0; animation: bar-down 1s var(--out) backwards; } .film > i:nth-child(2) { bottom: 0; animation: bar-up 1s var(--out) backwards; }
 @keyframes bar-down { from { transform: translateY(-100%); } } @keyframes bar-up { from { transform: translateY(100%); } }
-.film p { position: absolute; left: var(--gutter); bottom: calc(clamp(52px, 11vh, 118px) + 26px); margin: 0; max-width: min(620px, calc(100% - var(--gutter) * 2)); text-shadow: 0 2px 4px #000, 0 0 26px #000; animation: film-word 5.4s .7s both; }
+.film p { position: absolute; left: var(--gutter); bottom: calc(clamp(52px, 11vh, 118px) + 26px); margin: 0; max-width: min(620px, calc(100% - var(--gutter) * 2)); text-shadow: 0 2px 4px #000, 0 0 26px #000; animation: film-word 5s .7s both; }
 .film p b { display: block; font: 600 clamp(34px, 4.6vw, 62px)/1.02 var(--carved); color: var(--tint); } .film p span { display: block; margin-top: 8px; font-size: clamp(17px, 1.5vw, 21px); color: var(--ink); }
 @keyframes film-word { 0% { opacity: 0; transform: translateY(14px); } 14%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
-.film small { position: absolute; right: var(--gutter); bottom: calc(clamp(52px, 11vh, 118px) / 2); translate: 0 50%; font-size: 15.500px; color: var(--soft); animation: arrive .8s 1.6s backwards; }
+.film q { position: absolute; left: var(--gutter); right: var(--gutter); bottom: calc(clamp(52px, 11vh, 118px) / 2); translate: 0 50%; quotes: none; text-align: center; text-wrap: balance; font-size: clamp(16.500px, 1.7vw, 25px); line-height: 1.3; color: #9d9484; animation: arrive .4s; } .film q span { transition: color .25s; } .film q .heard { color: #fff3dc; }
+.film small { position: absolute; right: var(--gutter); top: calc(clamp(52px, 11vh, 118px) / 2); translate: 0 -50%; font-size: 15.500px; color: var(--soft); animation: arrive .8s 1.6s backwards; }
 /* The chart: a sheet of dark hide with the whole land on it. */
 .airmap { position: absolute; inset: 0; z-index: 9; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; gap: 14px; padding: 84px var(--gutter) 22px; background: rgb(5 7 10 / .72); outline: none; animation: arrive .35s; }
 .airmap-sheet { position: relative; width: min(100%, 1060px); height: 100%; border: 1px solid transparent; border-image: var(--plate) 14 fill / 22px; animation: rise .5s var(--out); }
 .airmap-sheet > svg { position: absolute; inset: 0; width: 100%; height: 100%; } .airmap-sheet polyline { fill: none; stroke: #b98d4d; stroke-width: 2; stroke-dasharray: 7 6; vector-effect: non-scaling-stroke; opacity: .75; }
+.airmap-tree { fill: none; stroke: #6b4e2e; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; opacity: .55; }
 .airmap-sheet ul { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; } .airmap-sheet li { position: absolute; translate: -50% -50%; } .airmap-sheet li:has(:is(:hover, :focus-visible, .over)) { z-index: 9; }
 .airmap-name { position: absolute; translate: -50% -50%; margin: 0; font-family: var(--carved); font-size: 21px; color: #a98a59; white-space: nowrap; }
 .airmap-bird { position: absolute; z-index: 5; translate: -50% -190%; color: #fff1d2; filter: drop-shadow(0 0 6px rgb(255 190 100 / .9)); pointer-events: none; animation: hover 2.4s ease-in-out infinite alternate; } @keyframes hover { to { transform: translateY(-5px); } }
@@ -355,6 +357,8 @@ kbd { display: inline-grid; place-items: center; min-width: 25px; height: 25px; 
 .guide.busy :is(.lead, .starters) { display: none; }
 .log .face { float: right; width: clamp(92px, 22%, 132px); margin: -8px 0 0 16px; mask: linear-gradient(#000 78%, transparent); }
 .log p > span { animation: fade .25s calc(var(--i) * 34ms) backwards; transition: color .25s; } .log .soon { color: #9d9484; }
+.log .aloud { display: flex; align-items: center; gap: 8px; min-height: 36px; margin: 4px 0 -4px; padding-right: 10px; color: var(--soft); font: 600 16px/1.2 var(--carved); transition: color .2s; } .log .aloud:is(:hover, :focus-visible) { color: var(--gold); } .aloud svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+@media (pointer: coarse) { .log .aloud { min-height: 44px; } }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; font-size: 15px; }
 .acts .mark { color: var(--tint, var(--gold)); margin-right: 10px; } .acts em { display: block; font: 400 14px/1.25 var(--read); color: var(--soft); }
 .acts > *, .starters button { min-height: 44px; display: inline-flex; align-items: center; padding: 5px 15px 7px; font-size: 17.500px; line-height: 1.15; text-decoration: none; text-align: left; transition: color .2s; }
@@ -429,7 +433,7 @@ kbd { display: inline-grid; place-items: center; min-width: 25px; height: 25px; 
   .inside > .text::before { background: linear-gradient(270deg, rgb(5 8 13 / .61), rgb(5 8 13 / .50) 30%, transparent 46%), radial-gradient(56vw 72vh at 0 100%, rgb(5 8 13 / .60), rgb(5 8 13 / .37) 50%, transparent); }
   .job > .text::before { background: linear-gradient(270deg, rgb(5 8 13 / .57), rgb(5 8 13 / .45) 32%, transparent 50%), radial-gradient(54vw 70vh at 0 100%, rgb(5 8 13 / .58), rgb(5 8 13 / .34) 50%, transparent); }
   .hall > .text::before { background: radial-gradient(50vw 76vh at 100% 100%, rgb(5 8 13 / .61), rgb(5 8 13 / .48) 52%, transparent), radial-gradient(56vw 88vh at 0 100%, rgb(5 8 13 / .63), rgb(5 8 13 / .49) 56%, transparent); }
-  .head, .side { position: absolute; bottom: clamp(62px, 7.600vh, 84px); translate: 0 26px; transition: translate .4s; }
+  .head, .side { position: absolute; bottom: clamp(82px, 8.800vh, 92px); translate: 0 26px; transition: translate .4s; }
   .now .head, .now .side { translate: 0 0; transition: translate 1.1s .1s var(--out); } .now .side { transition-delay: .2s; }
   .head { left: var(--gutter); width: min(39vw, 620px); }
   .inside .head { width: min(31vw, 520px); } .hall .head { width: min(34vw, 560px); }

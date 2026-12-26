@@ -4,19 +4,28 @@ import { craft, createFire } from './carve'
 import { many, rnd, v } from './kit'
 import { knob, stake } from './bifrost'
 import { mason } from './mason'
-import { FLOOR } from './realm'
+import { FLOOR, gate } from './realm'
 
 const UP = new Vector3(0, 1, 0)
 const STEP = 0.66 // from one plank to the next
 
-// Where each way runs. The tree is laid out under them, and keeps its twigs off.
-// rims: how far the edge of each stone is from its middle.
-export function legsOf(worldAt, rims) {
-  return worldAt.map((to, i) => { // the first one begins at the ledge of the king
-    const from = i ? worldAt[i - 1] : to.clone().add(v(16, 10, -62))
-    const dir = to.clone().sub(from).setY(0).normalize(), a = from.clone().add(v(0, FLOOR + 0.06, 0)).addScaledVector(dir, i ? rims[i - 1] + 0.1 : 0), b = to.clone().add(v(0, FLOOR + 0.06, 0)).addScaledVector(dir, -rims[i] - 0.1)
-    const sag = (k, down) => a.clone().lerp(b, k).add(v(0, -down, 0))
-    return new CatmullRomCurve3([a, sag(0.10, 0.8), sag(0.35, 2.5), sag(0.62, 2.4), sag(0.90, 0.7), b], false, 'centripetal')
+// Where each way runs: it leaves a realm in front, swings round, and comes in before the next
+// one, between its two fires, so that whoever walks it sees the front of the station ahead. The
+// tree keeps its twigs off. rims: how far the edge of each stone is from its middle. from: where
+// the first one begins and which way it sets off, when that is not the ledge of the king.
+export function legsOf(worldAt, rims, from = null) {
+  const out = (a) => v(Math.sin(a), 0, Math.cos(a)), edge = (i, a) => worldAt[i].clone().add(v(0, FLOOR + 0.06, 0)).addScaledVector(out(a), rims[i] + 0.1)
+  return worldAt.map((to, i) => {
+    const way = out(gate(i).come), b = edge(i, gate(i).come)
+    if (!i && !from) { // the first one leaves the ledge of the king, and swings round to the lowest bough
+      const a = v(0.4, 2.90 + FLOOR, 1.8), low = b.y
+      return new CatmullRomCurve3([a, a.clone().add(v(0.6, -0.9, 13)), a.clone().add(v(7, -2.4, 29)), v(to.x * 0.36, low - 1.6, to.z * 0.45), v(to.x * 0.70, low - 1.9, to.z * 0.66), v(to.x * 0.93, low - 1.3, to.z * 0.80), b.clone().addScaledVector(way, 5).setY(low - 0.35), b], false, 'centripetal')
+    }
+    const off = i ? out(gate(i - 1).go) : from[1], a = i ? edge(i - 1, gate(i - 1).go) : from[0], far = a.distanceTo(b), p1 = a.clone().addScaledVector(off, far * 0.36), p2 = b.clone().addScaledVector(way, far * 0.40), n = 12
+    return new CatmullRomCurve3(Array.from({ length: n + 1 }, (_, k) => {
+      const t = k / n, u = 1 - t, s = 0.45 * t + 0.55 * t * t * (3 - 2 * t)
+      return v(0, 0, 0).addScaledVector(a, u * u * u).addScaledVector(p1, 3 * u * u * t).addScaledVector(p2, 3 * u * t * t).addScaledVector(b, t * t * t).setY(a.y + (b.y - a.y) * s - 2.3 * 4 * t * u)
+    }), false, 'centripetal')
   })
 }
 

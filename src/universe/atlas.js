@@ -2,68 +2,79 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { bowlShape } from './beacon'
 import { FLOOR } from './realm'
+import { SEAT } from './reign'
 import { aurora } from './road'
 import { createFire } from './carve'
 import { noise } from './glsl'
-import { many, piece, rnd, TAU, timbers, v } from './kit'
-import { barkMaterial, bough, falling, foliage, limb } from './tree'
+import { many, piece, rnd, timbers, v } from './kit'
+import { createPath, legsOf } from './path'
+import { barkMaterial, bough, createTree, falling, FOOT, growTree, heart, limb } from './tree'
+import { canopy } from './worldtree'
 
 // Where everything stands: on a wide screen the tree spreads, on a tall one it
 // grows up. The sizes in between lie in between. [wide, tall]
 const spots = {
-  realms: [[[-12.4, 1.5, 0.0], [-4.5, 3.9, 0.2]], [[-9.0, 6.1, -2.6], [-4.7, 8.7, -2.6]], [[-4.9, 10.0, -2.6], [-3.4, 13.8, -2.2]], [[0.3, 12.0, -3.8], [0.6, 18.2, -4.0]], [[5.4, 10.0, -2.6], [3.9, 13.2, -2.2]], [[9.4, 6.1, -2.6], [4.8, 8.2, -2.8]], [[12.6, 1.5, 0.0], [4.6, 3.7, 0.0]]],
-  fork: [[0.1, 4.9, -4.9], [0.1, 8.0, -4.9]],
-  armoury: [[-7.0, -1.3, 0.6], [-3.5, -2.0, 5.2]],
-  beacon: [[-3.4, -3.1, 2.7], [-0.6, -3.7, 6.0]],
-  perch: [[-4.5, 4.5, -2.0], [-1.9, 7.6, -1.6]],
-  bridge: [[[3.9, -0.02, 1.9], [3.6, -0.02, 3.0]], [[6.2, -0.10, 2.7], [5.3, -0.25, 4.0]], [[7.9, -0.55, 3.0], [5.7, -1.10, 5.6]], [[9.3, -1.25, 2.7], [4.5, -1.9, 7.2]]],
-  room: [[15.0, 10.6], [6.6, 15.4]],
+  realms: [[[-15.2, 0.6, -5.5], [-4.4, 6.5, -8.5]], [[-12.0, 4.6, -10.0], [-4.7, 10.6, -11.5]], [[-7.2, 7.6, -15.0], [-3.2, 14.6, -14.5]], [[0.0, 9.4, -19.0], [0.7, 18.3, -17.0]], [[7.2, 7.6, -15.0], [4.2, 14.1, -14.5]], [[12.2, 4.6, -10.0], [4.8, 10.1, -11.5]], [[15.4, 0.6, -5.5], [4.6, 6.1, -8.5]]],
+  foot: [[0, 0, -28.0], [0.1, 0, -26.0]],
+  armoury: [[-8.6, -1.9, 2.0], [-4.4, -1.3, 3.2]],
+  beacon: [[-4.4, -3.3, 4.6], [-4.2, -2.6, 6.2]],
+  perch: [[-7.6, 3.0, -6.5], [-0.9, 8.6, -12.5]],
+  bridge: [[[6.9, -0.02, 0.6], [5.1, -0.03, 5.6]], [[8.2, -0.25, 1.0], [4.9, -0.12, 6.8]], [[9.6, -0.9, 1.9], [3.6, -0.40, 7.9]], [[12.5, -2.2, 3.1], [1.4, -0.80, 7.9]], [[15.2, -3.7, 3.9], [-0.9, -1.20, 7.2]]],
+  room: [[16.8, 12.3], [6.8, 17.0]],
 }
 
-// The whole portfolio as one World Tree, around the ledge of the king: the realms
-// in its crown, the forge and the armoury at its foot, the Bifrost at its side.
+// The whole portfolio as one World Tree, round the ledge of the king. It is the tree that
+// stands in the world, made by the same hands (tree.js, wood.js, path.js), only closer
+// together: the same trunk, boughs, cradles and bridges, with every realm in its place.
 // wide: 1 on a wide screen, 0 on a tall one, or in between.
-export function createAtlas(shared, carved, { rock, stone, forge, skills, dome, wide, low, projects }) {
-  const group = new Group()
-  const n = (x) => Math.max(5, Math.round(x * (low ? 0.55 : 1)))
+export function* createAtlas(shared, sky, carved, { rock, stone, forge, skills, stations, wide, low, projects, rims, leaves }) {
+  const group = new Group(), grown = new Group()
   const mix = ([a, b]) => v(...a.map((x, i) => b[i] + (x - b[i]) * wide))
   const at = spots.realms.map(mix), size = (1.08 + 0.30 * wide) / 5 // of a realm
-  const bark = barkMaterial(shared, low, v(0.36, 0.95, 1.55), { moss: 0.9, frost: 0.25 })
+  // The great tree is seen from the land of the king, which lies on its other side: here it is
+  // turned round, and one unit of it is `size`.
+  const W = (p) => v(-p.x / size, p.y / size, -p.z / size), foot = mix(spots.foot), F = W(foot), worldAt = at.map(W)
+  grown.rotation.y = Math.PI
+  grown.scale.setScalar(size)
+  group.add(grown)
+  const bark = barkMaterial(shared, low, v(0.36, 0.95, 1.55), { moss: 0.72, frost: 0.30, tone: 1.35, relief: 1.4, fine: 1 / size })
   bark.uniforms.uFlow = { value: 0.22 }
-  const foot = v(0.1, 0.0, -4.7), fork = mix(spots.fork), tall = fork.y
-  // Small rocks of their own for the armoury and the beacon.
-  const isles = [mix(spots.armoury), mix(spots.beacon)], perch = mix(spots.perch)
 
-  /* The tree */
-  const list = [limb([foot.clone().add(v(0, -1.8, 0)), foot, foot.clone().lerp(fork, 0.45).add(v(0.36, 0, 0.14)), foot.clone().lerp(fork, 0.8).add(v(-0.2, 0, 0)), fork.clone().add(v(0, 0.6, 0))], 1.38, 0.72, { along: n(150), around: n(64), flare: 0.85, ribs: 9, seed: 2 })]
-  const stems = []
-  const fine = [{ count: 6, reach: 2.3, along: 20, around: 7, rise: 0.30 }, { count: 5, reach: 1.15, along: 8, around: 5, stems: 6, rise: 0.25 }]
-  // One great branch for each realm. It bends under the weight and holds the stone from below.
-  at.forEach((p, i) => {
-    const out = Math.sign(p.x - fork.x) || 1, end = p.clone().add(v(0, (FLOOR - 4.6) * size, 0)), start = foot.clone().lerp(fork, [0.60, 0.80, 0.96, 1, 0.98, 0.84, 0.66][i]), far = Math.hypot(end.x - start.x, end.z - start.z)
-    const pts = i === 3
-      ? [start.clone().add(v(0, -0.8, 0)), start.clone().lerp(end, 0.35).add(v(-0.45, 0, 0.3)), start.clone().lerp(end, 0.72).add(v(0.35, 0, 0)), end]
-      : [start.clone().add(v(-out * 0.2, -0.5, 0)), start.clone().lerp(end, 0.22).add(v(0, 0.10 * far * 0.5, 0.2)), start.clone().lerp(end, 0.52).add(v(0, -0.07 * far, 0.3)), start.clone().lerp(end, 0.85).add(v(0, -0.11 * far, 0.1)), end]
-    bough(list, stems, pts, i === 3 ? 0.60 : 0.54, { r1: 0.15, low, seed: i * 1.7 + 1, id: i + 1, from: 0.20, along: 84, around: 18, flare: 0.55, ribs: 5, leaf: 0.44, levels: fine })
-  })
-  // The crown above, the raven's own branch, and roots that hold the rock.
-  for (let i = 0; i < (low ? 6 : 10); i++) {
-    const a = (i / (low ? 6 : 10)) * TAU + 0.5, r = 2.2 + 2.6 * wide + rnd(i, 4) * 1.6, top = fork.clone().add(v(Math.cos(a) * r, 1.6 + tall * 0.34 + rnd(i, 6) * tall * 0.42, Math.sin(a) * r * 0.75))
-    bough(list, stems, [fork.clone().add(v(0, -0.9, 0)), fork.clone().lerp(top, 0.42).add(v(0, 0.6, 0)), fork.clone().lerp(top, 0.74).add(v(rnd(i, 8) - 0.5, 0.3, rnd(i, 9) - 0.5)), top], 0.34, { r1: 0.03, low, seed: i * 2.9 + 20, from: 0.30, along: 46, around: 12, leaf: 0.44, levels: fine })
+  /* The tree. It stands in the sea behind the rock. */
+  const k = 0.40, SEA = -11.3 / size, fork = worldAt[3].y + 7.5, slope = (fork - SEA) / 152
+  const Y = (y) => (y < 46 ? SEA + (y + 106) * slope : fork + (y - 46) * 0.27), back = (y) => (y < fork ? (y - SEA) / slope - 106 : 46 + (y - fork) / 0.27)
+  const put = (p) => v(F.x + (p.x - FOOT.x) * k, Y(p.y), F.z + (p.z - FOOT.z) * k), middle = (y) => put(heart(back(y)))
+  const wood = yield* growTree(worldAt, true, { heart: middle, put, k, thick: (far) => 2.3 + far * 0.024 })
+  const legs = legsOf(worldAt, rims, [W(v(-6.3, 0.02, -8)), v(1, 0, -0.1).normalize()]), near = yield* createTree(shared, worldAt, legs, true, wood, bark), path = yield* createPath(shared, legs, true)
+  near.group.remove(near.drift)
+  grown.add(near.group, path.group)
+  // The crown: over the realms and behind them, never before them
+  const list = [wood.core, ...wood.strands.map((s) => s.made), ...wood.ways.map((s) => s.made)], stems = []
+  const clear = (p, r = 0) => worldAt.every((q) => p.z > q.z + 9 + r || Math.abs(p.x - q.x) > 9 + r * 0.6 || p.y > q.y + 12.5 + r * 0.6) && (p.y > fork - 8 || p.z > F.z - 6)
+  for (const [i, s] of wood.strands.entries()) { bough(list, stems, s.pts, s.thick, { made: s.made, size: s.size, low, seed: i * 2.3 + 1, from: 0.66, leaf: 4.6, free: clear, levels: [{ count: 12, reach: 19, along: 12, around: 7, rise: 0.16 }, { count: 8, reach: 10, along: 6, around: 5, rise: 0.20, stems: low ? 7 : 11 }] }); yield }
+  for (let i = 0; i < 5; i++) {
+    const a = i * 2.4 + 0.5, p = middle(fork + 2 + i * 1.6), d = v(Math.sin(a), 0, Math.cos(a)), r = 24 - i * 2
+    bough(list, stems, [p, p.clone().addScaledVector(d, r * 0.3).add(v(0, 4, 0)), p.clone().addScaledVector(d, r * 0.7).add(v(0, 8, 0)), p.clone().addScaledVector(d, r).add(v(0, 10, 0))], 1.4, { r1: 0.15, low, onto: wood.trunk, seed: i * 3.1 + 40, from: 0.20, along: 24, around: 8, leaf: 4.4, free: clear, levels: [{ count: 11, reach: 15, along: 10, around: 5, rise: 0.22 }, { count: 8, reach: 9, along: 6, around: 4, rise: 0.26, stems: low ? 7 : 11 }] })
+    yield
   }
-  const lean = foot.clone().lerp(fork, 0.52)
-  bough(list, stems, [lean.clone().add(v(0.1, -0.5, 0)), lean.clone().lerp(perch, 0.35).add(v(0, 0.15, 0.3)), lean.clone().lerp(perch, 0.75).add(v(0, -0.12, 0.1)), perch.clone().add(v(0, -0.085, 0)), perch.clone().add(v(-0.8, 0.10, 0.25)), perch.clone().add(v(-1.5, 0.55, 0.3))], 0.26, { r1: 0.02, low, seed: 71, id: 9, from: 0.86, along: 70, around: 13, flare: 0.5, leaf: 0.40, levels: [{ count: 3, reach: 0.9, along: 8, around: 5, stems: 6 }] })
-  for (let i = 0; i < 13; i++) {
-    const a = (i / 13) * TAU + 0.2, c = Math.cos(a), s = Math.sin(a), wob = (k) => (rnd(i, k) - 0.5) * 1.1, deep = 4.4 + rnd(i, 8) * 3
-    list.push(limb([foot.clone().add(v(c * 0.55, 1.5 + rnd(i, 9) * 0.5, s * 0.55)), foot.clone().add(v(c * 1.25, 0.72, s * 1.15)), foot.clone().add(v(c * 2.1, 0.22, s * 1.8)), foot.clone().add(v(c * 3.1, -0.35, s * 2.5)), foot.clone().add(v(c * 2.9 + wob(1), -1.9, s * 2.4 + wob(2))), foot.clone().add(v(c * 1.7 + wob(3), -deep * 0.7, s * 1.5 + wob(4))), foot.clone().add(v(c * 0.7 + wob(5), -deep, s * 0.6 + wob(6)))], 0.42, 0.015, { along: n(90), around: n(14), seed: i + 40, ribs: 4 }))
-  }
-  // Two long roots carry the small rocks.
-  isles.forEach((p, i) => list.push(limb([foot.clone().add(v(-0.6, -1.2, 0.4)), foot.clone().lerp(p, 0.35).add(v(0, -1.8, 0)), foot.clone().lerp(p, 0.75).add(v(0, -1.6, 0)), p.clone().add(v(0, -0.95, 0)), p.clone().add(v(i ? 1.1 : -1.0, -0.45, 0.45)), p.clone().add(v(i ? 1.4 : -1.3, 0.35, 0.2))], 0.36, 0.02, { along: n(80), around: n(14), seed: i + 60, ribs: 4 })))
-  const tree = new Mesh(mergeGeometries(list), bark)
+  // The raven has a bough of its own, and two more carry the small rocks. A root holds the king's.
+  const isles = [mix(spots.armoury), mix(spots.beacon)], perch = mix(spots.perch), own = (p) => W(v(...p)), m = (p, x, y, z) => W(p.clone().add(v(x, y, z)))
+  const from = (y) => middle(y / size)
+  bough(list, stems, [from(perch.y - 3.2), m(foot.clone().lerp(perch, 0.40), perch.x * 0.42, -0.6, 0), m(foot.clone().lerp(perch, 0.76), perch.x * 0.24, perch.y * 0.66 - perch.y * 0.76, 0), m(perch, 0, -0.085, 0), m(perch, -0.8, 0.10, 0.25), m(perch, -1.5, 0.55, 0.3)], 1.7, { r1: 0.08, low: false, id: 9, onto: wood.trunk, seed: 71, from: 0.90, along: 64, around: 13, leaf: 2.2, tile: 2.6, levels: [{ count: 3, reach: 3.4, along: 8, around: 5, stems: 4 }] })
+  const grip = limb([from(-6), own([-0.6, -6.6, -21]), own([-1.0, -5.6, -15]), own([-1.4, -5.0, -8]), own([-1.6, -4.4, -2]), own([-1.4, -3.6, 1.5])], 3.4, 1.0, { along: 60, around: 18, seed: 5, ribs: 5, onto: wood.trunk, tile: 3 }), under_ = [grip.userData.limb]
+  isles.forEach((p, i) => list.push(limb([own([-1.2, -5.6, i ? -9 : -12]), own([p.x * 0.45 - (i ? 0.2 : 0.8), -5.4 + (p.y + 2) * 0.4, -5 + i * 2]), m(p, i ? 0.2 : 0.9, -1.9, -3), m(p, 0, -1.10, 0), m(p, i ? 1.0 : -0.9, -0.55, 0.75), m(p, i ? 1.3 : -1.2, 0.30, 0.5)], 1.9, 0.12, { along: 54, around: 14, seed: i + 60, ribs: 4, onto: under_, tile: 2.6 })))
+  list.push(grip)
+  yield
+  const tree = new Mesh(mergeGeometries(list), bark), crown = canopy({ ...shared, ...sky.uniforms }, stems, middle(fork + 4), v(46, 22, 40), 5, 2.3)
   list.forEach((g) => g.dispose())
-  const crown = foliage(shared, stems, { green: 0.52 })
-  const drift = falling(shared, low ? 90 : 220, v(0, tall + 2.5, -2.2), v(5 + 6 * wide, tall * 0.9, 4.5), tall + 9)
-  group.add(tree, crown, drift)
+  crown.material.uniforms.map.value = leaves
+  for (const o of [tree, crown]) o.frustumCulled = false
+  crown.userData.bare = crown.userData.whole = true
+  grown.add(tree, crown)
+  yield
+  const tall = fork * size, drift = falling(shared, low ? 90 : 220, v(0, tall + 1.5, -12), v(5 + 7 * wide, tall * 0.9, 9), tall + 9)
+  group.add(drift)
+  const leafy = [crown, ...near.parts.filter((o) => o.material !== bark)]
   let gust = 0
   const lit = new Color()
 
@@ -86,11 +97,11 @@ export function createAtlas(shared, carved, { rock, stone, forge, skills, dome, 
   const fire = createFire(shared, [[beaconAt.x, beaconAt.y + 0.88, beaconAt.z, 0.95]])
   group.add(rack, bowl, fire.mesh)
 
-  /* The Bifrost, small: the oak road over northern light, and the first of its halls. */
-  const path = new CatmullRomCurve3(spots.bridge.map(mix))
+  /* The Bifrost, small: the oak road over northern light, with its halls. */
+  const path_ = new CatmullRomCurve3(spots.bridge.map(mix))
   const K = 70, pos = new Float32Array((K + 1) * 6), uv = new Float32Array((K + 1) * 4), idx = []
   for (let i = 0; i <= K; i++) {
-    const t = i / K, p = path.getPoint(t), side = path.getTangent(t).cross(v(0, 1, 0)).normalize().multiplyScalar(0.56)
+    const t = i / K, p = path_.getPoint(t), side = path_.getTangent(t).cross(v(0, 1, 0)).normalize().multiplyScalar(0.60)
     pos.set([p.x - side.x, p.y, p.z - side.z, p.x + side.x, p.y, p.z + side.z], i * 6)
     uv.set([0, t, 1, t], i * 4)
     if (i < K) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3)
@@ -107,41 +118,50 @@ export function createAtlas(shared, carved, { rock, stone, forge, skills, dome, 
       vec3 wood = mix(vec3(.050, .034, .022), vec3(.150, .102, .062), grain) * (.65 + .6 * fract(sin(i * 12.9) * 43758.5)); wood = mix(wood, vec3(.17, .118, .070) * (.5 + .8 * vnoise(vec3(s * 3., x * 9., 2.))), curb);
       vec3 light = hue(vUv.y * 1.6 - uTime * .03) * (.45 + .55 * pow(.5 + .5 * sin(vUv.y * 9. - uTime * .9), 3.)); wood = mix(wood * 1.5, vec3(.30, .33, .38) * (.7 + .5 * grain), snow * .85); vec3 c = mix(wood, wood * .12 + light * .30, gap) + light * (.02 + .42 * smoothstep(.95, 1., x)); gl_FragColor = vec4(c, 1.); }`,
   }))
-  const hall = dome.clone()
-  const end = path.getPoint(1), way = path.getTangent(1)
-  // Only its outside is seen from here.
-  hall.getObjectsByProperty('name', 'hall').forEach((o) => o.removeFromParent())
-  // The road hides a station while nobody is near it, and a copy would stay hidden.
-  hall.traverse((o) => { o.visible = true; if (o.isMesh && !o.userData.bare) o.layers.enable(0) }) // its parts may have been out of sight
-  hall.position.copy(end).addScaledVector(way, 0.85).add(v(0, -0.02, 0))
-  hall.scale.setScalar(0.072 + 0.030 * wide)
-  hall.rotation.set(0, Math.atan2(-way.x, -way.z), 0)
-  group.add(ribbon, hall)
+  // Its four halls, one after the other
+  const halls = (wide > 0.35 ? [0.30, 0.53, 0.76, 0.99] : [0.44, 0.98]).map((t, i) => {
+    const hall = stations[wide > 0.35 ? i : i * 3].clone(), p = path_.getPointAt(t), way = path_.getTangentAt(t)
+    // Only its outside is seen from here.
+    hall.getObjectsByProperty('name', 'hall').forEach((o) => o.removeFromParent())
+    // The road hides a station while nobody is near it, and a copy would stay hidden.
+    hall.traverse((o) => { o.visible = true; if (o.isMesh && !o.userData.bare) o.layers.enable(0) }) // its parts may have been out of sight
+    hall.position.copy(p).add(v(0, -0.02, 0))
+    hall.scale.setScalar(0.060 + 0.008 * wide)
+    hall.rotation.set(0, Math.atan2(-way.x, -way.z), 0)
+    return hall
+  })
+  // Where it begins: the wide landing on the rock, plank by plank, with a rail of beams
+  const boards = Array.from({ length: 9 }, (_, i) => [3.34 + i * 0.45, -0.07 + rnd(i, 2) * 0.02, 0.7 + (rnd(i, 3) - 0.5) * 0.2, 0.43, 0.09, 10.0 + rnd(i, 4) * 0.5, 2])
+  for (const z of [-3.6, -1.0, 1.9, 4.6]) boards.push([5.1, -0.22, z, 4.2, 0.20, 0.24, 0])
+  for (const z of wide > 0.35 ? [-4.35, 5.75] : [-4.35]) { boards.push([5.2, 0.62, z, 4.0, 0.10, 0.12, 0, 1]); for (const x of [3.4, 5.2, 7.0]) boards.push([x, 0.32, z, 0.16, 0.86, 0.16, 1, 1, 1]) }
+  for (const [a, b] of [[-4.3, -0.4], [1.7, 5.7]]) { boards.push([7.05, 0.62, (a + b) / 2, 0.12, 0.10, b - a, 2]); for (const z of [a, b]) boards.push([7.05, 0.32, z, 0.17, 0.90, 0.17, 1, 1, 1]) }
+  const landing = timbers(u, boards)
+  group.add(ribbon, ...halls, landing)
 
   // The names hang under the things they belong to, or stand over them.
   const pins = {
-    top: v(0, 2.35, 0), services: forge.clone().add(v(0, 1.15, 0)), skills: rackAt.clone().add(v(0, 2.15, 0)), contact: beaconAt.clone().add(v(0, 1.75, 0)),
-    experience: hall.position.clone().add(v(0, 1.55 + 0.45 * wide, 0)), guide: perch.clone().add(v(0, -0.22, 0)),
+    top: v(SEAT.x, SEAT.y + 3.5, SEAT.z), services: forge.clone().add(v(0, 1.15, 0)), skills: rackAt.clone().add(v(0, 2.15, 0)), contact: beaconAt.clone().add(v(0, 1.75, 0)),
+    experience: halls[wide > 0.35 ? 1 : 0].position.clone().add(v(0, 1.75 + 0.25 * wide, 0)), guide: perch.clone().add(v(0, -0.22, 0)),
   }
   const under = new Set(['guide'])
   const names = projects.map((p, i) => { under.add(p.id); return at[i].clone().add(v(0, FLOOR * size - 0.32, 0)) })
-  const room = mix([[...spots.room[0], 0], [...spots.room[1], 0]]), high = at[3].y + 3.1, deep = isles[1].y - 1.2 - 1.9 * wide
+  const room = mix([[...spots.room[0], 0], [...spots.room[1], 0]]), high = tall + 4.6, deep = isles[1].y - 4.4 + 1.4 * wide
   return {
-    group, at, size, pins, names, under, wide, perch, crown, bark, foot, fork,
-    centre: v(0.15, (high + deep) / 2, -1.2), room: [room.x, room.y],
+    group, at, size, pins, names, under, wide, perch, crown, bark, foot,
+    centre: v(0.15, (high + deep) / 2, -7.5), room: [room.x, room.y],
     // Shakes the tree: the leaves tremble, and some let go.
     shake(k = 1) { gust = Math.min(1.6, gust + k) },
     // place: which branch carries light now.
     tick(dt, place, tint, still) {
       fire.uniforms.uShow.value = 1
       gust *= Math.exp(-dt * 0.75)
-      crown.material.uniforms.uGust.value = still ? 0 : gust
+      for (const o of leafy) o.material.uniforms.uGust.value = still ? 0 : gust
       drift.visible = !still
       drift.material.uniforms.uMuch.value = Math.min(1, 0.10 + gust * 0.8)
       const b = bark.uniforms, id = place === 'guide' ? 9 : projects.findIndex((p) => p.id === place) + 1
-      if (id > 0 && b.uLit.value !== id && b.uLitK.value < 0.05) { b.uLit.value = id; lit.set(tint); b.uLitCol.value.set(lit.r, lit.g, lit.b).multiplyScalar(1.7) }
+      if (id > 0 && b.uLit.value !== id && b.uLitK.value < 0.05) { b.uLit.value = id; lit.set(tint); b.uLitCol.value.set(lit.r, lit.g, lit.b).multiplyScalar(0.5) }
       b.uLitK.value += ((id > 0 && b.uLit.value === id ? 1 : 0) - b.uLitK.value) * (1 - Math.exp(-dt * 7))
     },
-    dispose() { for (const m of [tree, crown, drift, bowl, ribbon, fire.mesh, tablets, rack.children[0]]) { m.geometry.dispose(); m.material.dispose() } },
+    dispose() { grown.traverse((o) => { o.geometry?.dispose(); o.material?.dispose() }); for (const m of [drift, bowl, ribbon, landing, fire.mesh, tablets, rack.children[0]]) { m.geometry.dispose(); m.material.dispose() } },
   }
 }

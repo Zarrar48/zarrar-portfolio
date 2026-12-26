@@ -58,7 +58,7 @@ export function* createFlight(models, citadel, low, { feathers }, spots, ways, h
   const bank = spring(1.1, 0.95), tilt = spring(1.3, 0.9)
   // el: how far the view looks down. input: right, forward, up. self: the view and the height
   // look after themselves, for a thumb on a phone.
-  const me = { az: 0, el: REST, head: 0, speed: 0, far: 12, zoom: 1, free: 0, input: [0, 0, 0], fast: false, self: false, goal: null, face: null, stuck: 0, near: null, n: 0, power: 1, climb: 0, show: 0, room: 1, hit: 0, inside: -1, path: null, act: null, into: null, perch: null, fold: 0 }
+  const me = { az: 0, el: REST, head: 0, speed: 0, far: 12, zoom: 1, free: 0, input: [0, 0, 0], fast: false, self: false, goal: null, face: null, stuck: 0, near: null, n: 0, power: 1, climb: 0, show: 0, room: 1, hit: 0, inside: -1, path: null, act: null, into: null, perch: null, fold: 0, hang: 0 }
   const idle = { yaw: spring(5, 0.8), tilt: spring(5, 0.8), roll: spring(4, 0.8), to: [0, 0, 0], left: 0, n: 0, hop: null, ruffle: -1, wait: 9 } // what it does while it sits
   let solid = null
   let asked = false // the walls are only needed by those who fly
@@ -172,6 +172,16 @@ export function* createFlight(models, citadel, low, { feathers }, spots, ways, h
       me.goal = me.face = null; me.stuck = 0
       me.path = [p.at.clone().addScaledVector(n, s.far * 1.25).add(v(0, s.far * 0.42, 0))]
       me.perch = { id, s, n, phase: 'to', t: 0, from: v(0, 0, 0), vel: v(0, 0, 0) }
+      return true
+    },
+    // Sits there at once, as if it had never left.
+    seat(id) {
+      const s = spotOf(id), p = s?.perch?.()
+      if (!p) return false
+      const head = p.away ? Math.atan2(p.away.x, p.away.z) : me.head
+      this.put(p.at, head, 0)
+      me.far = s.far; vel.set(0, 0, 0)
+      me.perch = { id, s, n: v(0, 0, 1), phase: 'sit', t: 1, from: pos.clone(), vel: v(0, 0, 0) }
       return true
     },
     // Off again: a push with the legs, and the wings open.
@@ -325,6 +335,7 @@ export function* createFlight(models, citadel, low, { feathers }, spots, ways, h
       const fly = clamp(me.speed / (me.far * 0.5)), hover = seat?.phase === 'down' ? ease(seat.t * 2.2) : 1 - ease(fly * 1.3), go = clamp(0.30 + me.climb * 2.2 + (me.fast ? 0.5 : 0) + Math.abs(turn) * 0.10), glide = 0.5 + 0.5 * Math.sin(time * 0.62)
       me.power = damp(me.power, Math.max(hover, me.climb < -0.35 ? 0.15 : go > 0.45 ? go : ease((glide - 0.42) * 5)), 2.6, dt)
       const strong = clamp(me.power)
+      me.hang = damp(me.hang, hover > 0.55 ? 1 : 0, 3.2, dt) // on the spot it lets its feet down
       me.n += dt * mix(2.7, 3.7, Math.max(hover, clamp(me.climb * 2)))
       // Sitting: the wings lie on the body, and the legs carry it.
       const down_ = seat && seat.phase !== 'to' ? seat.t : 0, sits = seat?.phase === 'sit'
@@ -336,7 +347,7 @@ export function* createFlight(models, citadel, low, { feathers }, spots, ways, h
       bird.quaternion.setFromRotationMatrix(face).multiply(q.setFromAxisAngle(Z, lean))
       const flare = down_ && !sits ? Math.sin(Math.PI * clamp((down_ - 0.25) / 0.75)) : 0
       const pitch = tilt.to(mix(mix(0.56, -0.10, hover) + 0.05 * heave(me.n + 0.2) * strong - 0.42 * flare, 0.03, fold), dt)
-      frame.body({ lean: pitch, sway: 0 }, { swing: down_ ? keys(down_, [[0.2, 1.35], [0.72, -0.42], [1, 0]]) : 1.35 * (1 - fold), tuck: 1 - stands, y: 0.045 * (1 - stands) })
+      frame.body({ lean: pitch, sway: 0 }, { swing: down_ ? keys(down_, [[0.2, 1.35], [0.72, -0.42], [1, 0]]) : mix(1.35, 0.42, me.hang) * (1 - fold), tuck: (1 - stands) * (1 - me.hang), y: 0.045 * (1 - stands) * (1 - me.hang) })
       let puff = 0, twist = 0
       if (sits) ({ puff, twist } = this.rest(dt, still)); else idle.yaw.set(0)
       if (sits) frame.look({ pitch: idle.tilt.at, yaw: idle.yaw.at, roll: idle.roll.at + twist * Math.sin(time * 58), still: 0 })

@@ -1,21 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { asides, sayings } from '../data/sayings'
 import { tuning } from '../tuning'
-import { expect, hush, speak } from '../voice'
-
-// What he says comes in short pieces, like the words under a film. Each one: where it
-// starts, and its words.
-const pieces = (text) => {
-  const list = []
-  let from = 0
-  for (const part of text.split(/(?<=[.!?]) /)) {
-    const words = part.split(' '), last = list.at(-1)
-    if (last && last.words.join(' ').length + part.length < 78) last.words.push(...words)
-    else list.push({ from, words: [...words] })
-    from += words.length
-  }
-  return list
-}
+import { expect, hush, pieceAt, speak } from '../voice'
 
 // The king speaks: once at every place, and whenever somebody taps him. His words
 // light up as they are heard.
@@ -58,7 +44,7 @@ export default function Herald({ here, active }) {
     return () => { removeEventListener('king', tapped); removeEventListener('cross', off) }
   }, [say, stop])
 
-  const now = pieces(line ?? '').findLast((q) => q.from <= Math.max(at, 0))
+  const now = pieceAt(line ?? '', at)
 
   return (
     <aside className={`herald${line ? ' show' : ''}`} aria-label="The king">

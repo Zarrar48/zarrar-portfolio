@@ -40,15 +40,38 @@ export function whenQuiet(run, still = 700) {
 export const expect = (who, text) => { if (name(who, text) in spoken) sound.fetch(file(who, text)) }
 // How long the raven will talk, in seconds.
 export const lasts = (who, text) => { const s = spoken[name(who, text)]; return sound.off || !s ? 1.2 : s }
+// How long the king talks, or how long his words take to read.
+export const tells = (text) => { const s = spoken[name('king', text)]; return sound.off || !s ? text.length / 17 + 0.5 : s.at(-1) + 0.9 }
+
+// Spoken words come in short pieces, like those under a film. Each one: where it starts,
+// and its words.
+export const pieces = (text) => {
+  const list = []
+  let from = 0
+  for (const part of text.split(/(?<=[.!?]) /)) {
+    const words = part.split(' '), last = list.at(-1)
+    if (last && last.words.join(' ').length + part.length < 78) last.words.push(...words)
+    else list.push({ from, words: [...words] })
+    from += words.length
+  }
+  return list
+}
+// The piece that is heard now. at: the last word that was heard.
+export const pieceAt = (text, at) => pieces(text).findLast((q) => q.from <= Math.max(at, 0))
+
+// What has not begun yet is not said any more.
+export const nevermind = () => { if (now && !now.begun) hush() }
 
 // onWord: called with the number of each word as it is heard. onEnd: when it is over.
-export async function speak(who, text, { onWord, onEnd } = {}) {
+// after: how long to wait before the first word, in milliseconds.
+export async function speak(who, text, { onWord, onEnd, after = 0 } = {}) {
   hush()
   note(who, text)
-  const me = { onEnd, clock: 0, at: -1 }, words = text.split(' '), times = spoken[name(who, text)]
+  const me = { onEnd, clock: 0, at: -1, begun: !after }, words = text.split(' '), times = spoken[name(who, text)]
   now = me
   const reach = (i) => { if (now === me && i > me.at) { me.at = i; onWord?.(i) } }
   const over = () => { if (now === me) { reach(words.length - 1); hush() } }
+  if (after) { expect(who, text); await new Promise((r) => { setTimeout(r, after) }); if (now !== me) return; me.begun = true }
   const line = times && !sound.off && !document.hidden ? await sound.say(file(who, text), who === 'king' ? [1, 0.16] : [1.25, 0.12], over, who) : null
   if (now !== me) { line?.stop(); return }
   if (line) {

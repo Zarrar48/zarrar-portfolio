@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Ring } from './Welcome'
+import { isStill } from '../hooks'
 
 const OPEN = 2400 // when the ring goes and the cover follows it, as in saga.css
 
@@ -11,6 +12,8 @@ export default function Greeting({ onEnd }) {
   useEffect(() => {
     const all = el.current
     if (getComputedStyle(all).visibility === 'hidden') { onEnd(); return undefined } // over before the script came
+    // Without animations nothing would ever take it away: it shows the name for a moment.
+    if (isStill()) { const end = setTimeout(onEnd, 1300); return () => clearTimeout(end) }
     const on = () => document.getAnimations().forEach((a) => { if ((all.contains(a.effect?.target) || a.animationName === 'step-up') && a.animationName !== 'turn' && a.currentTime < OPEN) a.currentTime = OPEN })
     const ways = ['wheel', 'touchmove', 'keydown', 'pointerdown']
     ways.forEach((w) => addEventListener(w, on, { passive: true }))

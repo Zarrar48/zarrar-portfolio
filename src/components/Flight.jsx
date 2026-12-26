@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { landing, landings } from '../data/landings'
 import { jobs } from '../data/profile'
+import { tales } from '../data/sayings'
 import { viewing, views as sights } from '../data/views'
 import { useMedia } from '../hooks'
 import { sound } from '../sound'
+import { tuning } from '../tuning'
+import { expect, hush, pieceAt, speak, tells } from '../voice'
 import Mark from './Mark'
 
 // Keys by where they are, not by what is printed on them: right, forward, up.
@@ -14,14 +17,18 @@ const keep = (list) => { try { sessionStorage.setItem('lit', JSON.stringify(list
 const kept = () => { try { return (JSON.parse(sessionStorage.getItem('lit')) ?? []).filter((id) => landing[id]) } catch { return [] } }
 let taught = false // they know how to fly
 let watched = [] // the films they have seen
+const heard = [] // what the king said on a perch
 const jobOf = (id) => (id.startsWith('experience') ? jobs[Number(id.split('-')[1] ?? 1) - 1] : null)
 
-// Where every place lies on the chart, in percent: the king at the foot, the realms up
-// the left side, the halls up the right.
+// Where every place lies on the chart, in percent, as the king sees it from his throne: he
+// sits at the foot, the World Tree stands before him, and the Bifrost leaves to the left.
 const realms = landings.filter((l) => l.project), halls = landings.filter((l) => l.mark === 'experience')
-const spotOn = { skills: [50, 76], services: [59, 84], guide: [41, 84], contact: [50, 91], ...Object.fromEntries(realms.map((l, i) => [l.id, [42 - i * 3.9 + (i % 2 ? 6 : -6), 66 - i * 9.4]])), ...Object.fromEntries(halls.map((l, i) => [l.id, [63 + i * 8, 62 - i * 16]])) }
-Object.assign(spotOn, { 'view-court': [41, 76], 'view-horn': [56, 68], 'view-gate': [53, 53], 'view-ship': [12, 40], 'view-wyrm': [86, 43], 'view-well': [22, 5.5], 'view-crown': [38, 6] })
+const arc = [[41, 60], [46, 42], [55, 28], [66, 21], [77, 28], [87, 42], [93, 61]]
+const spotOn = { skills: [64, 80], services: [57, 89], guide: [71, 89], contact: [64, 95], ...Object.fromEntries(realms.map((l, i) => [l.id, arc[i % arc.length]])), ...Object.fromEntries(halls.map((l, i) => [l.id, [47 - i * 13, i % 2 ? 79 : 83]])) }
+Object.assign(spotOn, { 'view-court': [71, 78], 'view-horn': [49, 95], 'view-gate': [82, 73], 'view-ship': [86, 11], 'view-wyrm': [20, 94], 'view-well': [40, 13], 'view-crown': [66, 7.5] })
 const line = (ids) => ids.map((id) => spotOn[id].join(',')).join(' ')
+// The tree itself: a trunk that begins at the throne, and a bough for every realm
+const bough = ([x, y], i) => `M66 ${62 - 5 * (3 - Math.abs(i - 3))} Q${66 + (x - 66) * 0.55} ${y + 15} ${x} ${y + 4}`
 
 // The whole land on one sheet. A press on a place brings the raven there at once.
 function Chart({ world, lit, near, touch, onGo, onClose }) {
@@ -39,9 +46,9 @@ function Chart({ world, lit, near, touch, onGo, onClose }) {
   return (
     <div className="airmap" ref={box} tabIndex={-1} role="dialog" aria-label="Chart of the realm" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className="airmap-sheet">
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points={line(['skills', ...realms.map((l) => l.id)])} /><polyline points={line(['skills', ...halls.map((l) => l.id)])} /></svg>
-        <p className="airmap-name" style={{ left: '14%', top: '92%' }}>The realms</p>
-        <p className="airmap-name" style={{ left: '86%', top: '78%' }}>The Bifrost</p>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path className="airmap-tree" d={`M64 78 Q63.5 70 66 62 L66 12 ${realms.map((l, i) => bough(spotOn[l.id], i)).join(' ')}`} /><polyline points={line(['skills', ...realms.map((l) => l.id)])} /><polyline points={line(['skills', ...halls.map((l) => l.id)])} /></svg>
+        <p className="airmap-name" style={{ left: '66%', top: '35%' }}>The realms</p>
+        <p className="airmap-name" style={{ left: '20%', top: '70%' }}>The Bifrost</p>
         <ul>
           {landings.map((l) => (
             <li key={l.id} style={{ left: `${spotOn[l.id][0]}%`, top: `${spotOn[l.id][1]}%`, '--tint': l.tint, '--shift': `${spotOn[l.id][0] < 30 ? 46 : spotOn[l.id][0] > 76 ? -46 : 0}px` }}>
@@ -110,6 +117,27 @@ function drawRadar(g, size, air, { spots, ways }, lit, near) {
   g.fillStyle = '#fff4dc'
   g.beginPath(); g.moveTo(0, -8); g.lineTo(5.5, 6); g.lineTo(0, 2.6); g.lineTo(-5.5, 6); g.fill()
   g.restore()
+}
+
+// The screen while a film runs: its name, its own music, and what the king says about it.
+const BEFORE = 2.6 // seconds until he speaks
+function Film({ id, touch, onCut }) {
+  const [at, setAt] = useState(null)
+  const { name, text, tint } = viewing[id]
+  useEffect(() => {
+    sound.score(id)
+    const timer = setTimeout(() => { if (tuning.now.king) { setAt(-1); speak('king', tales[id], { onWord: setAt }) } }, BEFORE * 1000)
+    return () => { clearTimeout(timer); hush(); sound.score() }
+  }, [id])
+  const now = at !== null && pieceAt(tales[id], at)
+  return (
+    <div className="film" style={{ '--tint': tint }} onPointerDown={onCut}>
+      <i /><i />
+      <p><b>{name}</b><span>{text}</span></p>
+      {now && <q role="status" key={now.from}>{now.words.map((w, i) => <span key={i} className={now.from + i <= at ? 'heard' : ''}>{w} </span>)}</q>}
+      <small>{touch ? 'Tap to skip' : 'Any key skips'}</small>
+    </div>
+  )
 }
 
 // The whole portfolio from the air. The visitor is the raven: it goes wherever they steer
@@ -259,12 +287,24 @@ export default function Flight({ world, near: at, away, onClose, onEnter }) {
   // The film of a viewpoint. Any key, or a press, brings the raven back.
   const watch = (id) => {
     held.current.clear()
-    const began = () => setFilm({ id, on: true }), done = () => { if (!watched.includes(id)) watched = [...watched, id]; setFilm(null) }
-    if (world.current?.film(id, began, done)) setFilm({ id, on: false })
+    setMoved(true)
+    const began = () => setFilm({ id, on: true }), done = (seen) => { if (seen && !watched.includes(id)) watched = [...watched, id]; setFilm(null) }
+    if (!world.current?.film(id, tuning.now.king ? BEFORE + tells(tales[id]) + 2.2 : 0, began, done)) return
+    setFilm({ id, on: false })
+    expect('king', tales[id])
   }
+  // High in the crown there is no film. The music comes to the raven, and the king says his
+  // line once.
+  const rests = sits && Boolean(sight?.sit)
+  useEffect(() => {
+    if (!rests) return undefined
+    sound.score(near)
+    const timer = setTimeout(() => { if (tuning.now.king && !heard.includes(near)) { heard.push(near); dispatchEvent(new CustomEvent('king', { detail: tales[near] })) } }, 3200)
+    return () => { clearTimeout(timer); sound.score() }
+  }, [rests, near])
   // Onto a perch, and off again
   const sit = (id) => { held.current.clear(); setMoved(true); if (sits) world.current?.riseAir(); else if (world.current?.sitAir(id) && !watched.includes(id)) watched = [...watched, id] }
-  const see = (id) => (viewing[id].sit ? sit : watch)(id)
+  const see = (id) => (viewing[id].sit || (sits && id === near) ? sit : watch)(id)
   const open = () => { if (document.pointerLockElement) document.exitPointerLock(); setChart(true) }
   const shut = () => { setChart(false); box.current.focus({ preventScroll: true }); grab() }
   const go = (id) => { shut(); setMoved(true); world.current?.jumpAir(id) }
@@ -294,6 +334,7 @@ export default function Flight({ world, near: at, away, onClose, onEnter }) {
       else if (k === 'Minus' || k === 'NumpadSubtract') world.current?.zoomAir(1.18)
       else if ((k === 'Enter' || k === 'KeyE') && sight) see(near)
       else if ((k === 'Enter' || k === 'KeyE') && near) land(near)
+      else if (k === 'KeyF' && sits && !sight.sit) watch(near)
       else if (k === 'KeyF' && here?.project) enter(near)
       else if (k === 'KeyF' && job) fly(near)
       else return
@@ -454,17 +495,11 @@ export default function Flight({ world, near: at, away, onClose, onEnter }) {
           <div className="flight-card" key={near} style={{ '--tint': sight.tint }}>
             <Mark of="view" size={42} />
             <div><h2>{sight.name}</h2><p>{sits ? (touch ? 'Look around as long as you like. The left thumb flies on.' : 'Look around as long as you like. Any key that flies takes off again.') : sight.text}</p></div>
-            <div className="actions"><button type="button" className={sits ? 'btn' : 'btn solid'} onClick={back(() => see(near))}>{sits ? 'Fly on' : sight.sit ? 'Sit down' : 'Watch'}{!touch && <kbd>E</kbd>}</button></div>
+            <div className="actions"><button type="button" className={sits ? 'btn' : 'btn solid'} onClick={back(() => see(near))}>{sits ? 'Fly on' : sight.sit ? 'Sit down' : 'Watch'}{!touch && <kbd>E</kbd>}</button>{sits && !sight.sit && <button type="button" className="btn" onClick={back(() => watch(near))}>Watch again{!touch && <kbd>F</kbd>}</button>}</div>
           </div>
         ) : null}
       </div>
-      {film?.on && (
-        <div className="film" key={film.id} style={{ '--tint': viewing[film.id].tint }} onPointerDown={() => world.current?.cut()}>
-          <i /><i />
-          <p aria-live="polite"><b>{viewing[film.id].name}</b><span>{viewing[film.id].text}</span></p>
-          <small>{touch ? 'Tap to fly on' : 'Any key flies on'}</small>
-        </div>
-      )}
+      {film?.on && <Film key={film.id} id={film.id} touch={touch} onCut={() => world.current?.cut()} />}
       {chart && <Chart world={world} lit={lit} near={near} touch={touch} onGo={go} onClose={shut} />}
     </div>
   )

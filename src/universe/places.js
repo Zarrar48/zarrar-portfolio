@@ -17,9 +17,11 @@ const dusk = () => ({ top: new Color('#0a1016'), low: new Color('#1a2430'), glow
 // It stands behind the throne, in the gap of the rock.
 export const HERO_HOLE = { at: v(-1, 13, -122), size: 7.6, x: 0.13, z: -0.16 }
 
-// The realms hang on the tree in front of the king. A hanging way leads down to them
-// from his ledge. Each one lies lower than the one before, left and right of the trunk.
-export const realmAt = (n) => Array.from({ length: n }, (_, i) => v((i % 2) * 26 - 15.6, -7.16 - i * 10.5, 63.8 + i * 58))
+// The World Tree stands before the king, and each realm lies on a great bough of its own,
+// in the order of the map: seen from the throne, from the lowest bough on the left over the
+// crown to the lowest on the right. A hanging way leads there from his ledge, and on from each to the next.
+const seats = [[114, 1, 130], [78, 14, 113], [36, 26, 104], [-10, 34, 90], [-56, 27, 104], [-98, 14, 108], [-132, 2, 82]]
+export const realmAt = (n) => Array.from({ length: n }, (_, i) => v(...seats[i % seats.length]))
 
 // How far the stone of each place reaches from its middle, so that all of it stands on
 // solid ground.
@@ -53,7 +55,7 @@ export function createPlaces({ projects, jobs, forge, eyes }) {
     const fit = (r, share) => (wide ? Math.max(r / (share * half), r / (0.62 * half * aspect)) : Math.max(r / (0.86 * half * aspect), r / (0.42 * half)))
     const base = { kind, n, world: -1, open: 0, ox: 0, oy: 0, near: 0, end: 0, hole: null, ride: null, veins: 0.6, amb: 0.3 }
     const low = wide ? 0 : -0.225
-    if (kind === 'hero') return { ...base, c: wide ? by(-0.90, 1.75, 0) : by(0, 1.75, 0), dist: wide ? 7.6 : 9.0, az: wide ? 0.16 : 0.05, el: -0.02, near: 1, ride: new Color('#ff9a4a'), hole: HERO_HOLE, sky: dusk(), key: v(-0.42, 0.62, 0.72).normalize(), keyCol: new Color(3.3, 2.35, 1.6), rim: HERO_HOLE.at.clone().normalize(), rimCol: new Color(5.2, 2.9, 1.4), veins: 0.22, oy: wide ? 0 : -0.15 }
+    if (kind === 'hero') return { ...base, c: wide ? by(-0.90, 1.75, 0) : by(0, 1.75, 0), dist: wide ? 7.6 : 9.0, az: wide ? 0.16 : 0.05, el: -0.02, near: 1, hole: HERO_HOLE, sky: dusk(), key: v(-0.42, 0.62, 0.72).normalize(), keyCol: new Color(3.3, 2.35, 1.6), rim: HERO_HOLE.at.clone().normalize(), rimCol: new Color(5.2, 2.9, 1.4), veins: 0.22, oy: wide ? 0 : -0.15 }
     // Beside a bowl of fire, with the northern lights over the mountains.
     if (kind === 'contact') return { ...base, c: wide ? by(-0.62, 1.36, 0.3) : by(-0.52, 1.34, 0.3), dist: wide ? 5.0 : Math.max(4.6, 0.86 / (half * aspect)), az: 0.24, el: -0.01, ox: wide ? 0.25 : 0, oy: wide ? 0 : -0.235, end: 1, sky: { top: new Color('#050a12'), low: new Color('#1a3440'), glow: new Color('#4f8f96') }, key: v(-0.62, 0.42, 0.66).normalize(), keyCol: new Color(2.9, 1.75, 1.0), rim: v(-0.35, 0.55, -0.75).normalize(), rimCol: new Color(0.85, 2.1, 2.2), amb: 0.30, veins: 1.9 }
     if (kind === 'service') {
@@ -76,7 +78,7 @@ export function createPlaces({ projects, jobs, forge, eyes }) {
     // A project: arriving at it, and then a closer look from a side of its own.
     const inside = kind === 'inside', side = n % 2 ? -1 : 1, tint = projects[n].color, id = projects[n].id
     const [turn, el, room, x, y] = looks[id][inside ? 1 : 0], az = Math.PI - side * 0.26 + turn, c = worldAt[n].clone().add(v(0, y, 0)).addScaledVector(v(Math.cos(az), 0, -Math.sin(az)), x)
-    return { ...base, c, world: n, dist: fit(room, inside ? 0.80 : 0.88), az, el, ox: wide ? (inside ? -0.045 : 0.012) : 0, oy: wide ? -0.05 : low, open: inside ? 1 : 0, sky: skyFor(tint, 0.08), ...lamp(az, -side, tint), veins: 0.5, ride: inside && n === projects.length - 1 ? new Color(RUNE) : null }
+    return { ...base, c, world: n, dist: fit(room, inside ? 0.80 : 0.88), az, el, ox: wide ? (inside ? -0.045 : 0.012) : 0, oy: wide ? -0.05 : low, open: inside ? 1 : 0, sky: skyFor(tint, 0.08), ...lamp(az, -side, tint), veins: 0.5 }
   }
   return { view, worldAt }
 }

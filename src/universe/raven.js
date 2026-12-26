@@ -24,7 +24,7 @@ export function* createRaven(models, citadel, shared, low) {
   group.position.set(1.60, 0, -12.05) // at the king's left hand
   const y = citadel.ground(1.60, -12.05)
   const perch = 1.86 - y
-  const material = barkMaterial(shared, low, v(0.36, 0.95, 1.55), { moss: 0.35, grain: 1.9, relief: 1.9 })
+  const material = barkMaterial(shared, low, v(0.36, 0.95, 1.55), { moss: 0.55, frost: 0 })
   const branch = [
     limb([v(-0.46, -0.55, -0.44), v(-0.56, 0.24, -0.40), v(-0.42, perch - 0.30, -0.24), v(-0.12, perch - 0.090, -0.01), v(0.12, perch - 0.055, 0.02), v(0.50, perch + 0.03, 0.02), v(0.88, perch + 0.24, -0.10)], 0.150, 0.016, { along: low ? 60 : 110, around: low ? 12 : 20, seed: 3, flare: 0.9, ribs: 4 }),
     limb([v(-0.47, perch - 0.26, -0.30), v(-0.66, perch + 0.26, -0.42), v(-0.52, perch + 0.72, -0.50), v(-0.68, perch + 1.12, -0.64)], 0.062, 0.009, { along: 40, around: 9, seed: 8 }),

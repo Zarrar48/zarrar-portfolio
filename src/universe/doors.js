@@ -94,7 +94,7 @@ export function* threeDoors({ kit, low, hang, shared }) {
       glasses.forEach((g, i) => {
         const want = inside < 0.3 ? 0.85 : chosen < 3 && order[chosen] === i ? 1.12 : 0.42
         on[i] += (want * ease(o * 2.2 - Math.abs(i - 1) * 0.5) - on[i]) * Math.min(1, dt * 4)
-        g.uniforms.uLit.value = on[i]
+        g.uniforms.uLit.value = Math.max(on[i], 0.62 * (1 - o)) // from far away they glow already
         badge.userData.tone(i, [0, 4, 5][i], 0.3 + on[i], i, 0)
         badge.userData.put(i, (m) => { m.position.set(doors[i], EAVE + (i === 1 ? 1.1 : 0.3), D + 1.0); m.scale.setScalar(1.02) })
       })

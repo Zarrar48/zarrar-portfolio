@@ -10,6 +10,8 @@ const v = (x, y, z) => new Vector3(x, y, z)
 const rnd = (i, k = 1) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x) }
 
 export const FLOOR = -3 // where every stone lies, below the middle of its place
+// The front of each station, and where the ways come in and go out, as directions round it.
+export const gate = (i) => { const front = Math.PI - (i % 2 ? -1 : 1) * 0.26; return { front, come: front + (i ? -0.20 : 0.06), go: front + (i ? 1.02 : 1.12) } }
 let bark = null
 
 // The floor of a stone: slabs in rings, a ring of blocks for the runes, and a rim that
@@ -60,7 +62,7 @@ export class Realm {
     this.paving = new Mesh(pave(w, low, index), this.stone.material)
     yield
     // Two iron fire bowls, left and right of the way in
-    const entry = Math.PI - side * 0.42, bowls = [-1, 1].map((s) => v(Math.sin(entry + s * 0.40) * 4.6, 0, Math.cos(entry + s * 0.40) * 4.6))
+    const { front } = gate(index), bowls = [-1, 1].map((s) => v(Math.sin(front + s * 0.60) * 0.80 * w, 0, Math.cos(front + s * 0.60) * 0.80 * w))
     const iron = new Mesh(mergeGeometries(bowls.flatMap((b) => [
       new LatheGeometry([[0, 1.02], [0.16, 1.05], [0.32, 1.18], [0.40, 1.36], [0.42, 1.36], [0.36, 1.14], [0.18, 0.98], [0, 0.95]].map(([x, y]) => new Vector2(Math.max(0.0001, x), y)).reverse(), low ? 16 : 30),
       new TorusGeometry(0.27, 0.022, 6, 24).rotateX(Math.PI / 2).translate(0, 0.45, 0),
@@ -84,11 +86,7 @@ export class Realm {
     this.roots = new Mesh(mergeGeometries(list), bark)
     list.forEach((x) => x.dispose())
     yield
-    // The arm of the tree that carries it. It stays still while the stone turns.
-    this.arm = new Mesh(limb([v(0, -4.0, 0), v(side * 0.5, -6.2, 0.8), v(side * 3.2, -9.0, 4.6), v(side * 9, -12.2, 12), v(side * 16, -15.5, 21)], 0.85, 2.5, { along: low ? 40 : 80, around: low ? 12 : 22, seed: 4 + side, ribs: 5 }), bark)
-    this.group.add(this.arm)
-    yield
-    for (const o of [this.stone, this.paving, this.roots, this.bowls, this.arm]) o.position.y = FLOOR
+    for (const o of [this.stone, this.paving, this.roots, this.bowls]) o.position.y = FLOOR
     this.heart = yield* createHeart(project.id, this.uniforms, { low, loadMap, project, shot, step, index, shared })
     this.portal = this.heart.screen
     this.screens = this.heart.screens ?? [this.portal]

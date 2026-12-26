@@ -72,6 +72,10 @@ const open = (label, url) => ({ label, url })
 const mail = { label: 'Write an email', url: `mailto:${links.email}` }
 const resume = { label: 'Unroll the resume', mark: 'scroll', scroll: true }
 
+// As much of an answer as the raven says out loud: the first sentence or two. The recordings
+// are made from the same words (tools/voice/answers.mjs). A dot inside a word ends nothing.
+export const aloud = (text) => { const parts = text.split(/(?<=[.!?])\s+/); return parts[0].length < 70 && parts[1] ? `${parts[0]} ${parts[1]}` : parts[0] }
+
 export const starters = ['What has Zarrar built?', 'Which projects use SQL Server?', 'Can Zarrar host my app?', 'How do I get in touch?']
 
 // The first thing the raven says. It has watched where the visitor has been.
@@ -181,7 +185,7 @@ export function answer(question, memory = {}) {
   }
   if (ask('payment', 'payments', 'billing', 'bank')) return { text: `${work.stripe} ${work.plaid}`, actions: [fly('experience')] }
   if (ask('project', 'projects', 'built', 'build', 'work', 'portfolio', 'best', 'favourite', 'favorite', 'planets', 'worlds', 'made', 'apps')) {
-    return { text: `Seven projects, and each has a place of its own on the tree: ${list(projects.map((p) => `${p.name} (${p.myth})`))}. LoralaiOps is a good first stop for business software, and InkRush is one you can play.`, actions: projects.map((p) => fly(p.id)) }
+    return { text: `Seven projects, each with a place of its own on the tree. They are ${list(projects.map((p) => p.name))}. LoralaiOps is a good first stop for business software, and InkRush is one you can play.`, actions: projects.map((p) => fly(p.id)) }
   }
   if (memory.project && (ask('it', 'that', 'this', 'its') || words.length < 7)) {
     const reply = aboutProject(pick(memory.project), text, words)

@@ -7,12 +7,12 @@ import { skyColour, uGrain, uNoise } from './glsl'
 export function createSky(map, low) {
   const uniforms = { uNoise, uGrain, uSkyMap: { value: map }, uTop: { value: new Color() }, uLow: { value: new Color() }, uGlow: { value: new Color() }, uSun: { value: new Vector3(0, 0, 1) }, uVeins: { value: 0.5 }, uDance: { value: 0 } }
   const dome = new Mesh(new IcosahedronGeometry(1, 3), new ShaderMaterial({
-    side: BackSide, uniforms, depthWrite: false, depthTest: false,
+    side: BackSide, uniforms, depthWrite: false, // it lies at the very back, and is painted last of all that is solid
     vertexShader: 'varying vec3 vDir; void main() { vDir = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }',
     fragmentShader: `varying vec3 vDir;\n#define PLAIN\n${skyColour} void main() { gl_FragColor = vec4(skyColour(normalize(vDir)), 1.); }`,
   }))
   dome.frustumCulled = false
-  dome.renderOrder = -10
+  dome.renderOrder = 30
   dome.add(createStars(low ? 1500 : 3600))
   return { dome, uniforms }
 }

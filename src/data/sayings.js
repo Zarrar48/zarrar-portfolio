@@ -27,3 +27,13 @@ export const asides = [
   'Do not hurry. The road is long, and the tree is worth a second look.',
   'My raven can bring you my resume. It has never dropped one yet.',
 ]
+// What he says over the film of a viewpoint, and once the raven sits in the crown.
+export const tales = {
+  'view-court': 'This is my seat. I do not sit here to rule. I sit here to think, before I strike the iron.',
+  'view-horn': 'When this horn sounds, the doors stand open. Behind each of them is a place where I have worked.',
+  'view-gate': 'Stone in front, and a living tree behind it. Seven realms hang in its boughs, and I have built in every one.',
+  'view-ship': 'No harbour ever held this ship. It goes where the work is, from the first drawing to the day it sails.',
+  'view-wyrm': 'Every long road has a serpent under it. Mine is called the last bug. It sleeps, as long as I test what I build.',
+  'view-well': 'Everything above drinks from down here. Nobody looks at a well until it runs dry. So that is where I begin.',
+  'view-crown': 'Now you see how far it reaches. Sit as long as you like. The tree is in no hurry, and neither am I.',
+}

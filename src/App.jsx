@@ -26,7 +26,7 @@ import { able } from './able'
 import { again } from './again'
 import { flyTo, isStill, setBack, setWarp, stopY, useGlide, useHeader } from './hooks'
 import { sound } from './sound'
-import { expect, lasts, speak } from './voice'
+import { hush, lasts, nevermind, speak } from './voice'
 
 // Always start at the welcome screen, also after a reload.
 if (typeof history !== 'undefined' && 'scrollRestoration' in history) history.scrollRestoration = 'manual'
@@ -108,14 +108,21 @@ export default function App() {
   const along = stop - place.experience.from
   const spot = here === 'experience' && along % 2 ? `hall-${(along + 1) / 2}` : here
   // The raven calls first, then it speaks. Who walks on has heard enough.
-  const croak = useRef(0)
-  useEffect(() => () => clearTimeout(croak.current), [here])
+  useEffect(() => nevermind, [here])
   const tellAloud = (text, how) => {
-    clearTimeout(croak.current)
-    expect('raven', text)
+    hush()
     world.current?.say(lasts('raven', text) + 0.75)
-    croak.current = setTimeout(() => speak('raven', text, { ...how, onEnd: () => { how?.onEnd?.(); world.current?.hush() } }), sound.off ? 0 : 750)
+    speak('raven', text, { ...how, after: sound.off ? 0 : 750, onEnd: () => { how?.onEnd?.(); world.current?.hush() } })
   }
+  // On the painted page it is the only thing that is heard, and only when it was asked.
+  const tellPainted = (text, how) => { hush(); sound.start(true); speak('raven', text, { ...how, onEnd: () => { how?.onEnd?.(); sound.rest() } }) }
+  useEffect(() => {
+    const el = view === '2d' && document.getElementById('guide')
+    if (!el) return undefined
+    const near = new IntersectionObserver(([e]) => { if (e.isIntersecting) { near.disconnect(); sound.prepare() } }, { rootMargin: '600px' })
+    near.observe(el)
+    return () => near.disconnect()
+  }, [view])
 
   const unroll = useCallback(() => { setLanded(false); setScroll(true) }, [])
   // The raven flies in with the resume. The file comes when it lets go.
@@ -213,7 +220,7 @@ export default function App() {
   return (
     <>
       {view === '2d' && greet && <Greeting onEnd={greeted} />}
-      {view === '2d' && <Saga onFlip={flip} onOpen={openItems} onScroll={unroll} onSay={(text, how) => speak('raven', text, how)} />}
+      {view === '2d' && <Saga onFlip={flip} onOpen={openItems} onScroll={unroll} onSay={tellPainted} />}
       {asked && <World
         resting={view === '2d'}
         onFail={fail}

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { lengthOf, perform, scores } from './score'
 import { tuning } from './tuning'
 
 /* The music and the effects are made here, out of oscillators and noise. The voices, the
@@ -115,11 +116,14 @@ let voices = null
 let master = null
 let beds = null
 let music = null
+let stage = null // the music of a film: { all, own }, all of it, and the one that plays
+let echo = null // the hall the music rings in
 let ducked = false
 let hall = null
 let out = null // the three ways out: music, speech, effects, each with its own volume
 const seats = {} // where the king and the raven are, as the visitor hears them
 let gone = false // nobody is in the world
+let only = false // the painted page: the raven is heard, and no music, wind or fire
 let howled = 0
 let cried = 0
 const files = new Map() // sound files on their way, or kept
@@ -151,7 +155,7 @@ const spots = {}
 const settle = (who, soon = 0) => { const s = spots[who]; if (s) for (const way of ['speech', 'effects']) { const p = seats[who + way]; if (p) ['positionX', 'positionY', 'positionZ'].forEach((k, i) => (soon ? p[k].setTargetAtTime(s[i], ctx.currentTime, soon) : p[k].setValueAtTime(s[i], ctx.currentTime))) } }
 // Plays a recording: how loud, how much of the hall, through what, and who it is.
 const roll = (buffer, level, send, at = 0, low = 0, who = null, way = 'effects') => {
-  const s = ctx.createBufferSource(), g = voices.gain(level, who && spots[who] ? seat(who, way) : out[way])
+  const s = ctx.createBufferSource(), g = voices.gain(level, who && spots[who] && !only ? seat(who, way) : out[way])
   if (who) settle(who)
   g.connect(voices.gain(send * tuning.now[way], hall))
   s.buffer = buffer
@@ -161,6 +165,7 @@ const roll = (buffer, level, send, at = 0, low = 0, who = null, way = 'effects')
 }
 // Far away another raven calls, and once in a long while a wolf.
 const howl = async () => {
+  if (only) return
   if (!inside && !ducked && !quiet && !document.hidden && ['top', 'project', 'guide', 'experience'].includes(mood) && t0() - cried > 34 && Math.random() < 0.06) {
     cried = t0()
     const b = calls[`far-${1 + Math.floor(rnd(4))}`]
@@ -200,6 +205,8 @@ function build() {
   const far = gain(1, music)
   far.gain.value = 0.55
   const away = createHall(ctx, far, 4.2), player = createVoices(ctx, music, away, voices.noise)
+  stage = { all: gain(1, out.music), own: null }
+  echo = createHall(ctx, gain(0.55, stage.all), 4.2)
 
   // The ground: strings that never stop.
   const ground = gain(0.030, music)
@@ -225,7 +232,7 @@ function build() {
   const beat = 1.5
   let next = t + 3, count = 0, song = null, rest = 3
   const plan = () => {
-    if (ctx.state !== 'running' || quiet) { next = Math.max(next, ctx.currentTime + 0.3); return }
+    if (ctx.state !== 'running' || quiet || only) { next = Math.max(next, ctx.currentTime + 0.3); return }
     while (next < ctx.currentTime + 1.3) {
       const k = count % 8, v = beds.drum
       if (v > 0.05) { if (k === 0) player.drum(next, 0.15 * v, false); if (k === 5 && v > 0.4) player.drum(next, 0.09 * v, false) }
@@ -245,11 +252,18 @@ function build() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) ctx.suspend(); else if (!quiet && !gone) ctx.resume() })
 }
 
+// Who is heard how loud: the everyday music, and that of a film.
+const blend = () => {
+  if (!ctx) return
+  music.gain.setTargetAtTime(stage.own || only ? 0 : ducked ? 0.30 : 1, ctx.currentTime, ducked || stage.own ? 0.3 : 1.2)
+  stage.all.gain.setTargetAtTime(ducked ? 0.55 : 1, ctx.currentTime, 0.4)
+}
+
 const tune = () => {
   if (!ctx) return
   const [wind, fire, drum, voice] = moods[inside ? 'hall' : mood] ?? moods.project, t = ctx.currentTime
-  beds.wind.gain.setTargetAtTime(wind * 0.085, t, 2.2)
-  beds.fire.gain.setTargetAtTime(fire * 0.07, t, 1.6)
+  beds.wind.gain.setTargetAtTime(only ? 0 : wind * 0.085, t, only ? 0.02 : 2.2)
+  beds.fire.gain.setTargetAtTime(only ? 0 : fire * 0.07, t, only ? 0.02 : 1.6)
   beds.voice.gain.setTargetAtTime(voice * 0.013, t, 3)
   beds.drum = drum
   beds.burn = fire
@@ -263,19 +277,24 @@ export const sound = {
   },
   // The finger is on the button: everything is put together before it lets go.
   poise() { if (!ctx && !quiet) try { build() } catch { ctx = null } },
-  // Has to run inside a click.
-  start() {
+  // Has to run inside a click. alone: only the raven is heard.
+  start(alone = false) {
     gone = false
+    only = alone
     if (quiet) return
     try {
       if (!ctx) build()
       ctx.resume()
-      master.gain.setTargetAtTime(0.5, ctx.currentTime, 1.6)
+      master.gain.setTargetAtTime(0.5, ctx.currentTime, only ? 0.03 : 1.6)
+      if (only) { music.gain.cancelScheduledValues(ctx.currentTime); music.gain.setValueAtTime(0, ctx.currentTime) }
       tune()
+      blend()
     } catch { ctx = null }
   },
   // The painted page is silent: everything fades and stops until the world is back.
   leave() { if (!ctx) return; gone = true; master.gain.setTargetAtTime(0, ctx.currentTime, 0.4); setTimeout(() => gone && ctx.suspend(), 1800) },
+  // The raven of the painted page has finished.
+  rest() { if (only) sound.leave() },
   play(name, ...how) { if (ctx && !quiet && ctx.state === 'running') voices[name]?.(ctx.currentTime + 0.01, ...how) },
   // The raven calls: close by, or with the mountains answering.
   caw(times = 1, far = false) {
@@ -286,6 +305,7 @@ export const sound = {
   // A spoken line. Gives back its length, how far it is, and a way to stop it.
   async say(url, [level, send], over, who) {
     const b = ctx && !quiet ? await load(url) : null
+    if (b && ctx.state !== 'running' && !gone && !quiet) await Promise.race([ctx.resume(), new Promise((r) => { setTimeout(r, 700) })]) // it may still be waking up
     if (!b || quiet || ctx.state !== 'running') return null
     const { s, g } = roll(b, level, send, 0, 0, who, 'speech'), began = ctx.currentTime
     hear(b, 0, who)
@@ -308,12 +328,22 @@ export const sound = {
   inside(on) { inside = on; tune() },
   get off() { return quiet },
   // The music steps back while somebody speaks.
-  duck(on) { if (on === ducked) return; ducked = on; music?.gain.setTargetAtTime(on ? 0.30 : 1, ctx.currentTime, on ? 0.25 : 1.2) },
+  duck(on) { if (on === ducked) return; ducked = on; blend() },
+  // The music of a film. The everyday music waits until it is over. Without a name: enough.
+  score(id = null) {
+    if (stage?.own) { const { own } = stage; stage.own = null; own.gain.cancelScheduledValues(ctx.currentTime); own.gain.setTargetAtTime(0, ctx.currentTime, 0.7); setTimeout(() => own.disconnect(), 4500) }
+    if (ctx && !quiet && scores[id] && ctx.state === 'running') {
+      const own = stage.own = voices.gain(1, stage.all), ring = voices.gain(1, echo)
+      perform(id, ctx.currentTime + 0.15, createVoices(ctx, own, ring, voices.noise), note, own, ring)
+      setTimeout(() => { if (stage.own === own) sound.score() }, lengthOf(id) * 1000)
+    }
+    blend()
+  },
   watch(run) { watchers.add(run); return () => watchers.delete(run) },
   toggle() {
     quiet = !quiet
     try { localStorage.setItem('sound', quiet ? 'off' : 'on') } catch { /* private window */ }
-    if (quiet && ctx) { master.gain.setTargetAtTime(0, ctx.currentTime, 0.12); setTimeout(() => quiet && ctx.suspend(), 600) } else sound.start()
+    if (quiet && ctx) { master.gain.setTargetAtTime(0, ctx.currentTime, 0.12); setTimeout(() => quiet && ctx.suspend(), 600) } else sound.start(only)
     watchers.forEach((run) => run())
   },
 }

@@ -1,86 +1,24 @@
 import { BufferAttribute, BufferGeometry, CatmullRomCurve3, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, Vector3 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { light, noise } from './glsl'
+import { barkMaterial, limb, sized, weld } from './wood'
+
+export { barkMaterial, limb }
 
 const v = (x, y, z) => new Vector3(x, y, z)
 const rnd = (i, k = 1) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x) }
 
-// A living limb: a tube along a curve that gets thinner, and has ribs and burls.
-// id: which branch it belongs to, so that one branch can light up. tuck: how much
-// of both ends sinks into the next piece.
-export function limb(points, r0, r1, { along = 60, around = 12, seed = 1, flare = 0, ribs = 5, id = 0, tuck = 0 } = {}) {
-  const curve = new CatmullRomCurve3(points, false, 'catmullrom', 0.5)
-  const { normals, binormals } = curve.computeFrenetFrames(along)
-  const count = (along + 1) * (around + 1), pos = new Float32Array(count * 3), uv = new Float32Array(count * 2), girth = new Float32Array(count * 2), idx = []
-  const p = v(0, 0, 0), size = curve.getLength(), wide = Math.max(r0, r1)
-  for (let i = 0; i <= along; i++) {
-    const t = i / along, w = (t * size) / Math.max(0.05, wide)
-    curve.getPointAt(t, p)
-    const r = (r0 + (r1 - r0) * t ** 0.8) * (1 + flare * Math.exp(-t * 14)) * (tuck ? 0.45 + 0.55 * Math.sqrt(Math.min(1, Math.min(t, 1 - t) / tuck)) : 1)
-    for (let j = 0; j <= around; j++) {
-      const a = (j / around) * Math.PI * 2, twist = a * ribs + Math.sin(w * 0.10 + seed) * 1.3 + seed
-      const burl = Math.max(0, Math.sin(w * 0.55 + seed * 5) * Math.sin(a * 2 + seed * 3 + w * 0.13)) ** 3
-      const q = r * (1 + 0.10 * Math.sin(twist) + 0.05 * Math.sin(twist * 1.7 + 2 + w * 0.6) + 0.06 * Math.sin(w * 0.35 + a + seed * 3) + 0.20 * burl), c = Math.cos(a) * q, s = Math.sin(a) * q
-      const k = i * (around + 1) + j, n = normals[i], b = binormals[i]
-      pos.set([p.x + n.x * c + b.x * s, p.y + n.y * c + b.y * s, p.z + n.z * c + b.z * s], k * 3)
-      uv.set([j / around, (t * size) / 6], k * 2)
-      girth.set([wide, id], k * 2)
-      if (i < along && j < around) { const d = k + around + 1; idx.push(k, k + 1, d, d, k + 1, d + 1) }
-    }
-  }
-  const g = new BufferGeometry()
-  g.setAttribute('position', new BufferAttribute(pos, 3))
-  g.setAttribute('uv', new BufferAttribute(uv, 2))
-  g.setAttribute('girth', new BufferAttribute(girth, 2))
-  g.setIndex(idx)
-  g.computeVertexNormals()
-  // close the seam
-  const nor = g.attributes.normal
-  for (let i = 0; i <= along; i++) { const a = i * (around + 1), b = a + around; const n = v(nor.getX(a) + nor.getX(b), nor.getY(a) + nor.getY(b), nor.getZ(a) + nor.getZ(b)).normalize(); nor.setXYZ(a, n.x, n.y, n.z); nor.setXYZ(b, n.x, n.y, n.z) }
-  return g
-}
-
-// Old bark: long furrows between plates that are cracked across, with lichen on
-// the plates, moss where rain stays, and light deep in the furrows.
-export function barkMaterial(shared, low, sap, { moss = 0.75, frost = 0.45, grain = 1, relief = 4.6 } = {}) {
-  return new ShaderMaterial({
-    uniforms: { ...shared, uSap: { value: sap }, uFlow: { value: 0 }, uMoss: { value: moss }, uFrost: { value: frost }, uGrainOf: { value: grain }, uRelief: { value: relief }, uLit: { value: -1 }, uLitK: { value: 0 }, uLitCol: { value: v(1, 1, 1) } },
-    vertexShader: 'attribute vec2 girth; varying vec3 vP, vN; varying vec2 vUv, vG; void main() { vUv = uv; vG = girth; vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `varying vec3 vP, vN; varying vec2 vUv, vG; uniform float uTime, uFlow, uMoss, uFrost, uLit, uLitK, uGrainOf, uRelief; uniform vec3 uSap, uLitCol; ${noise} ${light}
-      float bark(vec3 p) {
-        float n = (vnoise(vec3(p.x, p.y * .35, p.z) * .8) - .5) * .8; vec3 w = p + vec3(n, 0., -n);
-        float a = abs(vnoise(w * vec3(2.5, .34, 2.5)) * 2. - 1.), b = abs(vnoise(w * vec3(5.2, .80, 5.2) + 9.) * 2. - 1.), c = abs(vnoise(w * vec3(1.5, 2.3, 1.5) + 21.) * 2. - 1.);
-        return smoothstep(.0, .36, a) * (.62 + .38 * smoothstep(.0, .34, b)) * (.76 + .24 * smoothstep(.0, .15, c)) * .84 + vnoise(p * vec3(12., 2.2, 12.)) * .16;
-      }
-      void main() {
-        vec3 G = normalize(vN), N = G, V = cameraPosition - vP; float dist = length(V); V /= dist;
-        float a = vUv.x * 6.28318, f = 2.9 * uGrainOf / pow(vG.x, .6); vec3 p = vec3(cos(a) * vG.x, vUv.y * 6., sin(a) * vG.x) * f; float h = bark(p), e = .07, fine = 1. - smoothstep(.30, 1.0, length(fwidth(p.xz)) + fwidth(p.y) * .3);
-        vec3 T = normalize(cross(N, vec3(.13, 1., .21))), B = cross(N, T); float hx = bark(p + vec3(-sin(a), 0., cos(a)) * e) - h, hy = bark(p + vec3(0., e, 0.)) - h; N = normalize(N - (T * hx + B * hy) * uRelief * fine);
-        float broad = vnoise(p * .33 + 4.), grain = vnoise(p * vec3(9., 3., 9.));
-        vec3 base = mix(vec3(.016, .011, .008), mix(vec3(.098, .070, .050), vec3(.175, .150, .126), broad), smoothstep(.12, .88, h)) * (.72 + .56 * grain); float rough = .88;
-        float lichen = smoothstep(.60, .70, vnoise(p * 1.05 + 31.) + .10 * (grain - .5)) * smoothstep(.45, .85, h); base = mix(base, vec3(.205, .225, .175) * (.7 + .6 * grain), lichen * .42);
-        float up = G.y + (vnoise(p * .55 + 9.) - .5) * 1.25 + (.5 - h) * .35, soft = smoothstep(.22, .72, up) * uMoss; base = mix(base, mix(vec3(.022, .036, .011), vec3(.098, .122, .030), vnoise(p * 8.) * .7 + .3 * broad), soft); N = normalize(mix(N, G + (vnoise(p * 13.) - .5) * .5, soft * .6)); rough = mix(rough, .97, soft);
-        float snow = smoothstep(.86, 1.25, up + .15 * grain) * uFrost; base = mix(base, vec3(.34, .38, .43), snow);
-        // Light that runs through the furrows, towards the crown of the tree.
-        float deep = pow(1. - clamp(h, 0., 1.), 8.) * (1. - soft * .8), run = pow(.5 + .5 * sin(vUv.y * 5. - uTime * 1.4 + broad * 9.), 5.);
-        vec3 glow = uSap * deep * smoothstep(.56, .70, vnoise(p * .21 + 7.)) * (.05 + .85 * run) * uFlow;
-        float mine = step(abs(vG.y - uLit), .5) * uLitK; glow += uLitCol * mine * (pow(1. - clamp(h, 0., 1.), 6.) * (.35 + 1.5 * pow(.5 + .5 * sin(vUv.y * 9. - uTime * 6.), 3.)) * (1. - soft * .6) + .008);
-        vec3 c = shade(N, V, base, rough, 0., mix(.30, 1., smoothstep(.05, .7, h)));
-        gl_FragColor = vec4(haze(c + glow, dist, -V), 1.);
-      }`,
-  })
-}
-
 // A branch and everything that grows from it: smaller branches all around, then
-// twigs, then stems with leaves. Writes into out (tubes) and stems (leaves).
-export function bough(out, stems, pts, r0, { r1 = 0.012, levels = [], low = false, seed = 1, id = 0, from = 0.3, along = 60, around = 13, flare = 0, ribs = 4, leaf = 1, free = () => true } = {}) {
-  const D = low ? 0.6 : 1
-  out.push(limb(pts, r0, r1, { along: Math.max(5, Math.round(along * D)), around: Math.max(4, Math.round(around * D)), seed, flare, ribs, id }))
+// twigs, then stems with leaves. Writes into out (tubes) and stems (leaves). made: the branch
+// itself, when it is there already. onto: what it grows out of.
+export function bough(out, stems, pts, r0, { r1 = 0.012, levels = [], low = false, seed = 1, id = 0, from = 0.3, to = 1, along = 60, around = 13, flare = 0, ribs = 4, leaf = 1, free = () => true, size = null, onto = null, made = null, tile = 4.2 } = {}) {
+  const D = low ? 0.6 : 1, own = made ?? limb(pts, r0, r1, { along: Math.max(5, Math.round(along * D)), around: Math.max(5, Math.round(around * D)), seed, flare, ribs, id, size, onto, tile })
+  if (!made) out.push(own)
   const curve = new CatmullRomCurve3(pts, false, 'catmullrom', 0.5), [next, ...rest] = levels
-  if (!next) return
+  if (!next) return own
   const count = Math.max(2, Math.round(next.count * (low ? 0.6 : 1)))
   for (let q = 0; q < count; q++) {
-    const s = from + (1 - from) * ((q + 0.55 + (rnd(q, seed) - 0.5) * 0.5) / count), a = curve.getPoint(Math.min(1, s)), d = curve.getTangent(Math.min(1, s)), turn = q * 2.399 + seed * 1.7
+    const s = from + (to - from) * ((q + 0.55 + (rnd(q, seed) - 0.5) * 0.5) / count), a = curve.getPointAt(Math.min(1, s)), d = curve.getTangentAt(Math.min(1, s)), turn = q * 2.399 + seed * 1.7
     const side = v(0, 1, 0).cross(d); if (side.lengthSq() < 0.01) side.set(1, 0, 0); side.normalize().applyAxisAngle(d, turn)
     const way = d.clone().multiplyScalar(0.72).addScaledVector(side, 0.85).add(v(0, next.rise ?? 0.22, 0)).normalize(), L = next.reach * (1.15 - s * 0.55) * (0.72 + rnd(q, seed + 1) * 0.56)
     if (!rest.length && next.stems) { // leaves
@@ -91,11 +29,14 @@ export function bough(out, stems, pts, r0, { r1 = 0.012, levels = [], low = fals
       if (next.bare) continue
     }
     const sag = v(0, -0.10 * L, 0), wob = v(rnd(q, seed + 4) - 0.5, rnd(q, seed + 5) - 0.5, rnd(q, seed + 6) - 0.5).multiplyScalar(L * 0.24)
-    const r = Math.min(next.thick ?? 9, (r0 + (r1 - r0) * s ** 0.8) * 0.62)
-    const grow = [a.clone().addScaledVector(d, -r * 1.4), a.clone().addScaledVector(way, L * 0.33).add(sag), a.clone().addScaledVector(way, L * 0.68).add(wob), a.clone().addScaledVector(way, L).add(wob).add(v(0, L * 0.16, 0))]
-    if (new CatmullRomCurve3(grow).getPoints(6).some((o) => !free(o, r))) continue
-    bough(out, stems, grow, Math.max(0.008, r), { r1: Math.max(0.004, r * 0.16), levels: rest, low, free, seed: seed * 1.31 + q * 3.7, id, from: 0.32, along: next.along ?? 22, around: next.around ?? 8, ribs: 3, flare: 0.35, leaf })
+    const here = size ? size(s) : r0 + (r1 - r0) * s ** 0.8, r = Math.min(next.thick ?? 9, here * 0.62, L * 0.11)
+    // It leaves from the skin, not from the middle, so that a thick branch does not swallow it.
+    const grow = [a, a.clone().addScaledVector(side, here * 0.8).addScaledVector(d, here * 0.35), a.clone().addScaledVector(way, here + L * 0.33).add(sag), a.clone().addScaledVector(way, here + L * 0.68).add(wob), a.clone().addScaledVector(way, here + L).add(wob).add(v(0, L * 0.16, 0))]
+    if (new CatmullRomCurve3(grow).getPoints(7).slice(1).some((o) => !free(o, r))) continue
+    const stout = Math.min(1, Math.max(0, (r - 1) / 2.5)) // a thick one needs more corners to be round
+    bough(out, stems, grow, Math.max(0.008, r), { r1: Math.max(0.004, r * 0.16), levels: rest, low, free, seed: seed * 1.31 + q * 3.7, id, from: 0.32, along: (next.along ?? 22) * (1 + stout), around: (next.around ?? 8) * (1 + stout), ribs: 3, leaf, onto: [own.userData.limb], tile })
   }
+  return own
 }
 
 // Stems with seven leaflets each, like an ash tree. They catch the light, let it
@@ -167,50 +108,85 @@ export function falling(shared, count, middle, reach, drop, round = false) {
   return mesh
 }
 
-const DEEP = 22.5 // from a realm down to the middle of the trunk
-export const GIRTH = 5
+const DEEP = 14.5 // from a realm down to the middle of the bough it lies on
 
-// How the World Tree lies: a trunk along the whole way, deep under the paths, and
-// six boughs from it for each realm.
-export function layOf(worldAt) {
-  const path = worldAt.map((p, i) => v(p.x + (i % 2 ? -1 : 1) * 15, p.y - DEEP - 1.5 * Math.sin(i * 2), p.z + 20))
-  path.unshift(v(path[0].x + 4, path[0].y - 24, path[0].z - 90))
-  path.push(v(path.at(-1).x - 10, path.at(-1).y - 12, path.at(-1).z + 90))
-  const trunk = new CatmullRomCurve3(path, false, 'catmullrom', 0.5), last = path.length - 1
-  const boughs = worldAt.map((p, i) => {
-    const foot = (k) => trunk.getPoint((i + 0.86 + (k - 2.5) * 0.026) / last), side = Math.sign(foot(2.5).x - p.x)
-    return Array.from({ length: 6 }, (_, k) => {
-      // Two climb on the near side and lean over the realm, the others pass under
-      // the stone and rise on the far side.
-      const near = k < 2, a0 = near ? 0.70 + k * 0.12 : 1.10 + (k - 2) * 0.08, a1 = near ? -0.75 - k * 0.45 : 3.0 + (k - 2) * 0.38, R = 7.3 + rnd(k, i + 3) * 1.7, back = 4.5 + rnd(k, i) * 3.5
-      const ring = (s, r, z) => { const a = a0 + (a1 - a0) * s; return p.clone().add(v(side * Math.cos(a) * r, -Math.sin(a) * r + 0.5, z)) }
-      const start = ring(0, R + 2.2, back + 3)
-      return [foot(k), foot(k).lerp(start, 0.5).add(v(0, -0.8, 1)), start, ring(0.30, R + 0.6, back + 1), ring(0.64, R + 0.2, back * 0.75), ring(1, R + 1.6 + rnd(k, 9), back * 0.5)]
-    })
-  })
-  return { trunk, last, boughs }
+// The trunk of the World Tree: it stands in the lower sea, before the rock of the king.
+export const FOOT = v(-14, -106, 126)
+export const PERCH = v(-4, 112, 58) // the bare bough in front of its crown, where a bird can sit
+export const heart = (y) => v(FOOT.x + 3 * Math.sin(y * 0.021), y, FOOT.z - 4 * Math.min(1, Math.max(0, (y + 106) / 200)))
+export const STRANDS = 9
+
+// Everything large on the World Tree, seen from the sea up: the heart of the trunk, nine strands
+// that come up as roots, wind round it and part into the crown, and a great bough for each
+// realm. They are one piece of wood: see wood.js.
+// plan: how it stands when it is built closer together, for the map. heart: the middle of its
+// trunk, put: where a point of the great tree goes, k: how thick it is, thick: a bough so long.
+export function* growTree(worldAt, low, { heart: middle_ = heart, put = (p) => p, k = 1, thick: stout = (far) => 4.6 + far * 0.026 } = {}) {
+  const n = (x) => Math.max(6, Math.round(low ? x * 0.6 : x)), TAU = Math.PI * 2
+  const about = (y, a, r) => { const turn = a + (y + 100) * 0.0135; return heart(y).add(v(Math.sin(turn) * r, 0, Math.cos(turn) * r)) }
+  const middle = [heart(-114), heart(-74), heart(-30), heart(20), heart(66), heart(100)].map(put), core = limb(middle, 15 * k, 2 * k, { size: sized(middle, [17, 15.5, 13.5, 11.5, 8, 2.2].map((x) => x * k)), along: n(72), around: n(34), seed: 3, ribs: 7, rough: 0.7 })
+  const strands = []
+  for (let i = 0; i < STRANDS; i++) {
+    const a = (i / STRANDS) * TAU + 0.3 * (rnd(i, 2) - 0.5), thick = 6.4 + 2.8 * rnd(i, 3), fork = 46 + 34 * (((i * 4) % STRANDS) / STRANDS) + 6 * rnd(i, 4)
+    const root = (r, y) => { const t = a - 0.35 + 0.0132 * r * (rnd(i, 5) - 0.5); return v(FOOT.x + Math.sin(t) * r, y, FOOT.z + Math.cos(t) * r) }
+    const way = Math.PI + 1.0 + (TAU - 2.0) * ((i + 0.5) / STRANDS) + 0.3 * (rnd(i, 11) - 0.5), far = 66 + 40 * rnd(i, 12), rise = 12 + 26 * rnd(i, 13)
+    const out = (k, y) => heart(fork).add(v(Math.sin(way) * far * k, y, Math.cos(way) * far * k * 0.86))
+    const pts = [root(94 + 14 * rnd(i, 9), -115), root(66 + 10 * rnd(i, 7), -105 + 5 * rnd(i, 8)), root(44 + 6 * rnd(i, 6), -100), root(27, -88), about(-66, a, 14.5), about(-38, a, 11.4), about(0, a, 10.4), about(fork - 16, a, 8), out(0.14, rise * 0.24), out(0.42, rise * 0.66 + 4), out(0.72, rise * 0.95), out(1, rise * 1.06)].map(put)
+    const size = sized(pts, [1.6, 3.4, 5.0, 6.6, thick * 0.98, thick * 0.90, thick * 0.86, thick * 0.76, thick * 0.62, thick * 0.42, thick * 0.24, 0.5].map((x) => x * k))
+    strands.push({ pts, size, thick: thick * k, made: limb(pts, thick * k, 0.5 * k, { size, along: n(150), around: n(22), seed: i * 1.7 + 2, ribs: 4 }) })
+    yield
+  }
+  const trunk = [core, ...strands.map((s) => s.made)].map((g) => g.userData.limb)
+  for (const g of [core, ...strands.map((s) => s.made)]) { weld(g, trunk, 5 * k); yield }
+  // The great boughs. Each comes out of the trunk under its realm, passes right below the
+  // stone, and ends beside it, where it carries leaves of its own.
+  const ways = []
+  for (const [i, p] of worldAt.entries()) {
+    const foot = middle_(p.y - DEEP), dir = v(p.x - foot.x, 0, p.z - foot.z), far = dir.length()
+    dir.normalize()
+    const end = Math.abs(dir.x) > 0.5 ? v(Math.sign(dir.x) * 0.72, 0, 0.62) : v(-0.92, 0, 0.30), low_ = p.y - DEEP, bend = v(dir.z, 0, -dir.x).multiplyScalar((rnd(i, 21) - 0.5) * far * 0.16), root = middle_(low_ - 7 - far * 0.16)
+    const on = (k, y) => v(foot.x, y, foot.z).addScaledVector(dir, far * k), first = Math.min(0.5, (19 * k) / far)
+    const pts = [root, on(first, low_ - 5 - far * 0.13), on(first + (1 - first) * 0.42, low_ - 3 - far * 0.035).add(bend), on(first + (1 - first) * 0.76, low_ - 0.6), v(p.x, low_, p.z).addScaledVector(end, 1.5), v(p.x, low_ + 1.6, p.z).addScaledVector(end, 12), v(p.x, low_ + 7, p.z).addScaledVector(end, 22), v(p.x, low_ + 15, p.z).addScaledVector(end, 31)]
+    const R = stout(far), tip = Math.min(3.1, R * 0.7), size = sized(pts, [R * 1.2, R, R * 0.80, tip, tip * 0.87, tip * 0.65, tip * 0.37, tip * 0.08])
+    ways.push({ pts, size, R, made: limb(pts, R, 0.25, { size, along: n(150), around: n(30), seed: i * 2.1 + 0.7, ribs: 6, id: i + 1, onto: trunk }) })
+    yield
+  }
+  return { core, strands, ways, trunk, heart: middle_ }
 }
 
-// The World Tree. Its trunk runs along the whole way, and a branch holds each realm.
-export function* createTree(shared, worldAt, legs, low) {
-  const group = new Group()
-  const material = barkMaterial(shared, low, v(0.36, 0.95, 1.55))
-  const parts = []
-  const D = low ? 0.55 : 1
-  const n = (x) => Math.max(4, Math.round(x * D))
-  const { trunk, last, boughs } = layOf(worldAt)
+// Six smaller boughs of each great one, which hold the stone: two lean over it, the others
+// pass under it and rise on the far side.
+function cradle(p, i, way, heart) {
+  const curve = new CatmullRomCurve3(way.pts, false, 'catmullrom', 0.5), side = Math.sign(heart(p.y).x - p.x) || 1, goal = p.clone().add(v(0, -DEEP, 0))
+  let mid = 0, best = 1e9
+  for (let k = 0; k <= 200; k++) { const d = curve.getPointAt(k / 200).distanceToSquared(goal); if (d < best) { best = d; mid = k / 200 } }
+  const step = 2.1 / curve.getLength(), foot = (k) => curve.getPointAt(Math.min(1, mid + (k - 2.5) * step))
+  return Array.from({ length: 6 }, (_, k) => {
+    const near = k < 2, a0 = near ? 0.70 + k * 0.12 : 1.10 + (k - 2) * 0.08, a1 = near ? -0.75 - k * 0.45 : 3.0 + (k - 2) * 0.38, R = 7.3 + rnd(k, i + 3) * 1.7, back = 4.5 + rnd(k, i) * 3.5
+    const ring = (s, r, z) => { const a = a0 + (a1 - a0) * s; return p.clone().add(v(side * Math.cos(a) * r, -Math.sin(a) * r + 0.5, z)) }
+    const start = ring(0, R + 1.2, back + 1.5)
+    return [foot(k), foot(k).lerp(start, 0.55).add(v(0, -0.6, 1.6)), start, ring(0.30, R + 0.6, back + 1), ring(0.64, R + 0.2, back * 0.75), ring(1, R + 1.6 + rnd(k, 9), back * 0.5)]
+  })
+}
+
+// The World Tree close to the realms: what holds the stone, with twigs and leaves. The whole of
+// it stands in worldtree.js. wood: what growTree has made.
+export function* createTree(shared, worldAt, legs, low, wood, material, homes = []) {
+  const group = new Group(), parts = []
   // Nothing may grow where people walk.
-  const walk = legs.flatMap((c) => c.getSpacedPoints(48)), free = (p, r = 0) => walk.every((q) => p.y < q.y - 0.7 - r || p.y > q.y + 3.2 + r || Math.hypot(p.x - q.x, p.z - q.z) > 1.9 + r)
+  const walk = legs.flatMap((c) => c.getSpacedPoints(Math.ceil(c.getLength() / 1.4))), free = (p, r = 0) => homes.every((h) => p.y < h.at.y - 1 || p.y > h.at.y + 7 || Math.hypot(p.x - h.at.x, p.z - h.at.z) > h.r + 0.4 + r) && walk.every((q) => p.y < q.y - 0.7 - r || p.y > q.y + 3.2 + r || Math.hypot(p.x - q.x, p.z - q.z) > 1.9 + r)
   for (const [i, p] of worldAt.entries()) {
-    const t0 = (i + 0.38) / last, t1 = (i + 1.62) / last, steps = 11, stems = []
-    const pts = Array.from({ length: steps }, (_, k) => trunk.getPoint(t0 + ((t1 - t0) * k) / (steps - 1)))
-    const list = [limb(pts, GIRTH, GIRTH, { along: n(110), around: n(40), seed: i * 2.1, ribs: 7, tuck: 0.085 })]
-    for (let k = 0; k < 6; k++) {
-      const pt = boughs[i][k]
+    const way = wood.ways[i], stems = [], list = [], onto = [way.made.userData.limb]
+    // Twigs on the great bough itself
+    bough(list, stems, way.pts, way.R, { made: way.made, size: way.size, low, seed: i * 2.1, from: 0.74, leaf: 0.95, free, levels: [{ count: 9, reach: 9, along: 18, around: 8 }, { count: 5, reach: 3.2, along: 8, around: 5, stems: 5 }] })
+    for (const [k, pt] of cradle(p, i, way, wood.heart).entries()) {
       yield
-      bough(list, stems, pt, 1.5 - k * 0.12, { r1: 0.05, low, seed: k + i * 3.1, from: 0.42, along: 64, around: 14, flare: 0.8, leaf: 0.62, free, levels: [{ count: 5, reach: 3.4, along: 20, around: 7 }, { count: 4, reach: 1.5, along: 9, around: 5, stems: 3 }] })
+      bough(list, stems, pt, 1.45 - k * 0.12, { r1: 0.05, low, id: i + 1, seed: k + i * 3.1, from: 0.42, along: 64, around: 16, leaf: 0.62, free, onto, tile: 2.6, levels: [{ count: 5, reach: 3.4, along: 20, around: 7 }, { count: 4, reach: 1.5, along: 9, around: 5, stems: 3 }] })
     }
     yield
+    // The knee that the stone rests on
+    const u = v(p.x, p.y - DEEP, p.z)
+    list.push(limb([u, u.clone().add(v(0.5, 2.6, 0.5)), u.clone().add(v(-0.35, 5.4, 0.3)), u.clone().add(v(0.1, 8.4, 0))], 2.3, 1.5, { along: low ? 18 : 34, around: low ? 11 : 20, seed: i + 4, ribs: 5, id: i + 1, onto, tile: 3 }))
     const m = new Mesh(mergeGeometries(list), material), leaves = foliage(shared, stems, { green: 0.55 })
     list.forEach((g) => g.dispose())
     m.userData = { at: p, far: 150 }
@@ -224,8 +200,7 @@ export function* createTree(shared, worldAt, legs, low) {
   drift.material.uniforms.uMuch.value = 1
   group.add(drift)
   return {
-    group, material, parts,
+    group, material, parts, drift,
     show(eye) { drift.material.uniforms.uEye.value.copy(eye); for (const m of parts) m.visible = m.userData.at.distanceTo(eye) < m.userData.far },
   }
 }
-

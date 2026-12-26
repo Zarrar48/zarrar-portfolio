@@ -2,7 +2,7 @@ import { CylinderGeometry, DoubleSide, Group, Mesh, PlaneGeometry } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { craft, createFire } from './carve'
 import { sculpted } from './citadel'
-import { rnd } from './kit'
+import { rnd, v } from './kit'
 import { SEAT } from './reign'
 
 // What stands around the king: his throne on three steps, two wolves of stone that watch
@@ -54,8 +54,10 @@ export function createCourt(models, citadel, shared, carved, low) {
   const pole = new Mesh(mergeGeometries(poles), craft({ ...shared, ...carved, uCourt: fires, uHush: hush }, `oak(vO * vec3(2., .8, 2.), vec3(0., 1., 0.), close, N, base, rough); base *= .8; ${near}`, { extra: 'uniform vec4 uCourt[4]; uniform float uHush;' }))
   group.add(pole, banner)
 
+  // The arm of the left banner, where a raven can sit and look at the throne
+  const [px, pz] = FLAGS[0], pole_ = Math.atan2(-px, 6 - pz) + (rnd(0, 4) - 0.5) * 0.3, arm = v(0.40, 4.75, 0).applyAxisAngle(v(0, 1, 0), pole_).add(v(px, citadel.ground(px, pz) - 0.3, pz))
   return {
-    group, throne, fires,
+    group, throne, fires, arm,
     // power: how brightly the fires burn, light: how much of the rest is seen, 0 to 1.
     tick(time, power, light, still) {
       hush.value = light

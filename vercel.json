@@ -1,16 +1,16 @@
 {
   "headers": [
     {
-      "source": "/(work|voice|painted)/(.*)",
+      "source": "/(work|voice|painted|scenes)/(.*)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800, stale-while-revalidate=2592000" }]
     },
     {
-      "source": "/(models.bin|solid.bin|sky.webp|sky-s.webp|face.webp|clouds.webp|leaves.webp|pines.webp)",
+      "source": "/(models.bin|solid.bin|sky.webp|sky-s.webp|face.webp|clouds.webp|leaves.webp|pines.webp|fern.webp|fern.bin|bark-c.webp|bark-n.webp|moss-c.webp|moss-n.webp|plate-c.webp|plate-n.webp)",
       "has": [{ "type": "query", "key": "v" }],
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
     },
     {
-      "source": "/(models.bin|solid.bin|sky.webp|sky-s.webp|face.webp|clouds.webp|leaves.webp|pines.webp)",
+      "source": "/(models.bin|solid.bin|sky.webp|sky-s.webp|face.webp|clouds.webp|leaves.webp|pines.webp|fern.webp|fern.bin|bark-c.webp|bark-n.webp|moss-c.webp|moss-n.webp|plate-c.webp|plate-n.webp)",
       "missing": [{ "type": "query", "key": "v" }],
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }]
     },

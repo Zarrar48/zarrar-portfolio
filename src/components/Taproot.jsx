@@ -4,15 +4,16 @@ import { isStill } from '../hooks'
 const any = (n) => { const x = Math.sin(n * 127.1 + 31.7) * 43758.5453; return x - Math.floor(x) }
 const r1 = (x) => Math.round(x * 10) / 10
 
-// Where the root goes: down beside the words of a place, and across to the next one.
+// Where the root goes: out of the foot of the painted tree, down beside the words of a
+// place, and across to the next one.
 function grow(main) {
-  const box = main.getBoundingClientRect(), wide = innerWidth > 820, gap = wide ? 36 : 13, sway = wide ? 11 : 3.5
+  const box = main.getBoundingClientRect(), wide = innerWidth > 820, gap = wide ? 40 : 13, sway = wide ? 10 : 2.5
   const at = [...main.querySelectorAll('.sign')].map((el) => {
-    const a = el.getBoundingClientRect(), place = el.closest('section, article'), words = place.querySelector('.ledger, :scope > ol') ?? el.closest('.told')
+    const a = el.getBoundingClientRect(), place = el.closest('section, article'), words = place.querySelector('.ledger, .halls > ol') ?? el.closest('.told')
     return { el, x: a.left - box.left - gap, y: a.top - box.top + a.height / 2, end: words.getBoundingClientRect().bottom - box.top }
   })
   if (!at.length) return null
-  const start = main.querySelector('.oath')?.getBoundingClientRect(), points = [[at[0].x, (start ? start.top - box.top : 0) - 60]]
+  const tree = main.querySelector('.tree .painting')?.getBoundingClientRect(), points = [tree ? [tree.left - box.left + tree.width * 0.497, tree.top - box.top + tree.height * 0.90] : [at[0].x, 0]]
   at.forEach((n, i) => {
     points.push([n.x, n.y])
     const next = at[i + 1]
@@ -25,7 +26,7 @@ function grow(main) {
   // Small roots that go off to the side and end in a point.
   let twigs = ''
   if (wide) points.slice(1, -1).forEach(([x, y], i) => {
-    const s = any(i + 3) > 0.5 ? 1 : -1, l = 26 + 46 * any(i + 40), h = 40 + 70 * any(i + 80), w = 2.4
+    const s = any(i + 3) > 0.5 ? 1 : -1, l = 34 + 60 * any(i + 40), h = 60 + 90 * any(i + 80), w = 7
     twigs += `M${r1(x)} ${r1(y - w)}C${r1(x + s * l * 0.2)} ${r1(y + h * 0.5)} ${r1(x + s * l)} ${r1(y + h * 0.4)} ${r1(x + s * l * 1.15)} ${r1(y + h)}C${r1(x + s * l * 0.9)} ${r1(y + h * 0.5)} ${r1(x + s * l * 0.1)} ${r1(y + h * 0.62)} ${r1(x)} ${r1(y + w * 3)}Z`
   })
   return { d, twigs, at, wide, h: Math.ceil(box.height), w: Math.ceil(box.width) }
@@ -33,7 +34,8 @@ function grow(main) {
 
 /* The root of the loading screen grows on down the painted page. Fire runs along it with
    the visitor and lights the sign of every place it comes to. The burning root lies in a
-   window that slides down, so the graphics card does all of the moving. */
+   window that slides down, so the graphics card does all of the moving. Its bark and moss
+   are those of the tree in the world. */
 export default function Taproot() {
   const own = useRef(null)
   const [root, setRoot] = useState(null)
@@ -82,8 +84,15 @@ export default function Taproot() {
       {root && (
         <>
           <div className="below">
-            <svg {...layer}><path className="twigs" d={root.twigs} /><path className="bark" d={root.d} /><path className="grain" d={root.d} /></svg>
-            <div className="sap"><div><svg {...layer}><path className="twigs" d={root.twigs} /><path className="warmth" d={root.d} /><path className="ember" d={root.d} /></svg></div></div>
+            <svg {...layer}>
+              <defs>
+                <pattern id="bark" width="170" height="170" patternUnits="userSpaceOnUse"><image href="/scenes/bark.webp" width="170" height="170" preserveAspectRatio="none" /></pattern>
+                <pattern id="moss" width="90" height="90" patternUnits="userSpaceOnUse"><image href="/scenes/moss.webp" width="90" height="90" preserveAspectRatio="none" /></pattern>
+              </defs>
+              <path className="cast" d={root.d} /><path className="twigs" d={root.twigs} /><path className="bark" d={root.d} />
+              <path className="moss" d={root.d} /><path className="shade" d={root.d} /><path className="lit" d={root.d} />
+            </svg>
+            <div className="sap"><div><svg {...layer}><path className="warmth" d={root.d} /><path className="ember" d={root.d} /></svg></div></div>
           </div>
           {root.at.map((n) => <i key={n.y} style={{ left: n.x, top: n.y, '--tint': getComputedStyle(n.el).getPropertyValue('--tint') }} />)}
         </>

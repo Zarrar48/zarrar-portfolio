@@ -9,7 +9,9 @@ const out = (k) => 1 - (1 - k) ** 3
 
 const picture = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i }
 const kept = {}
-const load = (name) => (kept[name] ??= picture(`/painted/${name}${innerWidth * devicePixelRatio < 900 ? '-s' : ''}.avif`).catch(() => picture(`/painted/${name}-s.webp`)).catch((e) => { delete kept[name]; throw e }))
+// The same files the page takes, so nothing is loaded twice.
+const load = (name) => (kept[name] ??= picture(`/scenes/${name}${name.startsWith('top') ? (innerWidth > 700 ? '' : '-s') : innerWidth > 820 ? '' : '-t'}.avif`).catch(() => picture(`/scenes/${name}-s.webp`)).catch((e) => { delete kept[name]; throw e }))
+const bristles = () => (kept.bristles ??= picture('/painted/strokes.webp').catch((e) => { delete kept.bristles; throw e }))
 async function painted(id) {
   const name = paintingOf(id)
   if (name !== 'top') return load(name)
@@ -24,11 +26,11 @@ const fill = (pic, box, px = 0.5, py = 0.5) => {
   const s = Math.max(box.width / pic.width, box.height / pic.height), w = pic.width * s, h = pic.height * s
   return [box.x + (box.width - w) * px, box.y + (box.height - h) * py, w, h]
 }
-const focus = (id, page) => (paintingOf(id) !== 'top' ? 0.5 : innerWidth > 820 ? 0.66 : page ? 0.82 : 0.71) // as in saga.css
+const focus = (id) => (paintingOf(id) !== 'top' ? 0.5 : innerWidth > 820 ? 0.55 : 0.66) // as in saga.css
 const whole = (pic, id) => fill(pic, { x: -innerWidth * 0.03, y: -innerHeight * 0.03, width: innerWidth * 1.06, height: innerHeight * 1.06 }, focus(id))
 const onPage = (pic, id) => {
   const img = document.querySelector(`.saga [data-painting="${paintingOf(id)}"] img`)
-  return img ? fill(pic, img.getBoundingClientRect(), focus(id, true)) : whole(pic, id)
+  return img ? fill(pic, img.getBoundingClientRect(), focus(id)) : whole(pic, id)
 }
 
 // The strokes of one hand: down the picture, back and forth, then once more over the gaps.
@@ -58,7 +60,7 @@ export default function Passage({ api, lit, crowned }) {
       s.fillStyle = NIGHT; s.fillRect(0, 0, innerWidth, innerHeight); s.drawImage(pic, ...whole(pic, name))
       hand = strokes()
     }
-    const take = async (id) => { name = id; [pic, brush] = await Promise.all([painted(id), load('strokes').catch(() => picture('/painted/strokes.webp'))]); size() }
+    const take = async (id) => { name = id; [pic, brush] = await Promise.all([painted(id), bristles()]); size() }
     const full = (x) => g.drawImage(x, 0, 0, innerWidth, innerHeight)
     const sweep = (k) => {
       m.clearRect(0, 0, innerWidth, innerHeight)
@@ -86,7 +88,7 @@ export default function Passage({ api, lit, crowned }) {
       // The painting goes to its place on the page.
       async settle(id) { const a = whole(pic, id), b = onPage(pic, id); await run(1300, (k) => { const e = ease(k); g.globalAlpha = 1 - e; g.fillStyle = NIGHT; g.fillRect(0, 0, innerWidth, innerHeight); g.globalAlpha = 1; g.drawImage(pic, ...between(a, b, e)) }); setOn(false) },
       // The painting leaves the page and fills the view.
-      async lift(id) { await take(id); const a = onPage(pic, id), b = whole(pic, id); setOn(true); await run(1300, (k) => { const e = ease(k); g.globalAlpha = e; g.fillStyle = NIGHT; g.fillRect(0, 0, innerWidth, innerHeight); g.globalAlpha = 1; g.drawImage(pic, ...between(a, b, e)) }) },
+      async lift(id) { await take(id); const a = onPage(pic, id), b = whole(pic, id), light = paintingOf(id) === 'beacon' && document.querySelector('.hologram[data-on]'), at = light && light.getBoundingClientRect(); setOn(true); await run(1300, (k) => { const e = ease(k); g.globalAlpha = e; g.fillStyle = NIGHT; g.fillRect(0, 0, innerWidth, innerHeight); g.globalAlpha = 1; g.drawImage(pic, ...between(a, b, e)); if (light && k < 0.5) { g.globalAlpha = 1 - k * 2; g.drawImage(light, at.x, at.y, at.width, at.height) } }) }, // the light over the beacon goes out
       wait: (is) => setWaiting(is),
       // The paint is washed off, and the world is behind it.
       async wash() { setWaiting(false); await run(2300, (k) => { full(sheet); sweep(k); g.globalCompositeOperation = 'destination-out'; full(mask) }); setOn(false) },

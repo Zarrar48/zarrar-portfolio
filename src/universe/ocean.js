@@ -146,7 +146,7 @@ function* cliff(low) {
   const cols = low ? 320 : 860, rows = low ? 26 : 62, p = new Float32Array((cols + 1) * (rows + 1) * 3), own = new Float32Array((cols + 1) * (rows + 1) * 4), index = []
   for (let i = 0; i <= cols; i++) {
     if (i % 24 === 23) yield
-    const x = FROM + ((TO - FROM) * i) / cols, flow = runs(x), E = brink(x), dry = 1 - flow, high = dry * (1.4 + 6.2 * wave(x * 0.21 + 6, 2.4) * (0.5 + 0.9 * wave(x * 0.6, 4.1))) // rock that stands out of the water
+    const x = FROM + ((TO - FROM) * i) / cols, flow = runs(x), E = brink(x), dry = 1 - flow, high = dry * (0.3 + 1.5 * wave(x * 0.21 + 6, 2.4) * (0.5 + 0.9 * wave(x * 0.6, 4.1))) // rock that just stands out of the water
     for (let j = 0; j <= rows; j++) {
       const k = j * (cols + 1) + i, t = (j - 3) / (rows - 3), down = Math.max(0, t) * DEEP
       // The first rows are its back: it comes up out of the sea and leans over.
@@ -279,7 +279,7 @@ export function* createOcean(renderer, shared, sky, low) {
     vertexShader: 'attribute vec4 at; varying vec2 vQ; varying vec3 vP; varying float vR; uniform float uTime; void main() { float k = fract(at.w * 7. + uTime * .035), big = mix(11., 27., k); vR = at.w; vQ = position.xy; vec3 c = at.xyz + vec3(3. * sin(at.w * 40. + uTime * .1), k * 17., k * 22.); vec3 R = normalize(vec3(viewMatrix[0][0], 0., viewMatrix[2][0])); vP = c + R * position.x * big * 1.35 + vec3(0., position.y * big * .85, 0.); vQ = position.xy; vR = at.w + floor(at.w * 7. + uTime * .035) * .37; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }',
     fragmentShader: `varying vec2 vQ; varying vec3 vP; varying float vR; uniform float uTime;\n#define PLAIN\n${noise} ${light} ${skyColour} ${veil} void main() { vec3 V = cameraPosition - vP; float dist = length(V); V /= dist; float k = fract(uTime * .035 + fract(vR * 7.)), r = length(vQ), n = fbm3(vec3(vP.x * .11 + vR * 9., vP.y * .11 - k * 1.6, vP.z * .11 + vR * 30.)); float a = smoothstep(1., .15, r + (n - .5) * .9) * smoothstep(1., .72, r) * smoothstep(.30, .70, n) * .34 * smoothstep(8., 34., dist) * smoothstep(${LOW.toFixed(1)}, ${(LOW + 7).toFixed(1)}, vP.y); vec3 c = vec3(.17, .215, .255) * (.7 + .6 * n); gl_FragColor = vec4(veil(c, dist, V), a); }`,
   }))
-  upper.renderOrder = lower.renderOrder = rim.renderOrder = wall.renderOrder = -2
+  upper.renderOrder = lower.renderOrder = rim.renderOrder = wall.renderOrder = 20 // after what stands before it
   falls.renderOrder = 1
   spray.renderOrder = 2
   for (const m of [upper, lower, rim, wall, falls, spray]) { m.frustumCulled = false; m.userData.bare = m.userData.whole = true; group.add(m) }

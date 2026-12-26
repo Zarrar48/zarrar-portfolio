@@ -194,8 +194,9 @@ export function workshop(shared, carved, tint, index, low, own = null) {
   // Beams: [x, y, z, width, height, depth, way it runs, carved, bands, lean, tip, turn]
   kit.wood = (u, list) => {
     const open = u === outside
-    slab.g ??= new RoundedBoxGeometry(1, 1, 1, low ? 1 : 2, 0.045)
-    const m = many(slab.g.clone(), piece(u, `bool inner_ = ${open ? 'false' : 'true'}; ${run.body} ${open ? `if (N.y > .5) { ${snowy} }` : ''} ${heart} ${fade}`, { extra, declare: run.declare, vary: run.vary }), list.length)
+    const n = low || kit.simple ? 1 : 2
+    slab[n] ??= new RoundedBoxGeometry(1, 1, 1, n, 0.045)
+    const m = many(slab[n].clone(), piece(u, `bool inner_ = ${open ? 'false' : 'true'}; ${run.body} ${open ? `if (N.y > .5) { ${snowy} }` : ''} ${heart} ${fade}`, { extra, declare: run.declare, vary: run.vary }), list.length)
     list.forEach(([x, y, z, a, b, c, axis = 1, braid = 0, bands = 0, tilt = 0, tip = 0, turn = 0], i) => { m.userData.size(i, a, b, c); m.userData.tone(i, axis, braid, 0.2 + 0.8 * rnd(i, 7 + index), bands); m.userData.put(i, (o) => { o.position.set(x, y, z); o.rotation.set(tip, turn, tilt, 'YXZ'); o.scale.set(a, b, c) }) })
     return m
   }

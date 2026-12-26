@@ -1,5 +1,6 @@
 import { CatmullRomCurve3, Vector3 } from 'three'
 import { clamp, ease, v } from './kit'
+import { heart } from './tree'
 
 /* The short films of the viewpoints. A film is a list of shots, one after the other. Each
    has a way for the eye, a way for what it looks at, and may follow something that moves.
@@ -9,9 +10,9 @@ const shot = (long, eye, at, fov = [40, 40], more = {}) => ({ long, eye: way(eye
 const film = (shots, more = {}) => ({ shots, long: shots.reduce((sum, s) => sum + s.long, 0), ...more })
 
 // ship: { p, turn }, where the ship is right now
-export function createFilms({ gate, horn, well, wyrm, stations, realms, ship }) {
+export function createFilms({ gate, horn, well, wyrm, stations, ship }) {
   const hall = stations[0], near = (s, w, y) => hall.p.clone().addScaledVector(hall.dir, s).addScaledVector(hall.side, w).add(v(0, y, 0)).toArray()
-  const G = gate.at, W = wyrm.at, H = horn.at.clone().add(v(0, horn.size * 2.94, 0)), R = realms, last = R.at(-1), P = well.at
+  const G = gate.at, W = wyrm.at, H = horn.at.clone().add(v(0, horn.size * 2.94, 0)), T = heart(20), P = well.at
   const g = (x, y, z) => { const c = Math.cos(gate.turn), s = Math.sin(gate.turn); return [G.x + x * c + z * s, G.y + y, G.z - x * s + z * c] } // x across the gate, z through it
   const films = {
     'view-court': film([
@@ -23,9 +24,9 @@ export function createFilms({ gate, horn, well, wyrm, stations, realms, ship }) 
       shot(9.5, [near(-46, 5, 7), near(-30, 0.8, 4.2), near(-15, 0, 3.1), near(-7, -3.2, 3.0), near(0, -5.6, 3.1), near(8, -2.4, 3.1), near(17, 0, 3.6), near(38, 2, 9)], [near(-20, 0, 4), near(-6, 0, 3), near(0, 0, 2.4), near(4, 0, 2.4), near(12, 0, 3), near(30, 0, 4), near(60, -2, 7)], [48, 56]),
     ]),
     'view-gate': film([
-      shot(5.5, [[G.x + 9, G.y + 1.5, G.z + 25], [G.x + 4, G.y + 2.6, G.z + 19]], [[G.x, G.y + 5, G.z], [G.x - 1, G.y + 5.5, G.z + 2]], [40, 34]),
-      shot(8.5, [g(1.5, 7, -26), g(0, 5.6, -5), g(-1.5, 7, 12), [G.x - 9, G.y + 13, G.z + 30]], [g(0, 5.4, 3), g(-3, 4, 40), [R[2].x, R[2].y + 5, R[2].z], [-6, R[3].y + 7, R[3].z - 12]], [46, 44]),
-    ], { fly: [[G.x + 12, G.y + 13, G.z - 34], g(1, 6.6, -10), g(0, 5.4, 0), g(-0.6, 5.6, 10), [G.x - 5, G.y + 5.5, G.z + 30], [G.x - 16, G.y + 1, G.z + 66], [G.x - 26, G.y - 8, G.z + 110]], lights: true }),
+      shot(5.5, [g(10, 5.0, 27), g(4, 5.8, 20)], [[G.x, G.y + 7.4, G.z], [G.x - 1, G.y + 7.8, G.z + 2]], [42, 36]),
+      shot(8.5, [g(1.5, 7, -26), g(0, 5.6, -5), g(-2, 8, 12), g(-8, 26, 30)], [g(0, 5.4, 3), g(0, 11, 40), [T.x, T.y + 4, T.z], [T.x, T.y + 27, T.z]], [46, 60]),
+    ], { fly: [g(-6, 13, -36), g(1, 6.6, -10), g(0, 5.4, 0), g(-0.6, 5.6, 10), g(2, 10, 32), g(6, 20, 54), g(2, 30, 74)], lights: true }),
     'view-ship': film([
       shot(6.5, [[8.5, 2.6, 19], [6.2, 4.4, 15.5], [6.5, 6.2, 9]], [[0, 7.6, 12.5], [0, 7.2, 10.5], [0, 5.5, 2]], [40, 44], { on: ship }),
       shot(7.5, [[13, 5, -14], [20, 10, 2], [16, 19, 24]], [[0, 6, 0], [0, 6, 3]], [44, 50], { on: ship }),
@@ -36,7 +37,7 @@ export function createFilms({ gate, horn, well, wyrm, stations, realms, ship }) 
     ]),
     'view-well': film([
       shot(6.5, [[P.x + 15, P.y + 15, P.z - 13], [P.x + 15, P.y + 10.5, P.z + 4], [P.x + 8, P.y + 7.4, P.z + 11]], [[P.x, P.y + 1.8, P.z]], [40, 34]),
-      shot(7.5, [[P.x + 7, P.y + 3.2, P.z + 9], [P.x + 10, P.y + 9, P.z + 14], [P.x + 14, P.y + 22, P.z + 24]], [[P.x, P.y + 4, P.z - 10], [last.x, last.y + 6, last.z], [R[4].x, R[4].y + 6, R[4].z]], [46, 52]),
+      shot(7.5, [[P.x + 7, P.y + 3.2, P.z + 9], [P.x + 10, P.y + 9, P.z + 14], [P.x + 14, P.y + 22, P.z + 24]], [[P.x - 4, P.y + 4, P.z - 7], [T.x, P.y + 26, T.z], [T.x, T.y + 6, T.z]], [46, 58]),
     ]),
   }
   const turned = new Vector3()

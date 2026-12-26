@@ -1,25 +1,34 @@
 import { jobs, services, skills } from './profile.js'
 import { projects } from './projects.js'
 
-// The paintings of the 2D page. They are painted from the 3D world itself with
-// tools/paint. fires: where a fire burns in the picture, in percent, and its size.
+// The paintings of the 2D page. They are painted from the 3D world itself with tools/paint.
+// at: where the subject stands, in percent from the left. The words take the other side.
+// fires: where a fire burns in the picture, in percent, and its size.
 export const paintings = {
-  loralaiops: { alt: 'An oil mill of timber and stone on the World Tree', fires: [[43.1, 60.8], [60.8, 60.4]] },
-  'kaamlo-web': { alt: 'A small market town with a well and stalls, under a large board', fires: [[40, 62.9], [56.7, 63.8]] },
-  'kaamlo-android': { alt: 'A timber hall with three doors, and a phone screen in each', fires: [[42.5, 62.5], [60.8, 62.5]] },
-  inkrush: { alt: 'A standing stone with a great quill that draws on it', fires: [[39.2, 62.5], [56.2, 62.5]] },
-  nafaflow: { alt: 'A great wheel hung with lanterns, beside a small house', fires: [[43.1, 64.2], [59.6, 63.3]] },
-  'campus-connect': { alt: 'A hall with open fires and a ring of club houses', fires: [[40.6, 63.3], [50, 60, 1.8], [56.7, 63.3]] },
-  'fusion-trail': { alt: 'A castle gate between two round towers', fires: [[44.2, 64.6], [58.8, 64.6]] },
-  forge: { alt: 'The king at the forge, with glowing iron on the anvil', fires: [[57.5, 45.8, 1.4]] },
-  armory: { alt: 'A suit of armour made of light, with tools around it', fires: [] },
-  'hall-1': { alt: 'A steep timber hall with lit windows in the snow', fires: [[51.7, 73.3, 0.8], [43.3, 40, 1.2]] },
-  'hall-2': { alt: 'A tower hall with three roofs, where coins are counted', fires: [[47.2, 74.2, 0.8], [69.2, 70.8, 0.7]] },
-  'hall-3': { alt: 'A round hall with a light at its top', fires: [[31.7, 70, 0.7], [51.2, 71.7, 0.8]] },
-  'hall-4': { alt: 'A hall like a boat on end, with threads across its front', fires: [[44.2, 74.2, 0.8], [71.2, 70, 0.7]] },
-  raven: { alt: 'The raven on its branch, in front of snowy mountains', fires: [] },
-  beacon: { alt: 'The king lights a beacon, and a portrait of light stands over the fire', fires: [[40.8, 55, 1.8]] },
+  tree: { alt: 'The World Tree. Seven small houses hang on its boughs, joined by rope bridges', at: 50, fires: [] },
+  loralaiops: { alt: 'An oil mill of timber and stone on a bough of the World Tree', at: 29, fires: [[15.7, 81.7], [42.2, 79.7]] },
+  'kaamlo-web': { alt: 'A small market town with a well and stalls, under a large board', at: 70, fires: [[58.8, 79.5], [84.5, 81.5]] },
+  'kaamlo-android': { alt: 'A timber hall with three doors, and a phone screen in each', at: 28, fires: [[14.6, 78], [46.8, 73.3]] },
+  inkrush: { alt: 'A standing stone with a great quill that draws on it', at: 72, fires: [[58.4, 76.3], [85, 77]] },
+  nafaflow: { alt: 'A great wheel hung with lanterns, beside a small house', at: 27, fires: [[16.6, 79.5], [42.7, 78]] },
+  'campus-connect': { alt: 'A hall with an open fire and two club houses in front of it', at: 70, fires: [[55.8, 78], [68.3, 71.5, 1.8], [83.3, 82]] },
+  'fusion-trail': { alt: 'A castle gate between two round towers', at: 28, fires: [[20.2, 80.3], [48, 75.3]] },
+  forge: { alt: 'Glowing iron on the anvil, and the king on his throne behind it', at: 70, fires: [[14.8, 55, 1.3], [64.8, 66, 0.8], [71, 46, 0.6]] },
+  armory: { alt: 'The king as a figure of light on his throne, with a staff in his hand', at: 36, fires: [[16.6, 53.8, 0.8], [68.8, 60, 0.8]] },
+  'hall-1': { alt: 'A steep timber hall with lit windows, at the end of a snowy bridge', at: 65, fires: [[50.3, 71.3, 0.6], [87.3, 68.8, 0.7], [64.2, 36, 0.9]] },
+  'hall-2': { alt: 'A tower hall with three green roofs, where coins are counted', at: 36, fires: [[18.6, 68.8, 0.7], [46.9, 68, 0.6]] },
+  'hall-3': { alt: 'A round hall with a light at its top', at: 64, fires: [[53.6, 68.3, 0.6], [86.4, 66.3, 0.6]] },
+  'hall-4': { alt: 'A hall like a boat on end, with threads across its front', at: 34, fires: [[1.3, 71.5, 0.8], [16.9, 68, 0.5], [89.4, 68.5, 0.6]] },
+  raven: { alt: 'The raven on its branch, beside the king on his throne', at: 34, fires: [[0.8, 52], [67.8, 57, 1.2]] },
+  beacon: { alt: 'The king on his throne beside the beacon. Over its fire stands a portrait of Muhammad Zarrar Shabbir in points of light', at: 70, fires: [[55, 58, 1.8], [63.4, 51, 1]] },
 }
+// A phone sees the part of the picture around its subject. Where a point of the whole
+// picture is in that part, in percent.
+const PART = 1060 / 1920
+export const inPart = (id, x) => { const from = Math.min(1 - PART, Math.max(0, paintings[id].at / 100 - PART / 2)); return ((x / 100 - from) / PART) * 100 }
+
+// Where the seven realms hang in the picture of the tree, in percent.
+export const onTree = [[12.5, 57.1], [21.1, 51.6], [34.6, 45.3], [51, 40.7], [66.7, 44.7], [80, 51.5], [97, 60.5]]
 
 // The painting that belongs to a section: "skills-3" and "skills" share one.
 export const paintingOf = (id) => {

@@ -70,7 +70,7 @@ export function* createBeacon(shared, sky, carved, low) {
   const mountains = new Mesh(land, new ShaderMaterial({
     uniforms, transparent: true,
     vertexShader: 'varying vec3 vP, vN; void main() { vP = position; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
-    fragmentShader: /* glsl */ `varying vec3 vP, vN; uniform float uTime, uAir; uniform vec4 uLit[${peaks.length}];
+    fragmentShader: /* glsl */ `varying vec3 vP, vN; uniform float uTime, uAir, uDusk; uniform vec4 uLit[${peaks.length}];
       #define PLAIN
       ${noise} ${light} ${skyColour}
       void main() {
@@ -82,18 +82,18 @@ export function* createBeacon(shared, sky, carved, low) {
         float snow = smoothstep(.36, .60, M.y * .6 + N.y * .3 + (s - .5) * .45 + (s2 - .5) * .22 + smoothstep(-6., 14., vP.y) * .12); vec3 base = mix(rock, vec3(.40, .45, .53), snow) * mix(.55, 1.1, s);
         // The moon behind, the northern lights above.
         float moon = max(dot(M, normalize(vec3(-.72, .40, .10))), 0.), above = max(M.y * .5 + .5, 0.);
-        vec3 c = base * (vec3(.62, .80, 1.) * moon * moon * 1.25 + vec3(.022, .085, .078) * above + vec3(.012, .019, .028));
+        vec3 c = base * (vec3(.62, .80, 1.) * moon * moon * 1.25 + vec3(.022, .085, .078) * above+ vec3(.012, .019, .028)) * mix(vec3(1.), vec3(.38, .25, .20), uDusk);
         for (int i = 0; i < ${peaks.length}; i++) { vec3 L = uLit[i].xyz - vP; float d2 = dot(L, L); c += base * vec3(9., 3.3, .85) * uLit[i].w * (max(dot(M, L / sqrt(d2)), 0.) + .06) / (d2 * .32 + 1.4); }
         // Air between here and there, and mist that fills the valleys.
         if (uAir > 0.) { // wet and dark where the tide goes, bare above it, and foam in the cracks
-          float tide = vP.y + 11. + (s2 - .5) * 1.8; c *= mix(1., mix(.34, 1., smoothstep(.1, 2.2, tide)), uAir); c = mix(c, vec3(.24, .30, .35) * (.5 + s2), uAir * smoothstep(1.1, .1, tide - .35 * sin(uTime * .8 + vP.x * .2 + vP.z * .15)) * smoothstep(.38, .62, s2) * .8); }
+          float tide = vP.y + 11. + (s2 - .5) * 1.8; c *= mix(1., mix(.34, 1., smoothstep(.1, 2.2, tide)), uAir); c = mix(c, vec3(.24, .30, .35) * (.5 + s2), uAir * smoothstep(1.1, .1, tide - .35 * sin(uTime * .8 + vP.x * .2 + vP.z * .15)) * smoothstep(.38, .62, s2) * mix(.12, .8, smoothstep(.97, .82, N.y))); }
         vec3 air = skyColour(normalize(vec3(-V.x, max(-V.y, .015), -V.z))); float mist = smoothstep(-1., -13., vP.y + (fbm3(vec3(vP.xz * .045, uTime * .035)) - .5) * 9.);
-        mist *= 1. - uAir; air += vec3(.012, .030, .038) * smoothstep(.0, 150., dist); c = mix(c, air * mix(1.05, .85, uAir), 1. - exp(-dist * mix(.0040, .0017, uAir))); c = mix(c, air * .8 + vec3(.012, .027, .034), mist * .96);
+        mist *= 1. - uAir; air += vec3(.012, .030, .038) * smoothstep(.0, 150., dist) * (1. - .85 * uDusk); c = mix(c, air * mix(1.05, .85, uAir), 1. - exp(-dist * mix(.0040, .0017, uAir))); c = mix(c, air * .8 + vec3(.012, .027, .034), mist * .96);
         gl_FragColor = vec4(c, 1.);
       }`,
   }))
   mountains.userData.bare = true
-  mountains.renderOrder = -3
+  mountains.renderOrder = -3 // see-through material: after everything solid and the black hole, before the fires
   mountains.name = 'land'
   mountains.frustumCulled = false
   const far = createFire(shared, peaks.map((p) => [p.x, p.y + 2.1, p.z, 0.001]))
@@ -152,7 +152,7 @@ export function* createBeacon(shared, sky, carved, low) {
   let burn = 0
   let since = 0
   return {
-    group, near, top, uniforms: { ...u, uAir }, peaks,
+    group, near, top, hearths: far.mesh, uniforms: { ...u, uAir }, peaks,
     get burn() { return burn },
     // on: 0 to 1, how much the visitor is here. px: pixels per unit, one unit away.
     tick(time, dt, on, px, still) {
@@ -173,7 +173,6 @@ export function* createBeacon(shared, sky, carved, low) {
         far.at.array[i * 4 + 3] = Math.max(0.001, k * 4.4)
       })
       far.at.needsUpdate = true
-      far.mesh.visible = !uAir.value // from the air they would hang over the peaks without a hearth
       return burn * flick
     },
   }
