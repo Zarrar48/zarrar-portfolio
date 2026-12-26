@@ -4,12 +4,13 @@ import { craft, createFire } from './carve'
 import { sculpted } from './citadel'
 import { rnd, v } from './kit'
 import { SEAT } from './reign'
+import { createSmithy } from './smithy'
 
 // What stands around the king: his throne on three steps, two wolves of stone that watch
 // over the way up to it, fires, and banners at the edge of the rock. The shapes are
 // sculpted in tools/figure/court.mjs.
 // Where the fires burn: beside the throne, and at both sides of the way
-const FIRES = [[-2.30, 0, -14.35], [3.10, 0, -13.75], [-3.6, 0, -1.7], [3.6, 0, -1.7]]
+const FIRES = [[-2.30, 0, -14.35], [4.05, 0, -13.55], [-3.6, 0, -1.7], [3.6, 0, -1.7]]
 const FLAGS = [[-5.0, -4.6], [5.0, -4.6]]
 const RIM = 1.34
 
@@ -27,8 +28,6 @@ export function createCourt(models, citadel, shared, carved, low) {
   for (const k of [-1, 1]) { const m = new Mesh(models.wolf, stone); m.position.set(k * 2.75, citadel.ground(k * 2.75, -8.9) - 0.03, -8.9); m.rotation.y = -k * 0.22; group.add(m) }
   for (const [x, , z] of FIRES) { const m = new Mesh(models.basket, carving); m.position.set(x, citadel.ground(x, z) - 0.02, z); m.rotation.y = x * 3; group.add(m) }
   const at = FIRES.map(([x, , z]) => [x, citadel.ground(x, z) + RIM, z])
-  const fire = createFire(shared, at.map(([x, y, z]) => [x, y - 0.12, z, 0.62]))
-  group.add(fire.mesh)
 
   // Banners in the wind, on poles at the edge of the rock
   const cloth = (() => { const g = new PlaneGeometry(1.05, 3.3, low ? 5 : 10, low ? 14 : 30); g.translate(0.62, 3.05, 0); return g })()
@@ -39,6 +38,11 @@ export function createCourt(models, citadel, shared, carved, low) {
     flags.push(place(cloth.clone()))
   })
   const near = /* glsl */ `for (int i = 0; i < 4; i++) { vec3 L = uCourt[i].xyz - vP; float d2 = dot(L, L); more += base * vec3(5.2, 2.2, .72) * uCourt[i].w * max(dot(N, L / sqrt(d2)) * .7 + .3, 0.) / (d2 + .5); } base *= uHush; more *= uHush; metal *= uHush;`
+  // The corner of the smith, racks with shields, and the runner
+  const smithy = createSmithy(citadel, shared, carved, fires, hush, near, low)
+  group.add(...smithy.list)
+  const fire = createFire(shared, [...at.map(([x, y, z]) => [x, y - 0.12, z, 0.62]), smithy.flame])
+  group.add(fire.mesh)
   const banner = new Mesh(mergeGeometries(flags), craft({ ...shared, ...carved, uCourt: fires, uHush: hush }, /* glsl */ `if (dot(N, V) < 0.) N = -N; vec2 q = vUv * 2. - 1.; float end = .10 + .22 * abs(q.x), tear = vnoise(vec3(vUv.x * 26., 2., 1.)) * .035; if (vUv.y < end * .42 + tear) discard;
     float thread = sin(vUv.x * 520.) * sin(vUv.y * 1500.) * .5 + .5, fold = vnoise(vec3(vUv.x * 5., vUv.y * 2., 3.)); base = vec3(.020, .032, .072) * (.65 + .5 * fold + .2 * thread * close); rough = .94;
     // A border of gold thread, and the tree in the middle

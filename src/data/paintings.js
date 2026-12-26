@@ -13,15 +13,19 @@ export const paintings = {
   nafaflow: { alt: 'A great wheel hung with lanterns, beside a small house', at: 27, fires: [[16.6, 79.5], [42.7, 78]] },
   'campus-connect': { alt: 'A hall with an open fire and two club houses in front of it', at: 70, fires: [[55.8, 78], [68.3, 71.5, 1.8], [83.3, 82]] },
   'fusion-trail': { alt: 'A castle gate between two round towers', at: 28, fires: [[20.2, 80.3], [48, 75.3]] },
-  forge: { alt: 'Glowing iron on the anvil, and the king on his throne behind it', at: 70, fires: [[14.8, 55, 1.3], [64.8, 66, 0.8], [71, 46, 0.6]] },
-  armory: { alt: 'The king as a figure of light on his throne, with a staff in his hand', at: 36, fires: [[16.6, 53.8, 0.8], [68.8, 60, 0.8]] },
+  forge: { alt: 'Glowing iron on the anvil, the hearth and tools of the smith beside it, and the king on his throne behind', at: 70, fires: [[15.6, 56, 1.3], [53.5, 67, 0.8], [64.8, 66, 0.8], [71, 46.5, 0.6]] },
+  armory: { alt: 'The king as a figure of light on his throne, with a staff in his hand', at: 36, fires: [[16.6, 53.8, 0.8], [79.4, 61.5, 0.8]] },
   'hall-1': { alt: 'A steep timber hall with lit windows, at the end of a snowy bridge', at: 65, fires: [[50.3, 71.3, 0.6], [87.3, 68.8, 0.7], [64.2, 36, 0.9]] },
   'hall-2': { alt: 'A tower hall with three green roofs, where coins are counted', at: 36, fires: [[18.6, 68.8, 0.7], [46.9, 68, 0.6]] },
   'hall-3': { alt: 'A round hall with a light at its top', at: 64, fires: [[53.6, 68.3, 0.6], [86.4, 66.3, 0.6]] },
   'hall-4': { alt: 'A hall like a boat on end, with threads across its front', at: 34, fires: [[1.3, 71.5, 0.8], [16.9, 68, 0.5], [89.4, 68.5, 0.6]] },
-  raven: { alt: 'The raven on its branch, beside the king on his throne', at: 34, fires: [[0.8, 52], [67.8, 57, 1.2]] },
-  beacon: { alt: 'The king on his throne beside the beacon. Over its fire stands a portrait of Muhammad Zarrar Shabbir in points of light', at: 70, fires: [[55, 58, 1.8], [63.4, 51, 1]] },
+  raven: { alt: 'The raven on its branch, beside the king on his throne', at: 34, fires: [[0.8, 52], [87.5, 67.5, 1.2]] },
+  beacon: { alt: 'The king on his throne beside the beacon. Over its fire stands a portrait of Muhammad Zarrar Shabbir in points of light', at: 70, fires: [[59, 61.5, 1.8], [65.3, 53, 1]] },
 }
+// The address of a picture. Browsers keep them for a week: one that was painted anew gets a new address.
+const PAINTED = { forge: 2, armory: 2, raven: 2, beacon: 2 }
+export const scene = (of, end) => { const n = PAINTED[of.replace('ground-', '')]; return `/scenes/${of}${end}${n ? `?v=${n}` : ''}` }
+
 // A phone sees the part of the picture around its subject. Where a point of the whole
 // picture is in that part, in percent.
 const PART = 1060 / 1920

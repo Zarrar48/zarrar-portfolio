@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { Forging } from './Welcome'
-import { paintingOf } from '../data/paintings'
+import { paintingOf, scene } from '../data/paintings'
 import { isStill } from '../hooks'
 
 const NIGHT = '#05080d'
@@ -10,7 +10,7 @@ const out = (k) => 1 - (1 - k) ** 3
 const picture = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i }
 const kept = {}
 // The same files the page takes, so nothing is loaded twice.
-const load = (name) => (kept[name] ??= picture(`/scenes/${name}${name.startsWith('top') ? (innerWidth > 700 ? '' : '-s') : innerWidth > 820 ? '' : '-t'}.avif`).catch(() => picture(`/scenes/${name}-s.webp`)).catch((e) => { delete kept[name]; throw e }))
+const load = (name) => (kept[name] ??= picture(scene(name, `${name.startsWith('top') ? (innerWidth > 700 ? '' : '-s') : innerWidth > 820 ? '' : '-t'}.avif`)).catch(() => picture(scene(name, '-s.webp'))).catch((e) => { delete kept[name]; throw e }))
 const bristles = () => (kept.bristles ??= picture('/painted/strokes.webp').catch((e) => { delete kept.bristles; throw e }))
 async function painted(id) {
   const name = paintingOf(id)

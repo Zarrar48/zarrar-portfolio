@@ -1342,7 +1342,7 @@ export async function createUniverse({ canvas, tags, projects, skills, services,
   const eyeY = citadel.ground(0, 0), air = (id, x, z, more) => ({ id, x, z, floor: citadel.ground(x, z), high: 2.7, top: 0, back: 1, far: 4.6, reach: 1.45, tint: new Color(place[id]?.tint ?? RUNE).toArray(), ...more })
   const landing = [
     air('skills', 0, -9.4, { floor: eyeY, front: 0.35 }), air('services', forgeAt.x, forgeAt.z, { front: 0.5 }), air('guide', raven.eyes.x, raven.eyes.z, { front: 0.2, floor: eyeY }), air('contact', -1.6, -10.6, { front: 0, floor: eyeY, reach: 1.1 }),
-    ...projects.map((p, i) => { const at_ = realmAt(projects.length)[i]; return air(p.id, at_.x, at_.z, { floor: at_.y + FLOOR, high: 7.2, top: 5.2, back: 6.6, far: 13, reach: 10, front: Math.PI, tint: new Color(p.color).toArray() }) }),
+    ...projects.map((p, i) => { const at_ = realmAt(projects.length)[i]; const { front } = gate(i); return air(p.id, at_.x, at_.z, { floor: at_.y + FLOOR, high: 7.2, top: 5.2, back: 6.6, far: 13, reach: 10, front, doors: [{ x: at_.x + Math.sin(front) * 8.5, z: at_.z + Math.cos(front) * 8.5, r: 9.5, up: 13 }], tint: new Color(p.color).toArray() }) }),
     ...stationAt.slice(0, jobs.length).map((q, i) => air(i ? `experience-${i + 1}` : 'experience', q.p.x, q.p.z, { floor: q.p.y, high: 13, top: [15, 15, 18, 15][i], back: 24, far: 30, reach: 25, front: -Math.PI / 2, tint: new Color(jobs[i].tint).toArray() })),
   ]
   // The viewpoints: places in the air, a little away from what is to be seen.

@@ -24,7 +24,7 @@ import { place, placeAt } from './data/route'
 import { sections } from './data/paintings'
 import { able } from './able'
 import { again } from './again'
-import { flyTo, isStill, setBack, setWarp, stopY, useGlide, useHeader } from './hooks'
+import { flyTo, isStill, setBack, setWarp, stopY, useGlide, useHeader, useKeep } from './hooks'
 import { sound } from './sound'
 import { hush, lasts, nevermind, speak } from './voice'
 
@@ -66,6 +66,7 @@ export default function App() {
   const inside = stage === 'inside' && view === '3d'
   useGlide(inside && !visit && !viewer && !scroll && !flight)
   useHeader(view === '3d' && inside)
+  useKeep(inside || view === '2d', view === '3d' ? '.page [data-stop]' : '.saga :is(section, article, li)[id]')
 
   useEffect(() => { if (view === '3d' && !location.hash) scrollTo(0, 0) }, [view, inside])
   useEffect(() => { document.documentElement.classList.toggle('locked', view === '3d' && (!inside || flight)) }, [view, inside, flight])
@@ -78,9 +79,19 @@ export default function App() {
     if (view !== '2d' || greet || asked) return undefined
     try { if (sessionStorage.getItem('offered')) return undefined } catch { /* private window */ }
     let idle = 0
-    const wait = setTimeout(() => { const look = () => { if (!turning.current && able()) setOffer(true) }; if (window.requestIdleCallback) idle = requestIdleCallback(look, { timeout: 4000 }); else look() }, 1200)
-    return () => { clearTimeout(wait); window.cancelIdleCallback?.(idle) }
+    // On a narrow screen it would lie over the first buttons, so there it waits until the page moves on.
+    const past = () => { if (scrollY > innerHeight * 0.6) { removeEventListener('scroll', past); if (!turning.current) setOffer(true) } }
+    const look = () => { if (turning.current || !able()) return; if (innerWidth >= 1000 || scrollY > innerHeight * 0.6) setOffer(true); else addEventListener('scroll', past, { passive: true }) }
+    const wait = setTimeout(() => { if (window.requestIdleCallback) idle = requestIdleCallback(look, { timeout: 4000 }); else look() }, 1200)
+    return () => { clearTimeout(wait); window.cancelIdleCallback?.(idle); removeEventListener('scroll', past) }
   }, [view, greet, asked])
+  // It goes by itself when it is not answered. The way to 3D stays in the header.
+  const notice = useRef(null)
+  useEffect(() => {
+    if (!offer) return undefined
+    const timer = offer === 'going' ? setTimeout(() => setOffer(false), 500) : setInterval(() => { if (!document.hidden && !notice.current?.matches(':hover, :focus-within')) setOffer('going') }, innerWidth < 1000 ? 9000 : 16000)
+    return () => { clearTimeout(timer); clearInterval(timer) }
+  }, [offer])
   const decline = () => { setOffer(false); try { sessionStorage.setItem('offered', '1') } catch { /* private window */ } }
 
   const enter = useCallback(() => {
@@ -262,7 +273,7 @@ export default function App() {
         <p><b>The 3D world did not open.</b><span>{again.light ? 'It did not open in its lightest form either. If graphics acceleration is off in your browser’s settings, switch it on and try again.' : 'It may be too much for this device. You can open it anyway, in a lighter form.'}</span></p>
         <div><button type="button" className="btn solid small" onClick={again.lightly}>{again.light ? 'Try again' : 'Open anyway'}</button><button type="button" className="btn small" onClick={() => setShort(false)}>Stay in 2D</button></div>
       </div>}
-      {offer && view === '2d' && !viewer && !scroll && <div className="landed offer" role="status">
+      {offer && view === '2d' && !viewer && !scroll && <div ref={notice} className={`landed offer${offer === 'going' ? ' going' : ''}`} role="status">
         <Mark of="world" size={42} />
         <p><b>Your device can show this in 3D.</b><span>Walk the same portfolio as a world, or fly over it as a raven.</span></p>
         <div><button type="button" className="btn solid small" onClick={() => flip('3d')}>Go to 3D</button><button type="button" className="btn small" onClick={decline}>Stay in 2D</button></div>

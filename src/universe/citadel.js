@@ -101,6 +101,14 @@ export const sculpted = (uniforms, { low, rock = false, sway = 0, cloth = false,
           float split = smoothstep(.016, .0, abs(fbm3(vO * vec3(1.7, 2.6, 1.7) + (vnoise(vO * 9.) - .5) * .22 + 3.) - .5)) * smoothstep(.52, .74, vnoise(vO * 1.6 + 7.)) * (.35 + .65 * vnoise(vO * 6.)), pit = smoothstep(.70, .86, vnoise(vO * 38.));
           float moss_ = smoothstep(.56, .74, fbm3(vO * 3.1 + 11.)) * smoothstep(.25, .8, N.y) * smoothstep(.40, .62, vnoise(vO * 21.));
           base *= (1. - .60 * split) * (1. - .45 * pit); base = mix(base, mix(vec3(.105, .098, .040), vec3(.120, .070, .026), vnoise(vO * 5.)), moss_ * .55);
+          // Steep rock shows its beds: each one breaks off a little differently, and cracks run down between them.
+          float steep = smoothstep(.62, .30, abs(normalize(vN).y)) * max(step(vO.z, -9.8) * step(.75, vO.y), step(vO.y, -.35));
+          if (steep > 0.) {
+            float t_ = vO.y * 2.9 + vO.x * .42 + 2.4 * fbm3(vO * .8) + .10 * s2, bed = floor(t_), f_ = t_ - bed, tone_ = fract(sin(bed * 78.233) * 43758.5), u_ = (vO.x * .9 + vO.z * .75) * (.7 + .8 * tone_) + tone_ * 9. + .30 * s, k_ = abs(fract(u_) - .5);
+            float lip = smoothstep(.80, 1., f_), under = smoothstep(.20, .0, f_), strong = steep * smoothstep(.28, .55, vnoise(vec3(vO.x * .8, bed * 3.1, vO.z * .8))), joint = smoothstep(.485, .499, k_) * strong * step(.35, tone_);
+            N = normalize(N + vec3(0., (lip - under) * .75 * strong, 0.) + vec3(.9, 0., .75) * sign(fract(u_) - .5) * smoothstep(.44, .5, k_) * strong * .30);
+            base *= mix(1., .70 + .62 * tone_, steep) * (1. - .62 * smoothstep(.07, .0, f_) * strong) * (1. - .60 * joint); base = mix(base, base * vec3(1.16, 1., .84), steep * step(.6, tone_)); ao *= 1. - .45 * under * strong;
+          }
           // The steps before the throne are laid of cut blocks, worn round at their edges.
           float laid = smoothstep(.10, .14, vO.y) * smoothstep(.80, .77, vO.y) * smoothstep(3.55, 3.45, abs(vO.x)) * smoothstep(-15.1, -15., vO.z) * smoothstep(-9.55, -9.62, vO.z);
           if (laid > 0.) {

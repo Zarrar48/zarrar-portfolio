@@ -8,7 +8,7 @@ import Taproot from './Taproot'
 import { Chat } from './Guide'
 import { jobs, links, services, skills } from '../data/profile'
 import { projects } from '../data/projects'
-import { inPart, onTree, paintings } from '../data/paintings'
+import { inPart, onTree, paintings, scene } from '../data/paintings'
 import { placeOf } from '../data/route'
 import { getScene, getShots } from '../data/shots'
 import { paintAll } from '../brush'
@@ -32,9 +32,9 @@ function Ways() {
 function Picture({ of }) {
   return (
     <picture>
-      <source type="image/avif" media="(max-width: 820px)" srcSet={`/scenes/${of}-t.avif`} width="900" height="1019" />
-      <source type="image/avif" srcSet={`/scenes/${of}-s.avif 1200w, /scenes/${of}.avif 1920w`} sizes="100vw" />
-      <img src={`/scenes/${of}-s.webp`} width="1920" height="1200" alt={paintings[of].alt} loading="lazy" decoding="async" />
+      <source type="image/avif" media="(max-width: 820px)" srcSet={scene(of, '-t.avif')} width="900" height="1019" />
+      <source type="image/avif" srcSet={`${scene(of, '-s.avif')} 1200w, ${scene(of, '.avif')} 1920w`} sizes="100vw" />
+      <img src={scene(of, '-s.webp')} width="1920" height="1200" alt={paintings[of].alt} loading="lazy" decoding="async" />
     </picture>
   )
 }
@@ -43,8 +43,8 @@ function Picture({ of }) {
 // the sections above and below, so the page is one long canvas without a seam.
 const Ground = ({ of }) => (
   <picture className="ground" aria-hidden="true">
-    <source type="image/avif" media="(max-width: 700px)" srcSet={`/scenes/ground-${of}-s.avif`} />
-    <img src={`/scenes/ground-${of}.avif`} width="1100" height="1375" alt="" loading="lazy" decoding="async" />
+    <source type="image/avif" media="(max-width: 700px)" srcSet={scene(`ground-${of}`, '-s.avif')} />
+    <img src={scene(`ground-${of}`, '.avif')} width="1100" height="1375" alt="" loading="lazy" decoding="async" />
   </picture>
 )
 

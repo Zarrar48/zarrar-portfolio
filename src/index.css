@@ -171,8 +171,8 @@ main { transition: opacity .3s; }
 .page[inert] > * { opacity: 0; transition: none; }
 .nav { position: fixed; inset: 0 0 auto; z-index: 20; display: flex; align-items: center; gap: 26px; padding: 18px var(--gutter); }
 @media (max-width: 1060px) { .nav .sound .long { display: none; } }
-@media (max-width: 780px) { .nav { gap: 18px; } .nav .long { display: none; } }
-@media (max-width: 500px) { .nav { gap: 4px; } .nav .link { min-width: 44px; justify-content: center; } .nav .link .mark { margin: 0; } .nav .called { display: none; } .nav .me { gap: 9px; font-size: 22px; } .nav :is(.named, .chart, .ask-raven) { display: none; } .nav .flip { gap: 5px; margin-right: 8px; } .nav .btn .mark { margin: 0; } }
+@media (max-width: 840px) { .nav { gap: 18px; } .nav .long { display: none; } }
+@media (max-width: 680px) { .nav { gap: 4px; } .nav .link { min-width: 44px; justify-content: center; } .nav .link .mark { margin: 0; } .nav .called { display: none; } .nav .me { gap: 9px; font-size: 22px; } .nav :is(.named, .chart, .ask-raven) { display: none; } .nav .flip { gap: 5px; margin-right: 8px; } .nav .btn .mark { margin: 0; } }
 @media not all and (min-aspect-ratio: 11/10), (max-width: 640px) { :root:has(.back) .herald { top: 124px; } }
 .nav::before { content: ''; position: absolute; inset: 0 0 -46px; z-index: -1; background: linear-gradient(rgb(4 6 10 / .86), rgb(4 6 10 / .66) 48%, transparent); pointer-events: none; }
 .nav .me { margin-right: auto; display: flex; align-items: center; gap: 12px; min-height: 44px; font-family: var(--carved); font-size: 25px; font-weight: 600; text-decoration: none; }

@@ -70,6 +70,16 @@ export function* createFlight(models, citadel, low, { feathers }, spots, ways, h
   const floor = (x, z) => land(x, z, (s) => s.floor)
   const nearest = (p, out) => { let best = 1e9; for (const [a, b] of ways) { const dx = b.x - a.x, dz = b.z - a.z, t = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz)), x = a.x + dx * t, z = a.z + dz * t, d = Math.hypot(p.x - x, p.z - z); if (d < best) { best = d; out.set(x, 0, z) } } return best }
   const spotOf = (id) => spots.find((s) => s.id === id)
+  // How near a place is: under 1 it offers itself. A house does so before its door only, not
+  // behind it, beside it or over its roof. A hall has a door at either end.
+  const halls = spots.filter((s) => s.id.startsWith('experience'))
+  halls.forEach((s, i) => { const h = houses[i]; if (h) s.doors = [1, -1].map((k) => ({ x: h.p.x + h.dir.x * k * (WALL + 6), z: h.p.z + h.dir.z * k * (WALL + 6), r: 15, up: 24 })) })
+  const nearTo = (s) => {
+    if (!s.doors) return Math.abs(pos.y - s.floor) < s.top + s.high + s.far ? Math.hypot(pos.x - s.x, pos.z - s.z) / s.reach / (s.wide ?? 1.3) : 9
+    let least = 9
+    for (const o of s.doors) if (pos.y > s.floor - 4 && pos.y < s.floor + o.up) least = Math.min(least, Math.hypot(pos.x - o.x, pos.z - o.z) / o.r)
+    return least
+  }
   // How much a hall is around the raven: 1 inside and right before its doors. There it is small
   // enough for the doorway.
   const within = () => {
@@ -323,8 +333,8 @@ export function* createFlight(models, citadel, low, { feathers }, spots, ways, h
       if (dip > 0) { eye.y += dip; centre.y += dip * 0.9 }
 
       // The nearest place
-      let best = null, close = 1
-      for (const s of spots) { const d = Math.hypot(pos.x - s.x, pos.z - s.z) / s.reach / (s.wide ?? 1.3); if (d < close && Math.abs(pos.y - s.floor) < s.top + s.high + s.far) { close = d; best = s } }
+      let best = me.inside >= 0 ? halls[me.inside] : null, close = best ? 0 : 1
+      for (const s of spots) { const d = nearTo(s); if (d < close) { close = d; best = s } }
       me.near = best?.id ?? null
       spots.forEach((s, i) => { warm[i] = damp(warm[i], lit.has(s.id) ? 1 : 0, 1.6, dt); const [r, g, b] = s.tint, w = warm[i], glow = watch && s.view ? 0 : 0.05 + 0.75 * ease((Math.hypot(pos.x - s.x, pos.z - s.z) / s.reach - 0.9) / 3.2); own.setXYZW(i, mix(r * 0.7, 1.0, w) * glow, mix(g * 0.7, 0.60, w) * glow, mix(b * 0.7, 0.26, w) * glow, 0.20 + 0.30 * w) })
       own.needsUpdate = true

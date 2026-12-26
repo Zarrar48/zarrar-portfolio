@@ -86,7 +86,7 @@ export function* createBeacon(shared, sky, carved, low) {
         for (int i = 0; i < ${peaks.length}; i++) { vec3 L = uLit[i].xyz - vP; float d2 = dot(L, L); c += base * vec3(9., 3.3, .85) * uLit[i].w * (max(dot(M, L / sqrt(d2)), 0.) + .06) / (d2 * .32 + 1.4); }
         // Air between here and there, and mist that fills the valleys.
         if (uAir > 0.) { // wet and dark where the tide goes, bare above it, and foam in the cracks
-          float tide = vP.y + 11. + (s2 - .5) * 1.8; c *= mix(1., mix(.34, 1., smoothstep(.1, 2.2, tide)), uAir); c = mix(c, vec3(.24, .30, .35) * (.5 + s2), uAir * smoothstep(1.1, .1, tide - .35 * sin(uTime * .8 + vP.x * .2 + vP.z * .15)) * smoothstep(.38, .62, s2) * mix(.12, .8, smoothstep(.97, .82, N.y))); }
+          float tide = vP.y + 11. + (s2 - .5) * 1.8; c *= mix(1., mix(.34, 1., smoothstep(.1, 2.2, tide)), uAir); float wild = smoothstep(.38, .70, fbm3(vec3(vP.x * .11, vP.z * .11, uTime * .03))); c = mix(c, vec3(.19, .24, .28) * (.4 + 1.1 * s2), uAir * smoothstep(.35 + 1.3 * wild, .0, tide - (.15 + .4 * wild) * sin(uTime * .8 + vP.x * .2 + vP.z * .15)) * smoothstep(.60 - .26 * wild, .84 - .22 * wild, s2) * mix(.25, 1., wild) * mix(.12, .8, smoothstep(.97, .82, N.y))); }
         vec3 air = skyColour(normalize(vec3(-V.x, max(-V.y, .015), -V.z))); float mist = smoothstep(-1., -13., vP.y + (fbm3(vec3(vP.xz * .045, uTime * .035)) - .5) * 9.);
         mist *= 1. - uAir; air += vec3(.012, .030, .038) * smoothstep(.0, 150., dist) * (1. - .85 * uDusk); c = mix(c, air * mix(1.05, .85, uAir), 1. - exp(-dist * mix(.0040, .0017, uAir))); c = mix(c, air * .8 + vec3(.012, .027, .034), mist * .96);
         gl_FragColor = vec4(c, 1.);

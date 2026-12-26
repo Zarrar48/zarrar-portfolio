@@ -30,7 +30,10 @@ export function terrace(x, y, z) {
   // Two walls of rock left and right of it, and rubble in between
   const far = hypot(x * 0.86, z + 9.4), high = 0.10 + (x > 0 ? 3.0 : 4.6) * step(4.0, 6.0, a) * step(9.0, 6.4, a) + (0.4 + 2.2 * step(3.6, 5.4, a)) * (n + 0.25) + (0.3 + 1.6 * step(3.6, 5.6, a)) * (noise(x * 0.9 + (x > 0 ? 3 : 0), 1, 4) - 0.5)
   const layered = 0.22 * abs((((y * 1.35 + 0.5 * n + x * 0.10) % 1) + 1) % 1 - 0.5)
-  let cliff = max(5.35 - far - 0.9 * r - 0.35 * (y - 1) * 0.35 + layered, z + 11.2, (y - high) * 0.8 - 0.35 * r)
+  // Beds of rock that broke off at different depths, with joints from top to bottom between them
+  const lean = y * 1.05 + 0.35 * n + x * 0.16, bed = Math.floor(lean), across = abs(x) * 0.95 + 0.3 * noise(bed * 3.1, 2, 5), joint = Math.floor(across), broke = noise(bed * 5.3 + 2, joint * 7.7, x > 0 ? 11 : 4) - 0.5
+  const seam = min(abs(lean - bed - 0.5) * -1 + 0.5, abs(across - joint - 0.5) * -1 + 0.5), face = 0.62 * broke + 0.30 * r + 0.20 * (noise(x * 2.3, y * 2.3, 6) - 0.5) - 0.10 * step(0.10, 0.0, seam)
+  let cliff = max(5.35 - far - 0.9 * r - 0.35 * (y - 1) * 0.35 + layered, (z + 11.45 - face) * 0.85, (y - high) * 0.8 - 0.35 * r - 0.25 * broke)
   d = smin(d, cliff * 0.8, 0.35)
   const depth = mix(0.8, 6.2, step(2.6, -8, z)) * (1 - 0.35 * step(-12, -18, z))
   const under = -(y + depth * (1 - 0.66 * clamp(a / w) ** 1.5) + 1.3 * r)

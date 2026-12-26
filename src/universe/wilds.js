@@ -69,7 +69,7 @@ const mountainMaterial = (uniforms, low) => new ShaderMaterial({
       float key = max(dot(M, normalize(vec3(-.62, .52, -.34))), 0.), warm = pow(max(dot(M, normalize(vec3(-.17, .30, .92))), 0.), 2.), above = max(M.y * .5 + .5, 0.);
       vec3 c = base * (vec3(.62, .80, 1.) * key * 1.15 + uGlow * warm * .34 + vec3(.022, .080, .074) * above * uVeins + vec3(.012, .019, .028)) * mix(vec3(1.), vec3(.38, .25, .20), uDusk);
       // The sea breaks at its foot, and a thin breath of spray stands over it.
-      float surf = smoothstep(1.5, .1, tide - .5 * sin(uTime * .7 + vP.x * .06 + vP.z * .05)) * smoothstep(-5., -2., tide); c = mix(c, vec3(.26, .32, .37) * (.5 + s2), surf * smoothstep(.35, .6, s2) * mix(.12, .8, smoothstep(.97, .82, N.y)));
+      float wild = smoothstep(.40, .72, fbm3(vec3(vP.x * .030, vP.z * .030, uTime * .025))), surf = smoothstep(1. + 3.6 * wild, .1, tide - (.3 + 1.2 * wild) * sin(uTime * .7 + vP.x * .06 + vP.z * .05)) * smoothstep(-5., -2., tide); c = mix(c, vec3(.20, .25, .29) * (.4 + 1.1 * s2), surf * smoothstep(.62 - .30 * wild, .80 - .20 * wild, s2) * wild * mix(.12, .8, smoothstep(.97, .82, N.y)));
       c = mix(c, vec3(.040, .058, .074), .30 * exp(-max(tide, 0.) * .07)); gl_FragColor = vec4(veil(c, dist, V), 1.);
     }`,
 })

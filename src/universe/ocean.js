@@ -100,7 +100,7 @@ const waterMaterial = (uniforms, high, low, strip = false) => new ShaderMaterial
       float fine = mix(.5, fbm3(vec3(p * 1.15 + s * 2., t * .22)), mix(.25, 1., smoothstep(1.6, .3, px))), web = 1. - abs(fbm3(vec3(p * .55 - s * 2., t * .10 + 7.)) * 2. - 1.), lace = smoothstep(.78, .98, web) * .8 + smoothstep(.55, .75, fine) * .45;
       float foam = smoothstep(.70, 1., crest) * smoothstep(.52, .74, fine) * smoothstep(.70, .95, web) * .42 * k2;
       float shore = smoothstep(.62, .36, fbm3(vec3(p * .16, 4. + t * .02)) * .6 + fbm3(vec3(p * .6, 9.)) * .4); // it breaks here and there, not everywhere
-      float reach = coast.g * 1.9, run = reach * 9. - t * .75 + (fine - .5) * 3.5; foam += smoothstep(.02, .30, coast.g) * (smoothstep(.55, .95, sin(run)) * .55 * lace + .12 * lace) + smoothstep(.10 + .30 * shore, .50, coast.r) * (.35 + .75 * lace) * mix(1., .30, shore);
+      float reach = coast.g * 1.9, run = reach * 9. - t * .75 + (fine - .5) * 3.5; foam += smoothstep(.02, .30, coast.g) * (smoothstep(.55, .95, sin(run)) * .55 * lace + .12 * lace) + smoothstep(.10 + .30 * shore, .50, coast.r) * (.10 + 1.0 * lace) * mix(1., .16, shore) * mix(1., smoothstep(.34, .62, fbm3(vec3(p * .032, 12. + t * .02))), smoothstep(40., 150., dist));
       #ifdef UPPER
         float along = p.y;
         #ifdef STRIP

@@ -65,6 +65,39 @@ function glide(now) {
   if (place === goal) { stopGlide(); return }
   frame = requestAnimationFrame(glide)
 }
+// Keeps the visitor's place when the page gets another width, as when a phone is turned.
+export function useKeep(on, what) {
+  useEffect(() => {
+    if (!on) return undefined
+    let width = innerWidth, kept = null, timer = 0
+    const remember = () => {
+      if (innerWidth !== width) return
+      const list = [...document.querySelectorAll(what)].map((el) => ({ el, y: stopY(el) })).sort((a, b) => a.y - b.y)
+      let i = 0
+      while (i < list.length - 1 && list[i + 1].y <= scrollY + 1) i++
+      const here = list[i], next = list[i + 1]
+      kept = here && { el: here.el, next: next?.el, part: next ? Math.max(0, Math.min(1, (scrollY - here.y) / Math.max(1, next.y - here.y))) : 0 }
+    }
+    const moved = () => { clearTimeout(timer); timer = setTimeout(remember, 160) }
+    const turned = () => {
+      if (innerWidth === width) return // only a phone's address bar
+      width = innerWidth
+      clearTimeout(timer)
+      const held = kept
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (!held?.el.isConnected) return
+        stopGlide()
+        const y = stopY(held.el), z = held.next?.isConnected ? stopY(held.next) : y
+        scrollTo({ top: y + (z - y) * held.part, behavior: 'instant' })
+        moved()
+      }))
+    }
+    moved()
+    addEventListener('scroll', moved, { passive: true })
+    addEventListener('resize', turned)
+    return () => { clearTimeout(timer); removeEventListener('scroll', moved); removeEventListener('resize', turned) }
+  }, [on, what])
+}
 // On tall screens the words pass under the header: it gets a ground of its own then.
 export function useHeader(on) {
   useEffect(() => {
